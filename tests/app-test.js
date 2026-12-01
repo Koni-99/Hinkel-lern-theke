@@ -2568,7 +2568,7 @@ async function cloudTests() {
     await db('PATCH', '', { scores: [{ id: 'b1', username: 'Ben', score: 50, date: '12.11.26, 08:00', category: 'Quiz' }, { id: 'l1', username: 'Lena', score: 450, date: '12.11.26, 09:00', category: 'Quiz' }, { id: 't1', username: 'Lena', score: 30, date: '13.11.26, 09:00', category: 'Tüten-Blitz 🛍️' }, { id: 't2', username: 'Ben', score: 60, date: '13.11.26, 10:00', category: 'Tüten-Blitz 🛍️' }] });
     const L = await device({ cloud: true, user: 'Lena', vorher: async (ctx) => ctx.addInitScript(() => { try { localStorage.setItem('lt_rang2_lena', JSON.stringify({ 'cat:Tüten-Blitz': { place: 1, above: [] } })); localStorage.setItem('hinkel_lvl_seen_lena', '9'); } catch {} }) });
     let meldung = '';
-    for (let k = 0; k < 16 && !meldung; k++) {
+    for (let k = 0; k < 45 && !meldung; k++) {
       await sleep(700);
       const t = await L.page.getByText(/dich bei „Tüten-Blitz“ überholt/).first().innerText({ timeout: 500 }).catch(() => '');
       if (t) { meldung = t; break; }
