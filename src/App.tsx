@@ -1,12 +1,13 @@
 import { heuteKey } from './hilfen/teamStart';
 const isStandaloneNow = () => { try { return window.matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone === true; } catch { return false; } };
-import { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback, lazy, Suspense } from 'react';
+import type { SetStateAction } from 'react';
 import { dc, BASE_BAKING_SCHEDULE, BASE_SEASONAL_MAP } from './daten/data';
 import { CATS, questions as rawQuestions, examQuestions } from './daten/questions';
 import { SHOP_PRODUCTS } from './daten/shopProducts';
 import { merkeFalsch, gewaehlterText } from './hilfen/falscheAntworten';
 // Versionsnummer, unten in der App sichtbar. So sieht man sofort, ob alle Dateien neu eingefügt wurden.
-const APP_VERSION: number = 295;
+const APP_VERSION: number = 296;
 /** Version 271: Seiten, auf denen Teigi mitkommt (dort reagiert er auf Antworten oder spricht beim Vorlesen mit) */
 const TEIGI_SEITEN = ['theke', 'telefon', 'ofen', 'rechnen', 'kassenblitz', 'tueten', 'ansturm', 'preisduell', 'bilderquiz', 'schneiden', 'allergene', 'alternativen', 'battle', 'advent', 'hoeren'];
 // Diese Bereiche werden erst geladen, wenn man sie öffnet (schnellerer Start)
@@ -1862,7 +1863,16 @@ export default function App() {
   const [reportReason, setReportReason] = useState<string>('');
   const [reportText, setReportText] = useState<string>('');
   const reportSentRef = useRef<(() => void) | null>(null);
-  const [toast, setToast] = useState<string>('');
+  // Version 295: Meldungen kommen nacheinander (vorher verdrängte eine neue Meldung die alte, z. B. „überholt“ am Monatsanfang)
+  const [toast, setToastRoh] = useState<string>('');
+  const toastWarte = useRef<string[]>([]);
+  const toastJetzt = useRef('');
+  const setToast = useCallback((neu: SetStateAction<string>) => {
+    const t = typeof neu === 'function' ? neu(toastJetzt.current) : neu;
+    if (!t) { toastJetzt.current = ''; setToastRoh(''); return; }
+    if (toastJetzt.current && toastJetzt.current !== t) { if (!toastWarte.current.includes(t) && toastWarte.current.length < 4) toastWarte.current.push(t); return; }
+    toastJetzt.current = t; setToastRoh(t);
+  }, []);
   const [chanceOn, setChanceOn] = useState(false); // Zweite Chance für die aktuelle Frage eingeschaltet
   const [tuetenInhalt, setTuetenInhalt] = useState<(TuetenInhalt & { team?: boolean }) | null>(null);
   const [adventBeute, setAdventBeute] = useState<{ day: number; ok: boolean; tuete: TuetenInhalt; belohnung: AdventBelohnung; finale: ShopItem[] } | null>(null); // Überraschungstüte: was war drin?
@@ -1893,7 +1903,10 @@ export default function App() {
     const t = window.setTimeout(() => { try { localStorage.setItem(key, weekIdNow()); } catch {} setToast(pr._wheel ? 'Das Glücksrad ist wieder bereit! Dreh auf der Startseite.' : 'Dein erstes Glücksrad wartet auf der Startseite!'); }, 1500);
     return () => window.clearTimeout(t);
   }, [username, cloudConnected, isSyncing, (cloudData.progress || {})[username.toLowerCase()]?._wheel, (cloudData.progress || {})[username.toLowerCase()]?._intro, (cloudData.progress || {})[username.toLowerCase()]?._login?.d, (cloudData.progress || {})[username.toLowerCase()]?._role]);
-  useEffect(() => { if (!toast) return; const t = window.setTimeout(() => setToast(''), toast.length > 70 ? 5500 : 3200); return () => window.clearTimeout(t); }, [toast]);
+  useEffect(() => {
+    if (!toast) { const n = toastWarte.current.shift(); if (!n) return; const z = window.setTimeout(() => setToast(n), 300); return () => window.clearTimeout(z); }
+    const t = window.setTimeout(() => setToast(''), toast.length > 70 ? 5500 : 3200); return () => window.clearTimeout(t);
+  }, [toast]);
   // Hinweise als Einblendung statt Browser-Fenster („Die Seite sagt …“)
   function showNote(m: string) { setToast(m); }
   const [adventPreview, setAdventPreview] = useState<boolean>(false);

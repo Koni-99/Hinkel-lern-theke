@@ -2570,12 +2570,15 @@ async function cloudTests() {
     let meldung = '';
     for (let k = 0; k < 16 && !meldung; k++) {
       await sleep(700);
-      const t = await L.page.getByText(/dich bei „Tüten-Blitz“ überholt/).first().innerText().catch(() => '');
+      const t = await L.page.getByText(/dich bei „Tüten-Blitz“ überholt/).first().innerText({ timeout: 500 }).catch(() => '');
       if (t) { meldung = t; break; }
       const pinFelder = L.page.locator('input[placeholder="4 bis 6 Ziffern"]:visible');
       const n = await pinFelder.count();
       if (n === 2) { await pinFelder.nth(0).fill('4711'); await pinFelder.nth(1).fill('4711'); await L.page.getByText('PIN speichern').click().catch(() => {}); continue; }
       if (n === 1) { await pinFelder.first().fill('4711'); await pinFelder.first().press('Enter').catch(() => {}); continue; }
+      // Lena hat seit der Stufen-Feier eine PIN: auf dem neuen Gerät einmal eingeben
+      const pinEin = L.page.locator('input[placeholder="PIN"]:visible');
+      if (await pinEin.count()) { await pinEin.first().fill('4711'); await pinEin.first().press('Enter').catch(() => {}); continue; }
       const o = L.page.locator('.lt-overlay:visible button:visible, [role=dialog][aria-modal=true]:visible button:visible');
       if (await o.count()) await o.last().click({ timeout: 2000 }).catch(() => {});
     }
@@ -2831,7 +2834,7 @@ async function cloudTests() {
     ok('Ersatzweg: keine Fehler', A.errors.length === 0, A.errors[0]);
     await A.ctx.close();
   }]);
-  await abarbeiten(teile, 1);
+  await abarbeiten(teile.filter(([n]) => !process.env.NUR_CLOUD || new RegExp(process.env.NUR_CLOUD, 'i').test(n)), 1);
 }
 
 (async () => {
