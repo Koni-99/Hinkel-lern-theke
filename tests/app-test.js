@@ -1263,7 +1263,7 @@ async function offlineTests() {
     await click(h.page.getByRole('button', { name: 'Menü' }).first());
     await click(h.page.getByRole('menuitem', { name: 'So funktioniert die Lern-Theke' }).first()); await settle(h.page);
     const hilfe = await h.page.locator('main').evaluate((m) => m.textContent || '').catch(() => '');
-    ok('Hilfe erklärt Klebefalle, Katze, neue Lager und großes Spielfeld', /Klebefalle/.test(hilfe) && /Bäckerei-Katze/.test(hilfe) && /neues Lager/.test(hilfe) && /groß und mittig/.test(hilfe) && /immer schneller/.test(hilfe) && /Dreifach-Kugel/.test(hilfe) && /Auffangnetz/.test(hilfe) && /Winterreifen/.test(hilfe) && /Dreifachsprung/.test(hilfe) && /Kornspeicher/.test(hilfe) && /bis 18 Uhr/.test(hilfe) && /die neuesten oben/.test(hilfe) && !/Geister-Lauf/.test(hilfe));
+    ok('Hilfe erklärt Klebefalle, Katze, neue Lager und großes Spielfeld', /Klebefalle/.test(hilfe) && /Bäckerei-Katze/.test(hilfe) && /neues Lager/.test(hilfe) && /groß und mittig/.test(hilfe) && /immer schneller/.test(hilfe) && /Dreifach-Kugel/.test(hilfe) && /Auffangnetz/.test(hilfe) && /Winterreifen/.test(hilfe) && /Dreifachsprung/.test(hilfe) && /Kornspeicher/.test(hilfe) && /bis 18 Uhr/.test(hilfe) && /die neuesten oben/.test(hilfe) && /Wird aktualisiert/.test(hilfe) && !/Geister-Lauf/.test(hilfe));
     await h.ctx.close();
   }]);
   // Version 287: Kacheln unter „Mehr nachschlagen“ wie die Karten der Lernen-Seite
@@ -1438,6 +1438,22 @@ async function offlineTests() {
     ok('Koni: Serie bleibt trotz Pause (5 Tage), Anna: Serie weg', koni === 5 && anna === 0, `${koni} / ${anna}`);
     ok('Ausbilder-Ansicht: Konis Serie bleibt auch dort', A.streakOf(tage, 'koni') === 5 && A.streakOf(tage, 'anna') === 0);
     ok('Koni: kein Serien-Schutz-Joker wird verbraucht', G.schutzNoetig({ _displayName: 'Koni', _days: tage, _jokersSchutz: 9 }).length === 0);
+  }]);
+  // Version 295: Start sofort mit gespeicherten Daten, gleiche Seiten-Überschriften, Minuszeichen in Rechnungen
+  teile.push(['Version 295: schneller Start, Überschriften', async () => {
+    const d = await device({ user: 'Anna', backup: SAMPLE, viewport: { width: 390, height: 844 } });
+    // device() wartet schon 2,5 s: daher neu laden und messen
+    const t0 = Date.now(); await d.page.reload();
+    let weg = null; for (let i = 0; i < 60; i++) { const tx = await d.page.locator('body').innerText().catch(() => ''); if (!/Frische Daten werden geholt/.test(tx) && tx.length > 50) { weg = Date.now() - t0; break; } await sleep(50); }
+    ok('Mit gespeicherten Daten: kein langes Ladebild (unter 1,5 s)', weg !== null && weg < 1500, String(weg));
+    ok('Hinweis „Wird aktualisiert …“ oben, solange die Datenbank nicht da ist', (await d.page.locator('.lt-aktualisiert').count()) === 1);
+    const schrift = async (seite) => { await d.page.evaluate((x) => sessionStorage.setItem('lt_seite', x), seite); await d.page.reload(); await settle(d.page, 900); await clearPopups(d.page); return d.page.evaluate(() => { const h = document.querySelector('main h1'); return h ? getComputedStyle(h).fontFamily : ''; }); };
+    const f = [await schrift('quiz'), await schrift('spielen'), await schrift('hoeren')];
+    ok('Seiten-Überschriften überall in derselben Schrift (Lernen, Spielen, Hör-Lernen)', f[0] && f.every((x) => x === f[0]), f.join(' | '));
+    ok('Version 295: keine Fehler', d.errors.length === 0, d.errors[0]);
+    await d.ctx.close();
+    const fs = require('fs'), q = fs.readFileSync(require('path').join(__dirname, '..', 'src/daten/questions.ts'), 'utf8');
+    ok('Rechnungen in Fragen mit Minuszeichen (−) statt Bindestrich', !/\d(?:,\d+)?(?: €| g)? - \d/.test(q));
   }]);
   // Version 268: Zum Abschalten mit Goldstück, Tagesaufgabe, Saison-Deko und Kollegen herausfordern
   teile.push(['Version 268: Goldstück, Tagesaufgabe, Herausfordern', async () => {

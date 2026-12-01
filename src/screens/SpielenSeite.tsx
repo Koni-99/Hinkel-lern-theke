@@ -5,6 +5,7 @@ import { dc } from '../daten/data';
 import { CloudPayload } from '../types';
 import { topWeak } from '../focus';
 import { LT } from '../basis/marke';
+import { TH } from '../ui/basis';
 import { DuelSwords, DuelBadge, LtIcon, ICON, GAME_ICON } from '../basis/symbole';
 import { cleanCat } from '../basis/serie';
 import { ABSCHALTEN_SPIELE, meineRekorde, medaille, MEDAILLE_NAMEN } from '../hilfen/abschalten';
@@ -87,7 +88,7 @@ export function SpielenSeite({ fetchCloudData, cloudData, isAdmin, setActiveTab,
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
       <div>
-        <h1 style={{ margin: 0, fontFamily: LT.serif, fontWeight: 400, fontSize: '44px' }}>Spielen</h1>
+        <h1 style={{ margin: 0, fontFamily: TH.serif, fontWeight: 400, fontSize: '42px', lineHeight: 1.05 }}>Spielen</h1>
         <p style={{ margin: '6px 0 0', fontSize: '18px', color: LT.brown }}>Die Spiele bringen Punkte für die Bestenliste, „Zum Abschalten“ ganz unten ist nur zum Entspannen. Spiele mit „zählt fürs Lernen“ haken nebenbei auch Lernfragen ab.</p>
       </div>
       {lastKey && lastGroup && (

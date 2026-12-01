@@ -6,6 +6,7 @@ import { merkeAudio } from '../hilfen/sprechen';
 import { useState, useEffect, useRef } from 'react';
 import { dc } from '../daten/data';
 import { LT } from '../basis/marke';
+import { TH } from '../ui/basis';
 import { LtIcon, ICON } from '../basis/symbole';
 import { canSpeak, bestGermanVoice } from '../games/spielBasis';
 import { getRightAnswerText, shuffleArray } from '../hilfen/allgemein';
@@ -127,7 +128,7 @@ export function HoerLernen({ fragen, bereiche, fehlerIds, onZurueck }: { fragen:
   if (!canSpeak() && !mitDateien) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-        <h1 style={{ margin: 0, fontFamily: LT.serif, fontWeight: 400, fontSize: '44px' }}>Hör-Lernen</h1>
+        <h1 style={{ margin: 0, fontFamily: TH.serif, fontWeight: 400, fontSize: '42px', lineHeight: 1.05 }}>Hör-Lernen</h1>
         <p style={{ fontSize: '18px' }}>Dieses Gerät kann leider nicht vorlesen. Probier es in Chrome oder Safari.</p>
         <button type="button" onClick={onZurueck} style={chip(false)}>Zurück</button>
       </div>
@@ -139,7 +140,7 @@ export function HoerLernen({ fragen, bereiche, fehlerIds, onZurueck }: { fragen:
       {q && typeof q.id === 'number' && <ReportContext report={{ game: 'Hör-Lernen', qid: q.id, product: q.product, text: q.question }} />}
       <div>
         <button type="button" onClick={() => { halt(); onZurueck(); }} style={{ ...chip(false), marginBottom: '12px' }}>‹ Zurück zu Lernen</button>
-        <h1 style={{ margin: 0, fontFamily: LT.serif, fontWeight: 400, fontSize: '44px' }}>Hör-Lernen</h1>
+        <h1 style={{ margin: 0, fontFamily: TH.serif, fontWeight: 400, fontSize: '42px', lineHeight: 1.05 }}>Hör-Lernen</h1>
         <p style={{ margin: '6px 0 0', fontSize: '19px', color: LT.brown }}>Die App liest Fragen und Antworten vor. Zum Lernen mit Kopfhörer, z. B. beim Putzen oder auf dem Weg.</p>
       </div>
 

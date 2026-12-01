@@ -352,7 +352,7 @@ export function AlternativenJaegerView({ onSaveScore, onLearn, known = {}, onKno
               <AnswerFx fx={isAnswered ? fx : null} />
               <div style={{ alignSelf: 'flex-start', padding: '8px 14px', borderRadius: '12px', backgroundColor: TH.tintPeach, color: TH.red, fontSize: '17px', fontWeight: 700 }}>Ausverkauft: {scen.missing}</div>
               <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start', justifyContent: 'space-between' }}>
-                <div style={{ fontFamily: TH.serif, fontSize: '28px', lineHeight: 1.3 }}>{scen.customerWish}</div>
+                <div lang="de" style={{ flex: '1 1 auto', minWidth: 0, fontFamily: TH.serif, fontSize: '28px', lineHeight: 1.3 }}>{scen.customerWish}</div>
                 <SpeakButton small natuerlich text={isAnswered ? `${selectedOpt !== null && selectedOpt >= 0 ? scen.options[selectedOpt].explanation : (scen.options.find(o => o.isBest)?.explanation || '')}` : altVorherText(scen.missing, scen.customerWish, scen.options.map((o) => o.text))} />
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>

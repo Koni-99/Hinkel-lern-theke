@@ -6,7 +6,7 @@ import { CATS, questions as rawQuestions, examQuestions } from './daten/question
 import { SHOP_PRODUCTS } from './daten/shopProducts';
 import { merkeFalsch, gewaehlterText } from './hilfen/falscheAntworten';
 // Versionsnummer, unten in der App sichtbar. So sieht man sofort, ob alle Dateien neu eingefügt wurden.
-const APP_VERSION: number = 294;
+const APP_VERSION: number = 295;
 /** Version 271: Seiten, auf denen Teigi mitkommt (dort reagiert er auf Antworten oder spricht beim Vorlesen mit) */
 const TEIGI_SEITEN = ['theke', 'telefon', 'ofen', 'rechnen', 'kassenblitz', 'tueten', 'ansturm', 'preisduell', 'bilderquiz', 'schneiden', 'allergene', 'alternativen', 'battle', 'advent', 'hoeren'];
 // Diese Bereiche werden erst geladen, wenn man sie öffnet (schnellerer Start)
@@ -1829,7 +1829,11 @@ export default function App() {
   const shownTip = useCountUp(tipTarget);
   const [wrSlide, setWrSlide] = useState(0);
   const [resOpen, setResOpen] = useState<number | null>(null);
-  const [bootWait, setBootWait] = useState(true);
+  // Version 295: mit gespeicherten Daten sofort starten (vorher bis 2,5 s Ladebild), oben kurz „Wird aktualisiert …“
+  const mitSpeicher = (() => { try { return !!localStorage.getItem('hinkel_cloud_backup'); } catch { return false; } })();
+  const [bootWait, setBootWait] = useState(!mitSpeicher);
+  const [aktualisiertZeit, setAktualisiertZeit] = useState(mitSpeicher);
+  useEffect(() => { if (!aktualisiertZeit) return; const t = window.setTimeout(() => setAktualisiertZeit(false), 12000); return () => window.clearTimeout(t); }, []);
   const [stampPrize, setStampPrize] = useState<{ icon: string; text: string } | null>(null);
   // (Mehlstaub-Wölkchen bei jedem Knopfdruck entfernt am 15.11.2026: zu viel Bewegung)
   // Nach dem Start still vorladen, was erst später gebraucht wird (dann öffnen sich die Seiten ohne „Wird geladen“)
@@ -1843,7 +1847,7 @@ export default function App() {
     return () => window.clearTimeout(t);
   }, []);
   // Ladebild beim Start: höchstens 6 s warten; liegt schon ein gespeicherter Stand auf dem Gerät, reichen 2,5 s (der wird dann gezeigt und live aktualisiert)
-  useEffect(() => { let gespeichert = false; try { gespeichert = !!localStorage.getItem('hinkel_cloud_backup'); } catch {} const t = window.setTimeout(() => setBootWait(false), gespeichert ? 2500 : 6000); return () => window.clearTimeout(t); }, []);
+  useEffect(() => { let gespeichert = false; try { gespeichert = !!localStorage.getItem('hinkel_cloud_backup'); } catch {} const t = window.setTimeout(() => setBootWait(false), gespeichert ? 0 : 6000); return () => window.clearTimeout(t); }, []);
   useEffect(() => { setResOpen(null); }, [quizFinished]);
   const wrTouch = useRef<number | null>(null);
   const prevTabRef = useRef(activeTab);
@@ -2635,6 +2639,7 @@ export default function App() {
       <style>{LT_CSS}</style>
       {bootWait && !cloudConnected && (typeof navigator === 'undefined' || navigator.onLine) && <div className="lt-boot" role="status"><img src={HINKEL_KUEKEN} alt="" className="lt-loaded lt-boot-kueken" style={{ height: '110px', width: 'auto' }} /><div className="lt-boot-bar" aria-hidden="true"><i /></div><strong style={{ fontSize: '18px', color: LT.brown }}>Frische Daten werden geholt …</strong></div>}
 
+      {aktualisiertZeit && !bootWait && !cloudConnected && !!username && (typeof navigator === 'undefined' || navigator.onLine) && <div className="lt-aktualisiert lt-papier" role="status" style={{ position: 'fixed', top: 'calc(env(safe-area-inset-top, 0px) + 8px)', left: '50%', transform: 'translateX(-50%)', zIndex: 1100, padding: '6px 14px', borderRadius: '999px', backgroundColor: '#FFF3CF', color: '#2B170A', fontSize: '14px', fontWeight: 700, boxShadow: '0 6px 16px -8px rgba(31,20,12,.5)', pointerEvents: 'none' }}>Wird aktualisiert …</div>}
       {/* ── Gelbe Markise mit Logo ── */}
       <div className="lt-awnwrap" style={{ width: '100%' }}>
         <div className={`${activeTab === 'home' ? 'lt-awning' : 'lt-awning lt-awning-sm'}${skySky ? ' lt-wx-on' : ''}`} style={{ position: 'relative', overflow: 'hidden', backgroundColor: LT.yellow, backgroundImage: 'linear-gradient(180deg, rgba(75,42,20,0.12) 0px, rgba(75,42,20,0) 18px)', display: 'flex', alignItems: 'center', justifyContent: 'center', paddingTop: 'env(safe-area-inset-top)' }}>
