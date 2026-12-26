@@ -1,517 +1,425 @@
 // ───────── Backstuben-Chaos ─────────
-// Oben die Theke mit Kunden, in der Mitte drei Öfen, unten die Teig-Kisten.
-const CH_SORTEN = [
-  { n: 'Brot', art: 'krusti', g0: 6.2, g1: 9.4, w: 70, h: 38, bw: 34, bh: 19 },
-  { n: 'Brötchen', art: 'broetchen', g0: 3.6, g1: 6.2, w: 40, h: 29, bw: 24, bh: 18 },
-  { n: 'Brezel', art: 'brezel', g0: 4.6, g1: 7.6, w: 58, h: 44, bw: 34, bh: 26 },
-];
-const CH_BLASE_Y = 76, CH_OFEN_Y = 202, CH_OFEN_H = 134, CH_OFEN_W = 108, CH_KISTE_Y = 346, CH_KISTE_H = 82;
-let ch_anz = 3, ch_ablN = 4;
-const ch_ofenW = () => (ch_anz === 4 ? 81 : 108);
-const ch_ofenX = (i) => (ch_anz === 4 ? 9 + i * 87 : 10 + i * 116);
-const ch_kisteX = (i) => 10 + i * 116;
-const ch_slotX = (i) => 64 + i * 116;
-const ch_ablageX = (j) => (ch_ablN === 6 ? 40 + j * 56 : 66 + j * 76);
-const ch_blaseX = (slot) => ch_slotX(slot) + (slot === 2 ? -36 : 36);
-const CH_HAUT = ['#F6D3B6', '#EDBB94', '#D69A6C', '#A86B45', '#7A4A2E', '#F3C7A2'];
-const CH_HAAR = ['#3B2416', '#6B3E1F', '#C98A3E', '#1E1A18', '#9C9C9C', '#B4502A', '#E8C36A'];
-const CH_HEMD = [['#E7714F', '#B84A2E'], ['#4F8FC9', '#2E5E8E'], ['#68A866', '#3E7A3C'], ['#C57BB8', '#8E4D84'], ['#F0B43C', '#B9811A'], ['#5BA6A0', '#337A74'], ['#8A6BD1', '#5B42A0']];
+// Oben der Laden mit Kunden, in der Mitte Öfen, darunter Werkbank (Brett, Gläser, Messer) und Teig-Kisten.
+// Teig antippen oder ziehen: Kiste → (Glas) → Ofen. Zwischen den Tagen wird eingekauft. Zeichnungen: chaos-bilder.js, Laden: chaos-laden.js
 let ch_bg = null, ch_bgSchl = '';
-const CH_VERB = {
-  schnell: { n: 'Schnellerer Ofen', k: 'Turbo', z: ['Alle Öfen backen', '20 % schneller'] },
-  fenster: { n: 'Gutes Gespür', k: 'Grün', z: ['Der grüne Bereich', 'wird breiter'] },
-  geduld: { n: 'Geduldige Kunden', k: 'Geduld', z: ['Kunden warten', '25 % länger'] },
-  ofen4: { n: 'Vierter Ofen', k: '4 Öfen', z: ['Ein Ofen mehr', 'in der Backstube'] },
-  auslage: { n: 'Größere Auslage', k: 'Vitrine', z: ['6 statt 4 Plätze', 'in der Vitrine'] },
-  leben: { n: 'Extra-Herz', k: 'Herz', z: ['Ein Herz mehr,', 'gleich aufgefüllt'] },
-  trinkgeld: { n: 'Trinkgeld', k: 'Trinkg.', z: ['Kunden zahlen', '25 % mehr Punkte'] },
-  ruhig: { n: 'Ruhige Zeit', k: 'Ruhig', z: ['Kunden kommen', 'etwas seltener'] },
+const CH_NEU = {
+  2: { b: 1, titel: 'Neu: Mohn', z: ['Teig nehmen, Mohn-Glas antippen,', 'dann ab in den Ofen.'], kurz: 'Mohnbrötchen' },
+  3: { b: 3, titel: 'Neu: Messer', z: ['Manche wollen das Brot eingeschnitten.', 'Vor dem Backen aufs Messer tippen.'], kurz: 'Schnittbrot' },
+  4: { b: 2, titel: 'Neu: Kerne', z: ['Für Brötchen, Brot und Brezel.', 'Achte auf das grüne Zeichen.'], kurz: 'Kerne für fast alles' },
+  5: { s: 3, titel: 'Neu: Stuten', z: ['Eine vierte Kiste steht bereit.', 'Stuten bringt am meisten Geld.'], kurz: 'Stuten' },
+  6: { b: 4, titel: 'Neu: Hagelzucker', z: ['Für den Zuckerstuten.', 'Vor dem Backen aufs Glas tippen.'], kurz: 'Zuckerstuten' },
 };
-/** Kleines Symbol je Verbesserung, Mitte bei (0, 0), etwa 40 px */
-function ch_verbIcon(k){
-  x.lineCap = 'round'; x.lineJoin = 'round';
-  if (k === 'trinkgeld') { x.save(); x.scale(1.15, 1.15); SYM.korn(); x.restore(); return; }
-  if (k === 'ruhig') { x.save(); x.scale(1.15, 1.15); SYM.uhr(); x.restore(); return; }
-  if (k === 'schnell') { x.fillStyle = linear(0, -18, 0, 18, [[0, '#FFE27A'], [.5, '#FF9A2E'], [1, '#E0452E']]); x.beginPath(); x.moveTo(0, -20); x.bezierCurveTo(14, -6, 16, 6, 10, 14); x.quadraticCurveTo(0, 22, -10, 14); x.bezierCurveTo(-16, 4, -8, -4, -4, -8); x.quadraticCurveTo(-2, 0, 2, 2); x.quadraticCurveTo(4, -10, 0, -20); x.fill(); x.fillStyle = '#FFF4C8'; x.beginPath(); x.ellipse(1, 10, 4, 6, 0, 0, 7); x.fill(); }
-  else if (k === 'fenster') { rr(-20, -6, 40, 12, 6); x.fillStyle = '#F2C66B'; x.fill(); x.fillStyle = '#3DBA5A'; rr(-12, -6, 24, 12, 3); x.fill(); x.strokeStyle = '#FFFFFF'; x.lineWidth = 2; x.beginPath(); x.moveTo(-16, -12); x.lineTo(-20, -12); x.moveTo(16, -12); x.lineTo(20, -12); x.stroke(); x.fillStyle = '#FFFFFF'; x.beginPath(); x.moveTo(0, -4); x.lineTo(-6, -14); x.lineTo(6, -14); x.closePath(); x.fill(); x.strokeStyle = '#FFE08A'; x.beginPath(); x.moveTo(-10, 12); x.lineTo(-18, 12); x.moveTo(10, 12); x.lineTo(18, 12); x.stroke(); }
-  else if (k === 'geduld') { x.fillStyle = '#F6D3B6'; x.beginPath(); x.arc(0, 0, 16, 0, 7); x.fill(); x.fillStyle = '#2B170A'; x.strokeStyle = '#2B170A'; x.lineWidth = 2.2; x.beginPath(); x.arc(-6, -2, 3.5, Math.PI * 1.1, Math.PI * 1.9); x.stroke(); x.beginPath(); x.arc(6, -2, 3.5, Math.PI * 1.1, Math.PI * 1.9); x.stroke(); x.beginPath(); x.arc(0, 4, 6, .2, Math.PI - .2); x.stroke(); x.strokeStyle = '#3DAA55'; x.lineWidth = 3; x.beginPath(); x.arc(0, 0, 19, -Math.PI / 2, Math.PI * 1.3); x.stroke(); }
-  else if (k === 'ofen4') { rr(-17, -18, 34, 36, 6); x.fillStyle = linear(-17, 0, 17, 0, [[0, '#8E99A4'], [.3, '#DCE3E9'], [1, '#6E7884']]); x.fill(); rr(-12, -9, 24, 16, 4); x.fillStyle = radial(0, 4, 1, 16, [[0, '#FFC060'], [1, '#B4501A']]); x.fill(); x.fillStyle = '#2A2E34'; rr(-12, -15, 24, 4, 2); x.fill(); x.fillStyle = '#3DAA55'; x.beginPath(); x.arc(14, 14, 8, 0, 7); x.fill(); x.strokeStyle = '#FFFFFF'; x.lineWidth = 2.4; x.beginPath(); x.moveTo(10, 14); x.lineTo(18, 14); x.moveTo(14, 10); x.lineTo(14, 18); x.stroke(); }
-  else if (k === 'auslage') { rr(-20, -12, 40, 24, 4); x.fillStyle = 'rgba(200,230,240,.75)'; x.fill(); x.strokeStyle = '#C08A52'; x.lineWidth = 3; x.stroke(); brot('broetchen', -9, 2, 14, 10, { schatten: false }); brot('brezel', 8, 1, 16, 12, { schatten: false }); x.fillStyle = 'rgba(255,255,255,.5)'; x.fillRect(-16, -10, 6, 20); }
-  else if (k === 'leben') { x.fillStyle = linear(0, -16, 0, 16, [[0, '#FF6B55'], [1, '#B42318']]); x.beginPath(); x.moveTo(0, 16); x.bezierCurveTo(-24, 0, -14, -20, 0, -8); x.bezierCurveTo(14, -20, 24, 0, 0, 16); x.fill(); x.fillStyle = 'rgba(255,255,255,.55)'; x.beginPath(); x.ellipse(-7, -6, 4, 2.5, -.6, 0, 7); x.fill(); }
-}
-
-/** Gebäck zeichnen, ton fließend 0 … 2 (überblendet zwischen roh, perfekt, verbrannt) */
-function ch_ware(s, cx, cy, sk, ton, schat){
-  const d = CH_SORTEN[s], w = d.w * sk, h = d.h * sk;
-  const male = (t, alpha, mitSchatten) => {
-    x.globalAlpha = alpha;
-    if (s === 1) { brot('broetchen', cx - w * .32, cy + h * .05, w * .78, h * .82, { ton: t, schatten: mitSchatten }); brot('broetchen', cx + w * .32, cy - h * .02, w * .78, h * .82, { ton: t, schatten: mitSchatten, mohn: true }); }
-    else brot(d.art, cx, cy, w, h, { ton: t, schatten: mitSchatten });
-    x.globalAlpha = 1;
-  };
-  const unten = Math.min(1, Math.floor(ton)), anteil = ton - unten;
-  male(unten, 1, schat !== false);
-  if (anteil > .02 && unten < 2) male(unten + 1, Math.min(1, anteil), false);
-}
-
-function ch_statisch(){
-  // ── Ladenwand ──
-  x.fillStyle = linear(0, 0, 0, 150, [[0, '#F4E2C3'], [1, '#E6CB9D']]); x.fillRect(0, 0, W, 150);
-  x.strokeStyle = 'rgba(150,105,55,.16)'; x.lineWidth = 1;
-  for (let r = 0; r < 11; r++) { const yy = r * 14; x.beginPath(); x.moveTo(0, yy); x.lineTo(W, yy); x.stroke(); for (let k = (r % 2) * 14; k < W; k += 28) { x.beginPath(); x.moveTo(k, yy); x.lineTo(k, yy + 14); x.stroke(); } }
-  x.fillStyle = 'rgba(255,255,255,.22)'; for (let r = 0; r < 11; r++) x.fillRect(0, r * 14 + 1, W, 1);
-  // Schaufenster mit Straße (Tiefe)
-  const fx = 22, fy = 42, fw = 316, fh = 78;
-  rr(fx - 6, fy - 6, fw + 12, fh + 12, 10); x.fillStyle = linear(0, fy, 0, fy + fh, [[0, '#8A5A30'], [1, '#5E3A1C']]); x.fill();
-  rr(fx, fy, fw, fh, 6); x.fillStyle = linear(0, fy, 0, fy + fh, [[0, '#BFE3F2'], [.6, '#E8F3EC'], [1, '#F4E9CF']]); x.fill();
-  x.save(); rr(fx, fy, fw, fh, 6); x.clip();
-  // Häuser gegenüber
-  const haus = [[fx - 10, 60, '#E9B48A'], [fx + 50, 46, '#D98C6A'], [fx + 104, 66, '#F0D29A'], [fx + 160, 50, '#C9A6D6'], [fx + 214, 58, '#9FC7B0'], [fx + 268, 48, '#E7A486']];
-  for (const [hx, hh, hf] of haus) { x.fillStyle = hf; x.fillRect(hx, fy + fh - hh, 56, hh); x.fillStyle = 'rgba(0,0,0,.08)'; x.fillRect(hx + 46, fy + fh - hh, 10, hh); x.fillStyle = 'rgba(255,255,255,.55)'; for (let a = 0; a < 3; a++) for (let b = 0; b < Math.floor(hh / 18); b++) x.fillRect(hx + 7 + a * 15, fy + fh - hh + 8 + b * 18, 8, 10); }
-  x.fillStyle = '#B9A88E'; x.fillRect(fx, fy + fh - 10, fw, 10);
-  x.fillStyle = linear(0, fy, 0, fy + fh, [[0, 'rgba(255,255,255,.28)'], [1, 'rgba(255,255,255,0)']]); x.fillRect(fx, fy, fw, fh);
-  x.fillStyle = 'rgba(255,255,255,.35)'; x.beginPath(); x.moveTo(fx + 30, fy); x.lineTo(fx + 70, fy); x.lineTo(fx + 20, fy + fh); x.lineTo(fx - 20, fy + fh); x.fill();
-  x.beginPath(); x.moveTo(fx + 200, fy); x.lineTo(fx + 214, fy); x.lineTo(fx + 170, fy + fh); x.lineTo(fx + 156, fy + fh); x.fill();
-  x.restore();
-  x.fillStyle = '#6E4423'; x.fillRect(fx + fw / 3 - 2, fy, 4, fh); x.fillRect(fx + fw * 2 / 3 - 2, fy, 4, fh);
-  // Markise über dem Fenster
-  for (let i = 0; i < 12; i++) { const mx = fx - 6 + i * (fw + 12) / 12, mw = (fw + 12) / 12; x.fillStyle = i % 2 ? '#FFFFFF' : '#FFC72C'; x.beginPath(); x.moveTo(mx, 30); x.lineTo(mx + mw, 30); x.lineTo(mx + mw, 40); x.arc(mx + mw / 2, 40, mw / 2, 0, Math.PI); x.closePath(); x.fill(); }
-  x.fillStyle = 'rgba(80,40,10,.18)'; x.fillRect(fx - 6, 30, fw + 12, 3);
-  // Lampen
-  for (const lx of [122, 238]) { x.strokeStyle = '#4B2A14'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(lx, 0); x.lineTo(lx, 12); x.stroke(); x.fillStyle = linear(lx - 12, 0, lx + 12, 0, [[0, '#7A4418'], [.4, '#C98A3E'], [1, '#5E3418']]); x.beginPath(); x.moveTo(lx - 5, 12); x.lineTo(lx + 5, 12); x.lineTo(lx + 13, 22); x.lineTo(lx - 13, 22); x.closePath(); x.fill(); x.fillStyle = radial(lx, 24, 0, 40, [[0, 'rgba(255,226,140,.55)'], [1, 'rgba(255,226,140,0)']]); x.beginPath(); x.arc(lx, 24, 40, 0, 7); x.fill(); x.fillStyle = '#FFF4C8'; x.beginPath(); x.ellipse(lx, 22, 9, 2.5, 0, 0, 7); x.fill(); }
-  // ── Backstube: Ziegelwand ──
-  x.fillStyle = linear(0, 186, 0, 440, [[0, '#9C5A3A'], [1, '#7E4428']]); x.fillRect(0, 186, W, 260);
-  for (let r = 0; r < 19; r++) { const yy = 188 + r * 14; for (let k = -((r % 2) * 16); k < W; k += 32) { const z = zufallFest(r * 31 + k); x.fillStyle = `rgb(${158 + z * 30 | 0},${88 + z * 18 | 0},${58 + z * 12 | 0})`; rr(k + 1.5, yy + 1.5, 29, 11, 2.5); x.fill(); x.fillStyle = 'rgba(255,220,180,.12)'; x.fillRect(k + 3, yy + 2, 26, 2); } }
-  x.fillStyle = linear(0, 186, 0, 230, [[0, 'rgba(40,15,5,.45)'], [1, 'rgba(40,15,5,0)']]); x.fillRect(0, 186, W, 44);
-  // ── Öfen (Gehäuse) ──
-  for (let i = 0; i < ch_anz; i++) ch_ofenGehaeuse(ch_ofenX(i), CH_OFEN_Y, i);
-  // ── Werkbank und Boden ──
-  x.fillStyle = linear(0, 436, 0, 480, [[0, '#D9C2A0'], [1, '#BFA27A']]); x.fillRect(0, 436, W, 44);
-  x.strokeStyle = 'rgba(110,75,35,.22)'; x.lineWidth = 1; for (let k = 0; k <= W; k += 40) { x.beginPath(); x.moveTo(k, 436); x.lineTo(k + (k - 180) * .3, 480); x.stroke(); } x.beginPath(); x.moveTo(0, 456); x.lineTo(W, 456); x.stroke();
-  holz(0, 424, W, 16, 3, '#C08A52', '#8A5A2C');
-  x.fillStyle = 'rgba(40,20,5,.3)'; x.fillRect(0, 440, W, 4);
-  for (let i = 0; i < 3; i++) ch_kiste(ch_kisteX(i), CH_KISTE_Y, i);
-  // ── Theke (vorne über den Kunden) ──
-  x.fillStyle = 'rgba(40,20,5,.25)'; x.fillRect(0, 186, W, 8);
-  x.fillStyle = linear(0, 156, 0, 186, [[0, '#F7EBD6'], [1, '#EBD7B4']]); x.fillRect(0, 156, W, 30); x.fillStyle = 'rgba(150,200,215,.22)'; x.fillRect(0, 156, W, 30); x.fillStyle = linear(0, 156, 0, 164, [[0, 'rgba(60,40,20,.25)'], [1, 'rgba(60,40,20,0)']]); x.fillRect(0, 158, W, 8); for (let j = 0; j < ch_ablN; j++) { x.fillStyle = 'rgba(255,255,255,.55)'; rr(ch_ablageX(j) - (ch_ablN === 6 ? 22 : 26), 179, ch_ablN === 6 ? 44 : 52, 5, 2.5); x.fill(); }
-  
-  holz(-4, 146, W + 8, 12, 4, '#D6A36A', '#9A6434');
-  x.fillStyle = linear(0, 184, 0, 194, [[0, '#6E4423'], [1, '#4B2A14']]); x.fillRect(0, 184, W, 8);
-}
-
-function ch_ofenGehaeuse(ox, oy, i){
-  const w = ch_ofenW(), h = CH_OFEN_H;
-  bodenSchatten(ox + w / 2, oy + h + 2, w * .55, 7, .45);
-  rr(ox, oy, w, h, 14); x.fillStyle = linear(ox, 0, ox + w, 0, [[0, '#8E99A4'], [.18, '#DCE3E9'], [.5, '#B4BEC8'], [.85, '#8B96A1'], [1, '#6E7884']]); x.fill();
-  x.strokeStyle = 'rgba(40,50,60,.55)'; x.lineWidth = 1.5; x.stroke();
-  // gebürstete Linien
-  x.save(); rr(ox, oy, w, h, 14); x.clip(); x.strokeStyle = 'rgba(255,255,255,.12)'; x.lineWidth = 1; for (let k = 0; k < h; k += 3) { x.beginPath(); x.moveTo(ox, oy + k); x.lineTo(ox + w, oy + k + 1); x.stroke(); } x.fillStyle = 'rgba(255,255,255,.35)'; x.fillRect(ox, oy, w, 2); x.restore();
-  // Bedienleiste
-  rr(ox + 8, oy + 7, w - 16, 16, 6); x.fillStyle = linear(0, oy + 7, 0, oy + 23, [[0, '#3A4048'], [1, '#22262C']]); x.fill();
-  for (const kx of [ox + 20, ox + w - 20]) { x.fillStyle = radial(kx, oy + 15, 0, 7, [[0, '#F2F4F6'], [.7, '#A8B0B8'], [1, '#5E6670']], kx - 2, oy + 12); x.beginPath(); x.arc(kx, oy + 15, 6, 0, 7); x.fill(); x.strokeStyle = '#3A4048'; x.lineWidth = 1.4; x.beginPath(); x.moveTo(kx, oy + 15); x.lineTo(kx + 3, oy + 11); x.stroke(); }
-  // Tür mit Fenster
-  rr(ox + 8, oy + 27, w - 16, 66, 10); x.fillStyle = linear(0, oy + 27, 0, oy + 93, [[0, '#59626C'], [1, '#3A4048']]); x.fill();
-  rr(ox + 14, oy + 32, w - 28, 54, 7); x.fillStyle = '#1C1410'; x.fill();
-  // Griff
-  rr(ox + 18, oy + 95, w - 36, 7, 3.5); x.fillStyle = linear(0, oy + 95, 0, oy + 102, [[0, '#FFFFFF'], [.5, '#B8C0C8'], [1, '#6E7884']]); x.fill();
-  // Skala-Rahmen
-  rr(ox + 10, oy + 106, w - 20, 12, 6); x.fillStyle = '#2A2E34'; x.fill();
-  // Glutfach
-  rr(ox + 12, oy + 121, w - 24, 9, 4); x.fillStyle = '#2A1A12'; x.fill();
-  for (let k = 0; k < Math.floor((w - 28) / 10); k++) { x.fillStyle = '#3A2418'; x.fillRect(ox + 16 + k * 10, oy + 122, 4, 7); }
-}
-
-function ch_kiste(kx, ky, s){
-  const w = CH_OFEN_W, h = CH_KISTE_H;
-  bodenSchatten(kx + w / 2, ky + h, w * .5, 6, .4);
-  holz(kx, ky + 18, w, h - 18, 8, '#C98E52', '#8E5A2A');
-  // Innenraum
-  rr(kx + 6, ky + 10, w - 12, 24, 7); x.fillStyle = linear(0, ky + 10, 0, ky + 34, [[0, '#4A2C14'], [1, '#6E4423']]); x.fill();
-  // Teiglinge (roh)
-  const d = CH_SORTEN[s];
-  const pos = [[-26, 14], [0, 8], [26, 14]];
-  for (const [dx, dy] of pos) { if (s === 1) brot('broetchen', kx + w / 2 + dx, ky + dy + 10, 30, 22, { ton: 0 }); else if (s === 2) brot('brezel', kx + w / 2 + dx, ky + dy + 8, 36, 28, { ton: 0 }); else brot('krusti', kx + w / 2 + dx, ky + dy + 10, 40, 22, { ton: 0 }); }
-  // Vorderwand der Kiste
-  holz(kx, ky + 30, w, h - 30, 8, '#D49A5C', '#94602F');
-  x.strokeStyle = 'rgba(70,40,15,.35)'; x.lineWidth = 1.2; x.beginPath(); x.moveTo(kx + 4, ky + 52); x.lineTo(kx + w - 4, ky + 52); x.stroke();
-  // Schild
-  rr(kx + 18, ky + 48, w - 36, 22, 7); x.fillStyle = linear(0, ky + 48, 0, ky + 70, [[0, '#FFFBF2'], [1, '#F2E2C2']]); x.fill(); x.strokeStyle = 'rgba(120,80,30,.4)'; x.lineWidth = 1; x.stroke();
-  for (const nx of [kx + 23, kx + w - 23]) { x.fillStyle = '#8A6A3A'; x.beginPath(); x.arc(nx, ky + 59, 1.6, 0, 7); x.fill(); }
-  void d;
-}
-
-function ch_kundeMalen(k, zeit){
-  const ein = ease.aus(Math.min(1, k.ein)), side = k.slot === 0 ? -1 : 1;
-  let cx = ch_slotX(k.slot) + (1 - ein) * side * 90, by = 0;
-  if (k.zust === 'froh') { const t = k.wegT; by = -Math.abs(Math.sin(t * 9)) * 6 * (1 - Math.min(1, t)); cx += ease.ein(Math.min(1, t / .9)) * side * 120; }
-  if (k.zust === 'sauer') cx += ease.ein(Math.min(1, k.wegT / .8)) * side * 130 + Math.sin(k.wegT * 40) * 2;
-  const atm = Math.sin(zeit * 2.2 + k.seed * 3) * 1.2;
-  const a = k.zust ? Math.max(0, 1 - k.wegT * .9) : Math.min(1, k.ein * 2);
-  x.save(); x.globalAlpha = a; x.translate(cx, by); x.translate(0, 100); x.scale(1.14, 1.14); x.translate(0, -100);
-  const hy = 100 + atm * .4;
-  // Körper
-  const [h1, h2] = CH_HEMD[k.hemd];
-  rr(-36, 121 + atm, 72, 50, 24); x.fillStyle = linear(-36, 121, 36, 171, [[0, h1], [1, h2]]); x.fill();
-  x.fillStyle = 'rgba(255,255,255,.18)'; rr(-26, 126 + atm, 30, 8, 4); x.fill();
-  x.fillStyle = CH_HAUT[k.haut]; x.beginPath(); x.moveTo(-8, 122 + atm); x.lineTo(8, 122 + atm); x.lineTo(0, 134 + atm); x.closePath(); x.fill();
-  x.fillStyle = 'rgba(0,0,0,.12)'; x.fillRect(-6, 117, 12, 7);
-  // Haare hinten
-  const haar = CH_HAAR[k.haarF];
-  x.fillStyle = haar;
-  if (k.stil === 2) { rr(-22, hy - 14, 44, 44, 16); x.fill(); }
-  if (k.stil === 1) { x.beginPath(); x.arc(0, hy - 22, 10, 0, 7); x.fill(); }
-  // Kopf
-  x.fillStyle = CH_HAUT[k.haut]; x.beginPath(); x.arc(-19, hy + 2, 4.5, 0, 7); x.arc(19, hy + 2, 4.5, 0, 7); x.fill();
-  x.fillStyle = radial(0, hy, 2, 22, [[0, '#FFF3E6'], [.25, CH_HAUT[k.haut]], [1, CH_HAUT[k.haut]]], -7, hy - 8); x.beginPath(); x.arc(0, hy, 19, 0, 7); x.fill();
-  x.fillStyle = 'rgba(80,30,10,.12)'; x.beginPath(); x.arc(0, hy, 19, .2, Math.PI - .2); x.arc(0, hy - 5, 17, Math.PI - .2, .2, true); x.fill();
-  // Haare vorne
-  x.fillStyle = haar;
-  if (k.stil === 0 || k.stil === 1 || k.stil === 2) { x.beginPath(); x.arc(0, hy - 2, 19.5, Math.PI * 1.02, Math.PI * 1.98); x.quadraticCurveTo(8, hy - 14, -4, hy - 12); x.quadraticCurveTo(-14, hy - 10, -19.3, hy - 4); x.fill(); }
-  if (k.stil === 3) { for (let i = 0; i < 9; i++) { const w = Math.PI * (1.05 + i * .11); x.beginPath(); x.arc(Math.cos(w) * 17, hy - 2 + Math.sin(w) * 17, 7, 0, 7); x.fill(); } }
-  if (k.stil === 4) { x.fillStyle = h2; x.beginPath(); x.arc(0, hy - 6, 20, Math.PI, 0); x.fill(); rr(-24, hy - 8, 48, 6, 3); x.fill(); x.fillStyle = 'rgba(255,255,255,.25)'; x.beginPath(); x.arc(-6, hy - 16, 6, Math.PI, 0); x.fill(); }
-  if (k.stil === 5) { x.beginPath(); x.ellipse(0, hy - 17, 15, 5, 0, Math.PI, 0); x.fill(); x.fillStyle = haar; rr(-12, hy + 9, 24, 12, 6); x.fill(); }
-  x.fillStyle = 'rgba(255,255,255,.2)'; x.beginPath(); x.ellipse(-7, hy - 14, 5, 2, -.4, 0, 7); x.fill();
-  // Gesicht
-  const geduld = k.zust === 'froh' ? 1 : k.zust === 'sauer' ? 0 : 1 - k.t / k.max;
-  const blinz = (zeit + k.seed * 5) % 3.6 < .12;
-  const froh = k.zust === 'froh';
-  x.fillStyle = '#2B170A'; x.strokeStyle = '#2B170A'; x.lineCap = 'round';
-  for (const ex of [-7, 7]) {
-    if (froh) { x.lineWidth = 2.2; x.beginPath(); x.arc(ex, hy + 1, 3.5, Math.PI * 1.1, Math.PI * 1.9); x.stroke(); }
-    else if (blinz) { x.lineWidth = 2; x.beginPath(); x.moveTo(ex - 3, hy); x.lineTo(ex + 3, hy); x.stroke(); }
-    else { x.beginPath(); x.ellipse(ex, hy, 2.6, 3.3, 0, 0, 7); x.fill(); x.fillStyle = '#FFFFFF'; x.beginPath(); x.arc(ex - .9, hy - 1.2, 1, 0, 7); x.fill(); x.fillStyle = '#2B170A'; }
-  }
-  if (geduld < .3 && !froh) { x.lineWidth = 2; x.beginPath(); x.moveTo(-11, hy - 8); x.lineTo(-4, hy - 5.5); x.moveTo(11, hy - 8); x.lineTo(4, hy - 5.5); x.stroke(); }
-  else { x.lineWidth = 1.6; x.strokeStyle = 'rgba(43,23,10,.6)'; x.beginPath(); x.moveTo(-10, hy - 7); x.lineTo(-4, hy - 8); x.moveTo(10, hy - 7); x.lineTo(4, hy - 8); x.stroke(); x.strokeStyle = '#2B170A'; }
-  if (k.brille) { x.strokeStyle = '#3A2A20'; x.lineWidth = 1.6; x.beginPath(); x.arc(-7, hy, 5.5, 0, 7); x.moveTo(12.5, hy); x.arc(7, hy, 5.5, 0, 7); x.moveTo(-1.5, hy); x.lineTo(1.5, hy); x.stroke(); }
-  x.fillStyle = geduld < .3 && !froh ? 'rgba(230,70,50,.45)' : 'rgba(240,110,100,.35)'; x.beginPath(); x.ellipse(-11, hy + 7, 3.6, 2.3, 0, 0, 7); x.ellipse(11, hy + 7, 3.6, 2.3, 0, 0, 7); x.fill();
-  x.lineWidth = 2; x.strokeStyle = '#7A2E1A';
-  if (froh) { x.fillStyle = '#7A2E1A'; x.beginPath(); x.arc(0, hy + 7, 5.5, 0, Math.PI); x.closePath(); x.fill(); x.fillStyle = '#F07C6A'; x.beginPath(); x.arc(0, hy + 10, 2.6, 0, Math.PI); x.fill(); }
-  else if (geduld > .55) { x.beginPath(); x.arc(0, hy + 6, 4.5, .25, Math.PI - .25); x.stroke(); }
-  else if (geduld > .3) { x.beginPath(); x.moveTo(-3.5, hy + 10); x.lineTo(3.5, hy + 10); x.stroke(); }
-  else { x.beginPath(); x.arc(0, hy + 13, 4.5, Math.PI + .35, -.35); x.stroke(); }
-  x.restore();
-}
-
-function ch_blase(k, zeit){
-  if (k.zust || k.ein < .7) return;
-  const geduld = 1 - k.t / k.max;
-  const dir = k.slot === 2 ? -1 : 1; let cx = ch_blaseX(k.slot), cy = CH_BLASE_Y;
-  if (geduld < .25) cx += Math.sin(zeit * 30) * 1.2;
-  const pop = ease.feder(Math.min(1, (k.ein - .7) / .3));
-  x.save(); x.translate(cx, cy); x.scale(pop, pop);
-  // Schwanz zur Figur
-  x.save(); x.scale(dir, 1); x.fillStyle = '#FFFFFF'; x.beginPath(); x.moveTo(-14, 14); x.quadraticCurveTo(-20, 26, -26, 30); x.quadraticCurveTo(-10, 26, -4, 18); x.closePath(); x.fill(); x.restore();
-  bodenSchatten(0, 4, 26, 24, .18);
-  x.fillStyle = radial(0, 0, 2, 24, [[0, '#FFFFFF'], [1, '#FFF4DE']], -6, -8); x.beginPath(); x.arc(0, 0, 22, 0, 7); x.fill();
-  // Geduldsring
-  x.lineCap = 'round'; x.lineWidth = 4.5; x.strokeStyle = 'rgba(75,42,20,.15)'; x.beginPath(); x.arc(0, 0, 22, 0, 7); x.stroke();
-  const farbe = geduld > .5 ? '#3DAA55' : geduld > .25 ? '#F2A516' : '#E0452E';
-  x.strokeStyle = farbe; x.beginPath(); x.arc(0, 0, 22, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * geduld); x.stroke();
-  ch_ware(k.s, 0, 0, CH_SORTEN[k.s].bw / CH_SORTEN[k.s].w, 1, false);
-  const rest = k.n - k.da;
-  if (k.n > 1 && rest > 0) { x.fillStyle = linear(0, -26, 0, -8, [[0, '#FFD95A'], [1, '#E6A800']]); rr(dir * -31 - 13, -9, 26, 18, 9); x.fill(); x.strokeStyle = '#8A5A10'; x.lineWidth = 1; x.stroke(); text(rest + '×', dir * -31, 0, { gr: 12, farbe: F.braun, schat: false }); }
-  if (k.unter >= k.n) { x.fillStyle = 'rgba(61,170,85,.9)'; x.beginPath(); x.arc(15, -15, 7, 0, 7); x.fill(); x.strokeStyle = '#FFFFFF'; x.lineWidth = 2; x.beginPath(); x.moveTo(11.5, -15); x.lineTo(14, -12.5); x.lineTo(18.5, -17.5); x.stroke(); }
-  x.restore();
-}
-
-/** Goldbrezel: Mitte (0, 0), Breite etwa 60 * s */
-function ch_goldBrezel(s){
-  x.save(); x.scale(s, s); x.lineCap = 'round'; x.lineJoin = 'round';
-  const pfad = () => { x.beginPath(); x.moveTo(-14, 16); x.bezierCurveTo(-34, 6, -30, -22, -10, -20); x.bezierCurveTo(4, -18, 6, -2, 0, 6); x.bezierCurveTo(-6, -2, -4, -18, 10, -20); x.bezierCurveTo(30, -22, 34, 6, 14, 16); x.moveTo(-10, 2); x.lineTo(12, 18); x.moveTo(10, 2); x.lineTo(-12, 18); };
-  pfad(); x.strokeStyle = '#7A4F00'; x.lineWidth = 12.5; x.stroke();
-  pfad(); x.strokeStyle = linear(-30, -22, 30, 18, [[0, '#FFF1B8'], [.45, '#FFC72C'], [1, '#C98A00']]); x.lineWidth = 9.5; x.stroke();
-  x.translate(-1.2, -2.2); pfad(); x.strokeStyle = 'rgba(255,250,220,.75)'; x.lineWidth = 2.6; x.stroke();
-  x.fillStyle = '#FFFFFF'; [[-22, -8], [-13, -17], [16, -15], [23, -3], [-4, 13], [6, 11]].forEach(([a, b]) => { x.beginPath(); x.arc(a, b, 1.3, 0, 7); x.fill(); });
-  x.restore();
-}
+const ch_key = (s, b) => s + '-' + b;
 SPIELE.chaos = {
   medaillen: [600, 1800, 4000],
   key: 'chaos', name: 'Backstuben-Chaos', kurz: 'Backen',
-  anleitung: 'Tippe eine Teig-Kiste, dann einen freien Ofen. Hol die Ware raus, wenn der Zeiger im Grünen ist. Sie geht von selbst zum passenden Kunden.',
+  anleitung: 'Tippe Teig an und dann einen Ofen, oder zieh ihn hinein. Hol alles raus, wenn der Zeiger im Grünen ist. Mit dem Geld baust du deine Backstube aus.',
   start(){
-    this.oefen = [null, null, null]; this.kunden = []; this.flug = []; this.ablage = []; this.wahl = null; this.wahlT = 0;
-    this.punkte = 0; this.leben = 3; this.zeit = 0; this.naechst = 1.2; this.tag = 1; this.tagDauer = 50; this.tagZeit = 50;
-    this.serviert = 0; this.tagServiert = 0; this.perfekt = 0; this.tagPerfekt = 0; this.combo = 0; this.letzte = -99;
-    this.phase = 'spiel'; this.phaseT = 0; this.banner = 1.8; this.ersteKunden = 0; this.lernSchritte = 0; this.vorbei = 0; this.rauch = 0; this.ofenWackel = [0, 0, 0, 0]; this.kisteHuepf = [0, 0, 0];
-    this.gem = !!GEMUETLICH; this.maxLeben = 3; this.verb = { schnell: 0, geduld: 0, fenster: 0, ofen4: 0, auslage: 0, leben: 0, trinkgeld: 0, ruhig: 0 }; this.karten = null; this.frageGestellt = false; ch_anz = 3; ch_ablN = 4; this.gold = null; this.goldZeit = zufall(15, 45);
+    this.gem = !!GEMUETLICH; this.einr = {}; CH_REIHE.forEach((k) => { this.einr[k] = 0; }); this.verb = {}; Object.keys(CH_VERB).forEach((k) => { this.verb[k] = 0; });
+    this.punkte = 0; this.kasse = 0; this.leben = 3; this.maxLeben = 3; this.zeit = 0; this.tag = 1; this.tagDauer = 50; this.serviert = 0; this.sterne = 0; this.perfekt = 0;
+    this.oefen = [null, null]; this.ofenWackel = [0, 0, 0, 0]; this.kisteHuepf = [0, 0, 0, 0]; this.glasT = [0, 0, 0, 0, 0]; this.gelernt = {}; this.artGesehen = {}; this.dampf = []; this.stamm = null; this.vorbei = 0; this.zug = null;
+    this.gold = null; this.goldZeit = zufall(18, 60); this.schwung = 0; this.helfer = 0; this.helferX = 30; this.kaufT = 0; this.letztesEreignis = '';
+    this.passanten = [0, 1, 2].map((i) => ({ x: 40 + i * 120, v: (i % 2 ? -1 : 1) * (9 + i * 4), f: i })); this.tagBeginnen();
   },
-  aktuellePunkte(){ return this.punkte || 0; },
-  fenster(s){ const d = CH_SORTEN[s], extra = this.tag === 1 ? .8 : 0, eng = Math.max(.62, 1 - (this.tag - 1) * .08); const mitte = (d.g0 + d.g1) / 2, halb = ((d.g1 - d.g0) / 2 * eng + extra) * (1 + .25 * (this.verb ? this.verb.fenster : 0)); return [mitte - halb, mitte + halb]; },
+  aktuellePunkte(){ return Math.round(this.punkte || 0); },
+  tagBeginnen(){
+    ch_plaetze = this.einr.ofen >= 2 ? 4 : 3; ch_ablN = this.einr.auslage ? 6 : 4; ch_sortZahl = this.tag >= 5 ? 4 : 3;
+    this.oefen = Array(this.einr.ofen + 2).fill(null); this.kunden = []; this.flug = []; this.ablage = []; this.hand = null; this.zug = null; this.phase = 'spiel'; this.phaseT = 0; this.bon = null;
+    this.tagZeit = this.tagDauer; this.tagGeld = 0; this.tagServiert = 0; this.tagPerfekt = 0; this.tagKombo = 0; this.kombo = 0; this.komboT = 0; this.tagKunden = 0; this.naechst = .6;
+    const neu = this.neuAm(this.tag); this.banner = neu ? 3.6 : 1.9; this.bannerN = this.banner; this.neu = neu; this.meldung = null; this.stoss = 0; this.stossWar = false; this.aktion = null; this.kaputt = null; this.telefon = 0; this.ereignisWar = false; this.fokus = null; this.sternZahl = 0;
+    if (this.verb.vorrat) for (let i = 0; i < 3; i++) this.ablage.push({ s: i, b: 0, perf: true, da: true });
+  },
+  neuAm(t){ return CH_NEU[t] || null; },
+  hatDrauf(b){ return !b || this.tag >= CH_DRAUF[b].ab; },
+  tempo(){ return (1 + .16 * this.einr.umluft) * (this.helfer > 0 ? 1.25 : 1); },
+  /** Tagesziele für 1, 2 und 3 Sterne (Einnahmen) */
+  ziele(t = this.tag){ const z = [70, 110, 125, 175, 195, 235, 280, 330][Math.min(t, 8) - 1] + Math.max(0, t - 8) * 40, r = (v) => Math.round(v / 5) * 5; return [r(z * .42), r(z * .7), z]; },
+  /** Backfenster: [grün ab, gold ab, gold bis, grün bis] in Backsekunden */
+  fenster(s){ const d = CH_SORTEN[s], extra = this.tag === 1 ? .8 : 0, eng = Math.max(.5, 1 - (this.tag - 1) * .045), m = (d.g0 + d.g1) / 2, halb = ((d.g1 - d.g0) / 2 * eng + extra) * (1 + .22 * this.einr.uhr), g = halb * (.36 + .07 * this.einr.uhr); return [m - halb, m - g, m + g, m + halb]; },
   ofenRect(i){ return { x: ch_ofenX(i), y: CH_OFEN_Y, w: ch_ofenW(), h: CH_OFEN_H }; },
-  kisteRect(i){ return { x: ch_kisteX(i), y: CH_KISTE_Y, w: CH_OFEN_W, h: CH_KISTE_H + 8 }; },
-  in(p, r){ return p.x > r.x - 4 && p.x < r.x + r.w + 4 && p.y > r.y - 4 && p.y < r.y + r.h + 4; },
+  kisteRect(i){ return { x: ch_kisteX(i), y: CH_KISTE_Y, w: ch_kisteW(), h: CH_KISTE_H }; },
+  glasRect(j){ return { x: ch_glasX(j), y: CH_BANK_Y + 1, w: 62, h: 53 }; },
+  in(p, r, rand = 3){ return p.x > r.x - rand && p.x < r.x + r.w + rand && p.y > r.y - rand && p.y < r.y + r.h + rand; },
+  ofenBei(p){ for (let i = 0; i < this.oefen.length; i++) if (this.in(p, this.ofenRect(i))) return i; return -1; },
+  glasBei(p){ for (let j = 0; j < 4; j++) if (this.in(p, this.glasRect(j), 0) && this.hatDrauf(CH_GLAS[j])) return CH_GLAS[j]; return 0; },
+
+  // ── Eingabe: tippen oder ziehen ──
   runter(p){
-    if (this.gold && !this.gold.weg && this.phase === 'spiel' && Math.hypot(p.x - this.gold.x, p.y - this.gold.y) < 34) { this.gold.weg = true; this.punkte += 50; schwebText('+50', this.gold.x, this.gold.y - 26, '#B8860B', 20); goldGefangen(this.gold.x, this.gold.y); return; }
-    if (this.phase === 'verbessern' && this.karten && this.phaseT > .5) { this.karten.forEach((k, j) => { const r = this.kartenRect(j); if (this.in(p, r)) this.waehleKarte(k); }); return; }
-    if (this.phase !== 'spiel' || this.vorbei) return;
-    for (let i = 0; i < 3; i++) if (this.in(p, this.kisteRect(i))) { this.wahl = this.wahl === i ? null : i; this.wahlT = 0; this.kisteHuepf[i] = 1; mehlWolke(ch_kisteX(i) + 54, CH_KISTE_Y + 20, 5); return; }
-    for (let i = 0; i < ch_anz; i++) if (this.in(p, this.ofenRect(i))) { this.ofenTipp(i); return; }
+    if (this.vorbei) return;
+    if (this.phase === 'abschluss') { if (this.phaseT > 1.6) this.bonWeg(); return; }
+    if (this.phase === 'laden') { this.ladenTipp(p); return; }
+    if (this.phase !== 'spiel') return;
+    if (this.gold && !this.gold.weg && Math.hypot(p.x - this.gold.x, p.y - this.gold.y) < 32) { this.gold.weg = true; this.punkte += 50; schwebText('+50', this.gold.x, this.gold.y - 26, '#B8860B', 20); goldGefangen(this.gold.x, this.gold.y); return; }
+    if (p.y > 435) { if (p.x < 62) this.teigiRufen(); else if (this.telefon > 0) this.anrufAnnehmen(); return; }
+    this.zug = null;
+    for (let i = 0; i < ch_sortZahl; i++) if (this.in(p, this.kisteRect(i), 2)) { this.nehmen(i); this.zug = { x0: p.x, y0: p.y, x: p.x, y: p.y, bewegt: false, glas: 0, glasT: 0, neu: true }; return; }
+    if (this.in(p, CH_BRETT) && this.hand) { this.zug = { x0: p.x, y0: p.y, x: p.x, y: p.y, bewegt: false, glas: 0, glasT: 0 }; return; }
+    const b = this.glasBei(p); if (b) { this.streuen(b); return; }
+    const o = this.ofenBei(p); if (o >= 0) { this.ofenTipp(o); return; }
+    if (p.y > 62 && p.y < 154) { const k = this.kunden.find((q) => !q.zust && Math.abs(p.x - ch_slotX(q.slot)) < 56); if (k) { this.fokus = { k, t: 3.5 }; const f = this.offen(k); if (f) { this.kisteHuepf[f.s] = 1; this.melden(`Will: ${k.pos.filter((q) => !q.unter).map((q) => CH_NAMEN[ch_key(q.s, q.b)]).join(', ')}`, 3); } } }
   },
+  zieh(p){
+    const z = this.zug; if (!z || !this.hand || this.phase !== 'spiel') return;
+    z.x = klemm(p.x, 0, W); z.y = klemm(p.y, 0, H); if (Math.hypot(p.x - z.x0, p.y - z.y0) > 12) z.bewegt = true;
+  },
+  hoch(){
+    const z = this.zug; this.zug = null; if (!z || !this.hand || this.phase !== 'spiel') return;
+    if (!z.bewegt) { if (!z.neu) { this.hand = null; mehlWolke(53, CH_BANK_Y + 26, 4); } return; }
+    let o = this.ofenBei(z); if (o < 0) o = this.ofenBei({ x: z.x, y: z.y - 26 });
+    if (o >= 0) { if (!this.oefen[o] && !(this.kaputt && this.kaputt.i === o)) this.rein(o); else { this.ofenWackel[o] = 1; schwebText('Belegt', ch_ofenX(o) + ch_ofenW() / 2, CH_OFEN_Y + 55, '#8A5A20', 15); } return; }
+    const b = this.glasBei(z); if (b && this.hand.b !== b) this.streuen(b);
+  },
+  nehmen(s){ this.hand = { s, b: 0, t: 0 }; this.kisteHuepf[s] = 1; brumm(8); mehlWolke(ch_kisteX(s) + ch_kisteW() / 2, CH_KISTE_Y + 14, 4); },
+  streuen(b){
+    if (!this.hand) { this.melden('Nimm zuerst einen Teig aus einer Kiste', 2.2); this.glasT[b] = .4; return; }
+    if (!CH_SORTEN[this.hand.s].mit.includes(b)) { schwebText('Passt nicht dazu', 180, CH_BANK_Y + 8, '#A5551A', 15); brumm(30); return; }
+    if (this.hand.b === b) return;
+    this.hand.b = b; this.hand.t = 0; this.glasT[b] = 1; this.gelernt[b] = true; brumm(14);
+    const z = this.zug && this.zug.bewegt ? this.zug : { x: 53, y: CH_BANK_Y + 24 };
+    if (b === 3) teilchen(z.x, z.y - 6, { n: 6, form: 'krume', farben: ['#FFF3D6', '#F0DDB6'], tempo: 70 }); else teilchen(z.x, z.y - 22, { n: 12, farben: b === 1 ? ['#2B2D42', '#5B6078'] : b === 2 ? ['#8FB04A', '#5F7F2A'] : ['#FFFFFF', '#F3E3EE'], tempo: 45, groesse: [1.4, 2.6], schwer: 260, leben: [.3, .6] });
+  },
+  rein(i){ const h = this.hand; this.hand = null; this.oefen[i] = { s: h.s, b: h.b, n: this.einr.blech ? 2 : 1, t: 0, f: this.fenster(h.s), ein: 0 }; const r = this.ofenRect(i); mehlWolke(r.x + r.w / 2, r.y + 56, 6); brumm(12); },
   ofenTipp(i){
-    const o = this.oefen[i], r = this.ofenRect(i), mx = r.x + r.w / 2, my = r.y + 59;
+    const o = this.oefen[i], r = this.ofenRect(i), mx = r.x + r.w / 2, my = r.y + 55;
+    if (this.kaputt && this.kaputt.i === i) { const q = this.kaputt; q.klopf--; this.ofenWackel[i] = 1; brumm(30); teilchen(mx, my, { n: 8, farben: ['#FFE58A', '#FF9A2E'], tempo: 130 }); if (q.klopf <= 0) { this.kaputt = null; this.geld(5); schwebText('Läuft wieder! +5', mx, my, F.gruen, 16); this.schwungPlus(.15); } else schwebText(`Noch ${q.klopf}×`, mx, my - 8, '#B8560B', 17); return; }
     if (!o) {
-      if (this.wahl === null) { this.ofenWackel[i] = 1; schwebText('Erst Teig wählen', mx, my, '#8A5A20', 14); this.kisteHuepf = [1, 1, 1]; return; }
-      this.oefen[i] = { s: this.wahl, t: 0, f: this.fenster(this.wahl), ein: 0 }; this.wahl = null; this.lernSchritte = Math.max(this.lernSchritte, 1);
-      mehlWolke(mx, my, 8); return;
+      if (!this.hand) { this.ofenWackel[i] = .6; this.melden('Nimm zuerst einen Teig aus einer Kiste', 2.2); const d = this.dran(); this.kisteHuepf = this.kisteHuepf.map((v, s) => (!d || d.s === s ? 1 : v)); return; }
+      this.rein(i); return;
     }
-    this.oefen[i] = null;
-    const [g0, g1] = o.f;
-    if (o.t < g0) { schwebText('Noch zu blass', mx, my - 10, '#B07A1A', 16); brumm(60); teilchen(mx, my, { n: 10, farben: ['#F3DDB0', '#E9CC97'], form: 'krume', tempo: 120 }); this.combo = 0; this.ofenWackel[i] = 1; return; }
-    if (o.t > g1) { schwebText('Verbrannt', mx, my - 10, F.rot, 17); brumm(70); teilchen(mx, my, { n: 12, farben: ['rgba(70,65,60,.7)', 'rgba(120,115,110,.6)'], tempo: 70, groesse: [5, 11], schwer: -60, leben: [.7, 1.3] }); this.combo = 0; wackeln(4); this.ofenWackel[i] = 1; return; }
-    const mitte = (g0 + g1) / 2, perfekt = Math.abs(o.t - mitte) < (g1 - g0) * .18;
-    if (perfekt) { brumm(25); this.perfekt++; this.tagPerfekt++; this.punkte += 5; schwebText('Perfekt! +5', mx, my - 18, '#C98A00', 17); teilchen(mx, my, { n: 16, form: 'stern', tempo: 150 }); }
-    else teilchen(mx, my, { n: 8, tempo: 110 });
-    this.lernSchritte = Math.max(this.lernSchritte, 2);
-    this.schicken(o.s, mx, my);
+    if (o.t < o.f[0]) { this.ofenWackel[i] = .7; schwebText('Noch zu blass', mx, my, '#B07A1A', 14); return; }
+    this.raus(i);
   },
-  schicken(s, sx, sy){
-    const ziel = this.kunden.filter((k) => !k.zust && k.unter < k.n && k.s === s && k.ein >= 1).sort((a, b) => (b.t / b.max) - (a.t / a.max))[0];
-    if (ziel) { ziel.unter++; this.flug.push({ s, x0: sx, y0: sy, x1: ch_blaseX(ziel.slot), y1: CH_BLASE_Y, t: 0, d: .6, k: ziel }); return; }
-    if (this.ablage.length < ch_ablN) { const j = this.ablage.length; this.ablage.push({ s, da: false }); this.flug.push({ s, x0: sx, y0: sy, x1: ch_ablageX(j), y1: 172, t: 0, d: .5, ab: this.ablage[j] }); return; }
-    this.punkte += 2; schwebText('+2 verkauft', sx, sy - 20, '#7A6450', 14); statPlus('verkauft', 1);
+  raus(i){
+    const o = this.oefen[i], r = this.ofenRect(i), mx = r.x + r.w / 2, my = r.y + 55; this.oefen[i] = null;
+    if (o.t > o.f[3]) { schwebText('Verbrannt', mx, my - 10, F.rot, 17); brumm(70); teilchen(mx, my, { n: 12, farben: ['rgba(70,65,60,.7)', 'rgba(120,115,110,.6)'], tempo: 70, groesse: [5, 11], schwer: -60, leben: [.7, 1.3] }); this.kombo = 0; wackeln(4); this.ofenWackel[i] = 1; return; }
+    const perf = o.t >= o.f[1] && o.t <= o.f[2];
+    if (perf) { this.perfekt++; this.tagPerfekt++; const g = 1 + this.verb.gold; this.punkte += g; brumm(25); schwebText('Perfekt!', mx, my - 14, '#C98A00', 18); teilchen(mx, my, { n: 14, form: 'stern', tempo: 150 }); this.schwungPlus(.11); if (this.kombo) this.komboT = this.komboLang(); }
+    else { teilchen(mx, my, { n: 6, tempo: 100 }); this.schwungPlus(.05); }
+    for (let k = 0; k < o.n; k++) this.schicken(o.s, o.b, perf, mx + (o.n > 1 ? (k ? 14 : -14) : 0), my);
   },
+  komboLang(){ return Math.max(6, 10 - this.tag * .25); },
+  schwungPlus(v){ if (this.helfer > 0) return; const vor = this.schwung; this.schwung = Math.min(1, this.schwung + v * (1 + .35 * this.verb.laune)); if (vor < 1 && this.schwung >= 1) { schwebText('Teigi ist bereit!', 100, 424, '#B8860B', 17); teilchen(31, 458, { n: 16, form: 'stern' }); if (!this.gelernt.teigi) this.melden('Teigi antippen: Teigi holt alles perfekt raus', 6); } },
+  teigiRufen(){ if (this.helfer > 0) return; if (this.schwung < 1) { this.melden('Perfekt backen macht Teigi munter', 2.2); return; } this.schwung = 0; this.helfer = this.helferN = 9 + 3 * this.einr.teigi; this.helferX = 31; this.gelernt.teigi = true; brumm(40); blitz(.2, '255,220,120'); schwebText('Teigi hilft!', W / 2, 210, '#B8860B', 24); teilchen(31, 450, { n: 24, form: 'stern', tempo: 220 }); },
+  geld(v){ this.punkte += v; this.kasse += v; this.tagGeld += v; const z = this.ziele(); while (this.sternZahl < 3 && this.tagGeld >= z[this.sternZahl]) { this.sternZahl++; schwebText(this.sternZahl === 3 ? 'Alle 3 Sterne!' : `${this.sternZahl}. Stern!`, 207, 430, '#C98A00', 18); teilchen(80 + this.sternZahl * 80, 458, { n: 16, form: 'stern' }); brumm(30); } },
+  melden(t, d = 3){ this.meldung = { t, z: d, d }; },
+
+  // ── Bestellungen ──
+  offen(k){ return k.pos.find((p) => !p.unter); },
+  /** Was backt oder liegt schon bereit? Liefert { fehlt: Map(Sorte → Anzahl), arbeit: Set(Positionen), erste: dringendste fehlende Position } */
+  lage(){
+    const da = new Map(); const plus = (o, n) => da.set(ch_key(o.s, o.b), (da.get(ch_key(o.s, o.b)) || 0) + n);
+    for (const o of this.oefen) if (o && o.t <= o.f[3]) plus(o, o.n);
+    const fehlt = new Map(), arbeit = new Set(); let erste = null;
+    for (const k of this.kunden.filter((q) => !q.zust).sort((a, b) => (a.max - a.t) - (b.max - b.t))) for (const p of k.pos) if (!p.unter) { const s = ch_key(p.s, p.b), v = da.get(s) || 0; if (v > 0) { da.set(s, v - 1); arbeit.add(p); } else { fehlt.set(s, (fehlt.get(s) || 0) + 1); if (!erste) erste = p; } }
+    return { fehlt, arbeit, erste };
+  },
+  dran(){ if (this.fokus && !this.fokus.k.zust) { const L = this.lage(), p = this.fokus.k.pos.find((q) => !q.unter && !L.arbeit.has(q)); if (p) return p; } return this.lage().erste; },
+  passend(s, b, perf){ let best = null, w = 1e9; for (const k of this.kunden) { if (k.zust || k.ein < 1) continue; const p = k.pos.find((q) => !q.unter && q.s === s && q.b === b); if (!p) continue; const v = (k.max - k.t) + (k.art === 'fein' ? (perf ? -30 : 60) : 0); if (v < w) { w = v; best = { k, p }; } } return best; },
+  schicken(s, b, perf, sx, sy){
+    const z = this.passend(s, b, perf);
+    if (z) { this.liefern(z, s, b, perf, sx, sy); return; }
+    if (this.ablage.length < ch_ablN) { const a = { s, b, perf, da: false }, j = this.ablage.length; this.ablage.push(a); this.flug.push({ s, b, x0: sx, y0: sy, x1: ch_ablageX(j), y1: 174, t: 0, d: .5, ab: a }); return; }
+    this.geld(3); schwebText('+3 verkauft', sx, sy - 20, '#7A6450', 14); statPlus('verkauft', 1);
+  },
+  liefern(z, s, b, perf, sx, sy){ const { k, p } = z, n = k.pos.length; p.unter = true; p.perf = perf; this.flug.push({ s, b, x0: sx, y0: sy, x1: ch_slotX(k.slot) + (k.pos.indexOf(p) - (n - 1) / 2) * 34, y1: CH_KARTE_Y + 14, t: 0, d: .55, k, p }); },
   bedienen(k){
-    k.zust = 'froh'; k.wegT = 0;
-    const geduld = 1 - k.t / k.max;
-    this.combo = this.zeit - this.letzte < 6 ? Math.min(6, this.combo + 1) : 1; this.letzte = this.zeit;
-    const p = Math.round(((10 + Math.round(geduld * 10)) * k.n + (this.combo - 1) * 5) * (1 + .25 * (this.verb.trinkgeld || 0))); this.punkte += p; this.serviert++; this.tagServiert++; brumm(20); statPlus('verkauft', k.n);
-    const kx = ch_slotX(k.slot);
-    schwebText('+' + p, kx, 70, F.gruen, 22);
-    if (this.combo > 1) schwebText('Combo ×' + this.combo, kx, 100, '#C98A00', 16);
-    teilchen(ch_blaseX(k.slot), CH_BLASE_Y, { n: 14, farben: ['#FFC72C', '#FFF1B8', '#7DBE6E'], form: 'stern', tempo: 140 });
+    k.zust = 'froh'; k.wegT = 0; const geduld = this.gem ? .6 : 1 - k.t / k.max, art = CH_ARTEN[k.art], kx = ch_slotX(k.slot), allePerf = k.pos.every((p) => p.perf);
+    this.kombo = this.komboT > 0 ? this.kombo + 1 : 1; this.komboT = this.komboLang(); this.tagKombo = Math.max(this.tagKombo, this.kombo);
+    let g = 0; for (const p of k.pos) { let v = CH_SORTEN[p.s].preis + (p.b ? 2 : 0) + (p.perf ? 1 + this.verb.gold : 0) + geduld * 2; if (k.art === 'fein') v *= p.perf ? 2.4 : .6; if (this.aktion && p.s === this.aktion.s) v *= 2; g += v; }
+    g = Math.round(g * art.geld * (1 + .05 * Math.min(8, this.kombo - 1)) * (this.stoss > 0 ? 1.5 + .25 * this.verb.stoss : 1) * (1 + .1 * this.einr.glas));
+    this.geld(g); this.serviert++; this.tagServiert++; brumm(20); statPlus('verkauft', k.pos.length); this.schwungPlus(.07);
+    k.wort = k.art === 'fein' ? (allePerf ? 'Köstlich!' : 'Na ja …') : k.art === 'kind' ? 'Juhu!' : k.art === 'stamm' ? 'Bis morgen!' : allePerf ? 'Lecker!' : ['Danke!', 'Prima!', 'Sehr nett!'][ganz(0, 2)];
+    schwebText('+' + g, kx, 84, F.gruen, g > 40 ? 26 : 21); if (this.kombo > 1) schwebText('Kombo × ' + this.kombo, kx, 110, '#C98A00', 15);
+    teilchen(kx, 120, { n: 12, farben: ['#FFC72C', '#FFF1B8', '#7DBE6E'], form: 'stern', tempo: 140 });
+    if (k.art === 'kind' && !this.gem) for (const q of this.kunden) if (!q.zust && q !== k) { q.t = Math.max(0, q.t - q.max * .25); schwebText('Froh!', ch_slotX(q.slot), 70, '#3A86C0', 14); }
   },
-  neuerKunde(){
-    const frei = [0, 1, 2].filter((sl) => !this.kunden.some((k) => k.slot === sl));
-    if (!frei.length) return;
-    const slot = frei[ganz(0, frei.length - 1)];
-    let s = ganz(0, 2);
-    if (this.ersteKunden === 0) s = 1; else if (this.ersteKunden === 1) s = 2;
-    this.ersteKunden++;
-    const n = this.tag >= 3 && Math.random() < Math.min(.5, .2 + (this.tag - 3) * .08) ? 2 : 1;
-    const max = (this.tag === 1 ? 34 : Math.max(7, 26 - (this.tag - 2) * 2.1)) * (n > 1 ? 1.45 : 1) * (1 + .25 * this.verb.geduld);
-    this.kunden.push({ s, t: 0, max, slot, ein: 0, seed: Math.random(), haut: ganz(0, CH_HAUT.length - 1), haarF: ganz(0, CH_HAAR.length - 1), hemd: ganz(0, CH_HEMD.length - 1), stil: ganz(0, 5), brille: Math.random() < .25, zust: null, wegT: 0, n, unter: 0, da: 0 });
+  sorteZiehen(){
+    if (this.aktion && Math.random() < .75) return this.aktion.s;
+    return ganz(0, ch_sortZahl - 1);
   },
-  tick(dt){
-    this.zeit += dt; this.wahlT += dt;
-    for (let i = 0; i < 4; i++) this.ofenWackel[i] = Math.max(0, this.ofenWackel[i] - dt * 2.5);
-    for (let i = 0; i < 3; i++) { this.kisteHuepf[i] = Math.max(0, this.kisteHuepf[i] - dt * 3); }
-    if (this.banner > 0) this.banner -= dt;
-    if (this.gold) { const g = this.gold; g.t += dt; const u = g.t / g.dauer; g.x = g.dir > 0 ? lerp(-30, W + 30, u) : lerp(W + 30, -30, u); g.y = 126 + Math.sin(g.t * 3.2) * 16; if (u >= 1) g.weg = true; }
-    // Flüge
-    for (const f of this.flug) { f.t += dt / f.d; if (f.t >= 1 && !f.fertig) { f.fertig = true; if (f.k) { if (!f.k.zust) { f.k.da++; if (f.k.da >= f.k.n) this.bedienen(f.k); else { schwebText('Noch 1', ch_blaseX(f.k.slot), 108, F.braun, 14); teilchen(ch_blaseX(f.k.slot), CH_BLASE_Y, { n: 6, tempo: 80 }); } } } else if (f.ab) { f.ab.da = true; } } }
-    this.flug = this.flug.filter((f) => !f.fertig);
-    // Kunden
-    for (const k of this.kunden) {
-      k.ein = Math.min(1, k.ein + dt * 1.8);
-      if (k.zust) { k.wegT += dt; continue; }
-      if (this.phase === 'spiel' && k.ein >= 1 && !this.gem) k.t += dt;
-      if (k.t >= k.max && k.unter < k.n) { k.zust = 'sauer'; k.wegT = 0; this.leben--; brumm(80); this.combo = 0; wackeln(7); blitz(.25, '224,69,46'); schwebText('Zu lange gewartet', ch_slotX(k.slot), 120, F.rot, 15); }
+  position(s){ const m = CH_SORTEN[s].mit.filter((b) => this.hatDrauf(b)); return { s, b: m.length && Math.random() < .5 ? m[ganz(0, m.length - 1)] : 0, unter: false, da: false }; },
+  neuerKunde(art0){
+    const frei = [0, 1, 2].filter((sl) => !this.kunden.some((k) => k.slot === sl)); if (!frei.length) return null;
+    const t = this.tag, nr = this.tagKunden++; let art = 'normal', pos;
+    const moegl = []; if (t >= 2) moegl.push('eilig'); if (t >= 3) moegl.push('kind'); if (t >= 4) moegl.push('gross'); if (t >= 5) moegl.push('geduldig'); if (t >= 6) moegl.push('fein');
+    if (art0) art = art0; else if (t >= 2 && nr === 2) art = 'stamm'; else if (nr === 1 && moegl.length && !this.artGesehen[moegl[moegl.length - 1]]) art = moegl[moegl.length - 1]; else if (nr > 2 && Math.random() < .5 && moegl.length) art = moegl[ganz(0, moegl.length - 1)];
+    const aussehen = () => ({ seed: Math.random(), haut: ganz(0, CH_HAUT.length - 1), haarF: ganz(0, CH_HAAR.length - 1), hemd: ganz(0, CH_HEMD.length - 1), stil: ganz(0, 5), brille: Math.random() < .22 });
+    let bild = aussehen();
+    if (art === 'stamm') { if (!this.stamm) { this.stamm = { bild: { ...bild, stil: 2 }, p: [{ s: 1, b: 1 }, { s: 2, b: 0 }, { s: 0, b: 0 }][ganz(0, 2)] }; } bild = { ...this.stamm.bild }; pos = [{ ...this.stamm.p, unter: false, da: false }]; }
+    else if (t === 1 && nr < 3) pos = [{ s: [1, 2, 0][nr], b: 0, unter: false, da: false }];
+    else if (nr === 0 && this.neu && !art0) { const s = this.neu.s ?? { 1: 1, 3: 0, 2: 2, 4: 3 }[this.neu.b]; pos = [{ s, b: this.neu.b || 0, unter: false, da: false }]; }
+    else {
+      const n = art === 'gross' || art === 'abhol' ? 3 : art === 'kind' || art === 'fein' ? 1 : Math.random() < Math.min(.6, (t - 1) * .13) ? (t >= 7 && Math.random() < .3 ? 3 : 2) : 1;
+      pos = []; for (let i = 0; i < n; i++) pos.push(this.position(art === 'kind' ? ganz(1, 2) : this.sorteZiehen()));
     }
-    this.kunden = this.kunden.filter((k) => !(k.zust && k.wegT > 1.1));
-    // Auslage an wartende Kunden
-    for (const k of this.kunden) if (!k.zust && k.unter < k.n && k.ein >= 1) {
-      const j = this.ablage.findIndex((a) => a.da && a.s === k.s);
-      if (j >= 0) { this.ablage.splice(j, 1); k.unter++; this.flug.push({ s: k.s, x0: ch_ablageX(j), y0: 172, x1: ch_blaseX(k.slot), y1: CH_BLASE_Y, t: 0, d: .45, k }); }
-    }
-    if (this.vorbei) { this.vorbei += dt; if (this.vorbei > 1.1 && laeuft) ende(this.punkte, `Bis Tag ${this.tag} gebacken und ${this.serviert} Kunden bedient.`); return; }
-    if (this.phase === 'spiel') {
-      // Öfen
-      for (let i = 0; i < ch_anz; i++) { const o = this.oefen[i]; if (!o) continue; o.t += dt * (1 + .2 * this.verb.schnell) * (this.gem && o.t > o.f[1] - .3 ? .3 : 1); o.ein = Math.min(1, o.ein + dt * 4);
-        if (o.t > o.f[1]) { this.rauch -= dt; if (this.rauch <= 0) { this.rauch = .12; const r = this.ofenRect(i); teilchen(r.x + zufall(30, 78), r.y + 34, { n: 1, farben: ['rgba(80,75,70,.55)', 'rgba(130,125,120,.45)'], tempo: 18, groesse: [6, 11], schwer: -70, leben: [.9, 1.5] }); } } }
-      this.tagZeit -= dt; this.naechst -= dt;
-      if (!this.gold && goldKommt() && this.zeit > this.goldZeit && this.tagZeit > 7) { const dir = Math.random() < .5 ? 1 : -1; this.gold = { t: 0, dauer: 4.8, dir, x: dir > 0 ? -30 : W + 30, y: 128, weg: false }; goldErschienen(); }
-      if (this.naechst <= 0) { this.neuerKunde(); const basis = this.tag === 1 ? 4.6 : Math.max(.9, 5.2 - (this.tag - 2) * .42); this.naechst = zufall(basis, basis + 2.2) * (this.gem ? 1.4 : 1) * (1 + .15 * (this.verb.ruhig || 0)); if (this.kunden.filter((k) => !k.zust).length === 0) this.naechst = 1; }
-      if (this.leben <= 0) { this.vorbei = .01; return; }
-      if (this.tagZeit <= 0) { statMax('tage', this.tag); this.phase = 'abschluss'; this.phaseT = 0; this.tagBonus = this.tagServiert * 5; this.punkte += this.tagBonus;
-        for (const k of this.kunden) if (!k.zust) { k.zust = 'froh'; k.wegT = .4; }
-        this.oefen = Array(ch_anz).fill(null); this.ablage = []; this.wahl = null; }
-    } else if (this.phase === 'abschluss') {
-      this.phaseT += dt;
-      if (this.phaseT > 2.6) { this.phase = 'verbessern'; this.phaseT = 0; this.karten = this.kartenZiehen(); if (!this.karten.length) { this.gewaehlt = 'keins'; this.gewaehltT = .7; } }
-    } else if (this.phase === 'verbessern') {
-      this.phaseT += dt;
-      if (this.gewaehlt && !this.frageGestellt) { this.gewaehltT = (this.gewaehltT || 0) + dt; if (this.gewaehltT > .7) { this.frageGestellt = true; frage((ok) => { if (ok) { this.punkte += 30; schwebText('+30 Bonus', W / 2, 240, F.gruen, 24); teilchen(W / 2, 240, { n: 24, form: 'stern' }); } this.naechsterTag(); }); } }
-    }
-    const sek = Math.max(0, Math.ceil(this.tagZeit));
-    setHud([{ icon: 'uhr', text: `Tag ${this.tag}  ${Math.floor(sek / 60)}:${String(sek % 60).padStart(2, '0')}` }, { icon: 'punkte', text: this.punkte.toLocaleString('de-DE') + (this.gem ? '' : `<span style="display:inline-flex;margin-left:7px">${herzen(Math.max(0, this.leben), this.maxLeben).text}</span>`) }]);
-  },
-  naechsterTag(){ this.tag++; this.tagZeit = this.tagDauer; this.tagServiert = 0; this.tagPerfekt = 0; this.phase = 'spiel'; this.frageGestellt = false; this.gewaehlt = null; this.gewaehltT = 0; this.karten = null; this.banner = 1.8; this.naechst = 1; this.leben = Math.min(this.maxLeben, this.leben + 1); },
-  kartenZiehen(){
-    const v = this.verb, moegl = [];
-    if (v.schnell < 2) moegl.push('schnell'); if (v.geduld < 2 && !this.gem) moegl.push('geduld'); if (v.fenster < 2) moegl.push('fenster');
-    if (!v.ofen4) moegl.push('ofen4'); if (!v.auslage) moegl.push('auslage'); if (this.maxLeben < 5 && !this.gem) moegl.push('leben'); if (v.trinkgeld < 2) moegl.push('trinkgeld'); if (!v.ruhig && !this.gem) moegl.push('ruhig');
-    if (this.tag === 1) { const i = moegl.indexOf('ofen4'); if (i >= 0) moegl.splice(i, 1); }
-    for (let i = moegl.length - 1; i > 0; i--) { const j = ganz(0, i); [moegl[i], moegl[j]] = [moegl[j], moegl[i]]; }
-    return moegl.slice(0, 3);
-  },
-  kartenRect(j){ const n = this.karten.length, w = 110, gap = 6, x0 = (W - (n * w + (n - 1) * gap)) / 2; return { x: x0 + j * (w + gap), y: 176, w, h: 168 }; },
-  waehleKarte(k){
-    if (this.gewaehlt) return;
-    this.gewaehlt = k; this.gewaehltT = 0; brumm(25);
-    const v = this.verb; v[k]++;
-    if (k === 'ofen4') { ch_anz = 4; this.oefen = [null, null, null, null]; }
-    if (k === 'auslage') ch_ablN = 6;
-    if (k === 'leben') { this.maxLeben++; this.leben = Math.min(this.maxLeben, this.leben + 1); }
-    const j = this.karten.indexOf(k), r = this.kartenRect(j);
-    teilchen(r.x + r.w / 2, r.y + 60, { n: 26, form: 'stern', tempo: 200 });
+    const A = CH_ARTEN[art], basis = t === 1 ? 36 : t < 9 ? 29 - (t - 2) * 2.45 : 14.3 * Math.pow(.86, t - 8);
+    const max = basis * A.ged * (1 + (pos.length - 1) * .42) * (1 + .2 * this.verb.geduld) * (1 + .08 * this.einr.deko);
+    const k = { art, pos, t: 0, max, slot: frei[ganz(0, frei.length - 1)], ein: 0, zust: null, wegT: 0, sagt: A.sagt[ganz(0, A.sagt.length - 1)], sagtT: .9, ...bild };
+    this.kunden.push(k);
+    if (A.neu && !this.artGesehen[art]) this.melden(A.neu, 4.5); this.artGesehen[art] = true; return k;
   },
 
-  malen(zeit){
-    const schl = ch_anz + '/' + ch_ablN;
-    if (!ch_bg || ch_bg.width !== c.width || ch_bg.height !== c.height || ch_bgSchl !== schl) {
-      ch_statisch();
-      if (FX.wackel === 0) { ch_bg = document.createElement('canvas'); ch_bg.width = c.width; ch_bg.height = c.height; ch_bg.getContext('2d').drawImage(c, 0, 0); ch_bgSchl = schl; }
-    } else x.drawImage(ch_bg, 0, 0, W, H);
-    const kunden = this.kunden || [], oefen = this.oefen || [null, null, null, null];
-    // Kunden hinter der Theke
-    x.save(); x.beginPath(); x.rect(0, 0, W, 148); x.clip();
-    for (const k of kunden) ch_kundeMalen(k, zeit);
-    x.restore();
-    // Auslage in der Glasvitrine
-    (this.ablage || []).forEach((a, j) => { if (a.da) ch_ware(a.s, ch_ablageX(j), 172, ch_ablN === 6 ? .52 : .62, 1); });
-    x.fillStyle = 'rgba(255,255,255,.28)'; x.beginPath(); x.moveTo(40, 158); x.lineTo(70, 158); x.lineTo(52, 184); x.lineTo(22, 184); x.fill(); x.beginPath(); x.moveTo(210, 158); x.lineTo(224, 158); x.lineTo(206, 184); x.lineTo(192, 184); x.fill();
-    if (!(this.ablage || []).length) text('Auslage', 330, 172, { gr: 10, farbe: 'rgba(90,60,30,.55)', art: '800', ausr: 'right', schat: false });
-    // Sprechblasen über allem
-    for (const k of kunden) ch_blase(k, zeit);
-    // Öfen
-    for (let i = 0; i < ch_anz; i++) this.ofenMalen(i, oefen[i], zeit);
-    // Kisten (Auswahl)
-    for (let i = 0; i < 3; i++) {
-      const kx = ch_kisteX(i), ky = CH_KISTE_Y, gew = this.wahl === i;
-      const hu = this.kisteHuepf ? this.kisteHuepf[i] : 0;
-      if (gew) { const pu = .5 + .5 * Math.sin(zeit * 6); x.strokeStyle = `rgba(255,199,44,${.6 + pu * .4})`; x.lineWidth = 4; rr(kx - 3, ky + 5, CH_OFEN_W + 6, CH_KISTE_H - 2, 11); x.stroke(); x.fillStyle = `rgba(255,220,120,${.12 + pu * .1})`; x.fill(); }
-      text(CH_SORTEN[i].n, kx + 54, ky + 59 - hu * 3, { gr: 13, farbe: F.braun, schat: false });
-      if (hu > 0) { x.fillStyle = `rgba(255,240,200,${hu * .35})`; rr(kx, ky + 8, CH_OFEN_W, 30, 8); x.fill(); }
+  // ── Ereignisse ──
+  ereignis(art){
+    this.ereignisWar = true; this.letztesEreignis = art;
+    if (art === 'ofen') { const i = this.oefen.findIndex((o) => !o); this.kaputt = { i: i >= 0 ? i : 0, klopf: 3 }; this.melden('Der Ofen spinnt! Klopf 3-mal drauf', 4); brumm(60); }
+    if (art === 'aktion') { const s = ganz(0, ch_sortZahl - 1); this.aktion = { s, z: 15 }; schwebText(`${CH_SORTEN[s].n}-Aktion!`, W / 2, 215, '#B8860B', 24); brumm(30); }
+    if (art === 'telefon') { this.telefon = 7; brumm(80); }
+  },
+  anrufAnnehmen(){ this.telefon = 0; brumm(25); this.abholt = 2.5; this.melden('Bestellung! Gleich kommt jemand zum Abholen', 3.2); teilchen(90, 456, { n: 12, form: 'stern' }); },
+
+  tick(dt){
+    this.zeit += dt; const S = this;
+    for (let i = 0; i < 4; i++) { this.ofenWackel[i] = Math.max(0, this.ofenWackel[i] - dt * 2.5); this.kisteHuepf[i] = Math.max(0, this.kisteHuepf[i] - dt * 2.4); }
+    for (let i = 1; i < 5; i++) this.glasT[i] = Math.max(0, this.glasT[i] - dt * 2.2);
+    if (this.kaufT > 0) this.kaufT = Math.max(0, this.kaufT - dt * 3);
+    if (this.meldung) { this.meldung.z -= dt; if (this.meldung.z <= 0) this.meldung = null; }
+    if (this.fokus) { this.fokus.t -= dt; if (this.fokus.t <= 0 || this.fokus.k.zust) this.fokus = null; }
+    for (const q of this.passanten) { q.x += q.v * dt; if (q.x > 380) q.x = -20; if (q.x < -20) q.x = 380; }
+    for (const d of this.dampf) { d.t += dt; d.y -= d.v * dt; d.x += Math.sin(d.t * 3 + d.w) * 7 * dt; } this.dampf = this.dampf.filter((d) => d.t < d.l);
+    if (this.gold) { const g = this.gold; g.t += dt; const u = g.t / g.dauer; g.x = g.dir > 0 ? lerp(-30, W + 30, u) : lerp(W + 30, -30, u); g.y = 104 + Math.sin(g.t * 3.2) * 14; if (u >= 1) g.weg = true; }
+    for (const f of this.flug) { f.t += dt / f.d; if (f.t >= 1 && !f.fertig) { f.fertig = true; if (f.k) { f.p.da = true; if (!f.k.zust && f.k.pos.every((p) => p.da)) this.bedienen(f.k); else if (!f.k.zust) teilchen(f.x1, f.y1, { n: 5, tempo: 70 }); } else if (f.ab) f.ab.da = true; } }
+    this.flug = this.flug.filter((f) => !f.fertig);
+    const haelt = this.banner > 0 && this.neu && this.tagKunden > 0; // Neues erst lesen lassen, der erste Kunde darf schon kommen
+    for (const k of this.kunden) {
+      k.ein = Math.min(1, k.ein + dt * 1.7); if (k.zust) { k.wegT += dt; continue; }
+      if (k.ein >= 1) k.sagtT -= dt;
+      if (this.phase === 'spiel' && k.ein >= 1 && !this.gem && !haelt) k.t += dt;
+      if (k.t >= k.max && this.offen(k)) { k.zust = 'sauer'; k.wegT = 0; k.wort = 'Zu spät!'; this.leben--; brumm(80); this.kombo = 0; wackeln(7); blitz(.25, '224,69,46'); }
     }
+    this.kunden = this.kunden.filter((k) => !(k.zust && k.wegT > 1.25));
+    for (let j = 0; j < this.ablage.length; j++) { const a = this.ablage[j]; if (!a.da) continue; const z = this.passend(a.s, a.b, a.perf); if (z) { this.ablage.splice(j, 1); j--; this.liefern(z, a.s, a.b, a.perf, ch_ablageX(j + 1), 174); } }
+    if (this.vorbei) { this.vorbei += dt; if (this.vorbei > 1.2 && laeuft) ende(this.aktuellePunkte(), `Bis Tag ${this.tag} gebacken, ${this.serviert} Kunden bedient, ${this.sterne} Sterne geholt.`); return; }
+    if (this.banner > 0) this.banner -= dt;
+    this.phaseT += dt;
+    if (this.phase === 'spiel') this.spielTick(dt, haelt);
+    else if (this.phase === 'abschluss') { const b = this.bon; for (let i = 0; i < b.sterne; i++) if (this.phaseT > 1.62 + i * .35 && b.gezeigt === i) { b.gezeigt++; brumm(30); teilchen(W / 2 + (i - 1) * 58, 318, { n: 16, form: 'stern', tempo: 170 }); } if (this.phaseT > 9) this.bonWeg(); }
+    const sek = Math.max(0, Math.ceil(this.tagZeit));
+    setHud([{ icon: 'uhr', text: `Tag ${this.tag} · ${Math.floor(sek / 60)}:${String(sek % 60).padStart(2, '0')}` }, { icon: 'punkte', text: this.aktuellePunkte().toLocaleString('de-DE') + (this.gem ? '' : `<span style="display:inline-flex;margin-left:6px">${this.maxLeben > 4 || (this.maxLeben > 3 && this.punkte >= 9999) ? `${herzen(1, 1).text}&nbsp;${Math.max(0, this.leben)}` : herzen(Math.max(0, this.leben), this.maxLeben).text}</span>`) }]);
+  },
+  spielTick(dt, haelt){
+    const z = this.zug;
+    if (z && z.bewegt && this.hand) { const b = this.glasBei(z); if (b && b === z.glas) { z.glasT += dt; if (z.glasT > .16 && this.hand.b !== b && CH_SORTEN[this.hand.s].mit.includes(b)) this.streuen(b); } else { z.glas = b; z.glasT = 0; } }
+    if (this.hand) this.hand.t += dt;
+    if (this.komboT > 0) { this.komboT -= dt; if (this.komboT <= 0) this.kombo = 0; }
+    // Öfen
+    const v = this.tempo();
+    for (let i = 0; i < this.oefen.length; i++) {
+      const o = this.oefen[i]; if (!o || (this.kaputt && this.kaputt.i === i)) continue;
+      o.t += dt * v * (this.gem && o.t > o.f[2] - .2 ? .25 : 1); o.ein = Math.min(1, o.ein + dt * 4);
+      const r = this.ofenRect(i), gut = o.t >= o.f[0], weg = o.t > o.f[3];
+      if (gut && this.dampf.length < (ohneBewegung ? 8 : 34) && Math.random() < dt * (weg ? 12 : 6)) this.dampf.push({ x: r.x + r.w / 2 + zufall(-22, 22), y: r.y + 20, t: 0, l: zufall(.9, 1.5), v: zufall(20, 34), r: zufall(5, 10), w: Math.random() * 6, f: weg ? '70,64,60' : '255,250,240' });
+      if (this.helfer > 0 && o.t >= (o.f[1] + o.f[2]) / 2 && !weg) { this.helferZu = i; this.raus(i); }
+      else if (this.helfer > 0 && weg) this.raus(i);
+    }
+    if (this.helfer > 0) { this.helfer -= dt; const ziel = this.oefen.map((o, i) => (o ? [(o.f[1] - o.t), i] : null)).filter(Boolean).sort((a, b) => a[0] - b[0])[0]; const zx = ziel ? ch_ofenX(ziel[1]) + ch_ofenW() / 2 : W / 2; this.helferX += (zx - this.helferX) * Math.min(1, dt * 7); }
+    if (this.stoss > 0) this.stoss -= dt; if (this.aktion) { this.aktion.z -= dt; if (this.aktion.z <= 0) this.aktion = null; } if (this.telefon > 0) this.telefon -= dt;
+    if (this.abholt > 0) { this.abholt -= dt; if (this.abholt <= 0) { this.abholt = 0; if (!this.neuerKunde('abhol')) this.abholt = .5; } }
+    if (haelt) return;
+    this.tagZeit -= dt; this.naechst -= dt; const war = this.tagDauer - this.tagZeit;
+    if (!this.gold && goldKommt() && this.zeit > this.goldZeit && this.tagZeit > 7) { const dir = Math.random() < .5 ? 1 : -1; this.gold = { t: 0, dauer: 5, dir, x: dir > 0 ? -30 : W + 30, y: 104, weg: false }; goldErschienen(); }
+    if (this.tag >= 2 && !this.stossWar && this.tagZeit < 19) { this.stossWar = true; this.stoss = 14; schwebText('Stoßzeit!', W / 2, 225, '#D0402A', 30); blitz(.25, '255,190,80'); brumm(70); this.naechst = Math.min(this.naechst, .3); }
+    if (this.tag >= 3 && !this.ereignisWar && war > 14) { const arten = ['ofen', 'telefon', 'aktion']; this.ereignis(this.tag <= 5 ? arten[this.tag - 3] : arten.filter((a) => a !== this.letztesEreignis)[ganz(0, 1)]); }
+    if (this.naechst <= 0) {
+      this.neuerKunde(); const t = this.tag, basis = t === 1 ? 4.4 : Math.max(.7, 5 - (t - 2) * .36);
+      this.naechst = zufall(basis, basis + 2) * (this.gem ? 1.35 : 1) * (1 + .15 * this.verb.ruhig) * (this.stoss > 0 ? .5 : 1); if (!this.kunden.some((k) => !k.zust)) this.naechst = Math.min(this.naechst, .8);
+    }
+    if (this.leben <= 0) { this.vorbei = .01; return; }
+    if (this.tagZeit <= 0) this.feierabend();
+  },
+  feierabend(){
+    statMax('tage', this.tag); const z = this.ziele(), st = z.filter((g) => this.tagGeld >= g).length, bonus = st * 10; this.sterne += st;
+    this.bon = { kunden: this.tagServiert, perfekt: this.tagPerfekt, kombo: this.tagKombo, geld: this.tagGeld, sterne: st, ziele: z, bonus, gezeigt: 0 }; this.punkte += bonus; this.kasse += bonus;
+    for (const k of this.kunden) if (!k.zust) { k.zust = 'froh'; k.wort = 'Bis morgen!'; k.wegT = 0; }
+    this.phase = 'abschluss'; this.phaseT = 0; this.hand = null; this.zug = null; this.oefen = this.oefen.map(() => null); this.dampf = []; this.helfer = 0; this.stoss = 0; this.aktion = null; this.kaputt = null; this.telefon = 0; this.abholt = 0; this.meldung = null; this.banner = 0;
+  },
+  bonWeg(){
+    if (this.phase !== 'abschluss') return;
+    if (this.gem && this.tag >= 7) { this.phase = 'fertig'; ende(this.aktuellePunkte(), `Eine gemütliche Woche gebacken, ${this.serviert} Kunden bedient, ${this.sterne} Sterne geholt.`); return; }
+    this.phase = 'zwischen'; const weiter = () => { this.phase = 'laden'; this.phaseT = 0; FX.texte = []; };
+    if (this.tag % 2) frage((ok) => { if (ok) { this.punkte += 25; this.kasse += 25; schwebText('+25 Geld', W / 2, 240, F.gruen, 24); teilchen(W / 2, 240, { n: 24, form: 'stern' }); } weiter(); });
+    else if (!karten(kartenAuswahl(CH_VERB, this.verb, (k) => !this.gem || !['geduld', 'leben', 'ruhig'].includes(k)), 'Geschenk des Tages', (k) => { this.karteNehmen(k); weiter(); })) weiter();
+  },
+  karteNehmen(k){ this.verb[k]++; if (k === 'leben') { this.maxLeben++; this.leben++; } },
+  /** Lohnt sich als Nächstes: das Günstigste, mit Vorliebe für Öfen */
+  kaufTipp(){ const geht = CH_REIHE.filter((k) => this.einr[k] < CH_EINR[k].p.length && this.kasse >= CH_EINR[k].p[this.einr[k]]); return geht.includes('ofen') ? 'ofen' : geht.includes('blech') ? 'blech' : geht.sort((a, b) => CH_EINR[a].p[this.einr[a]] - CH_EINR[b].p[this.einr[b]])[0] || null; },
+  kaufen(k){ const d = CH_EINR[k], st = this.einr[k]; if (st >= d.p.length || this.kasse < d.p[st]) return false; this.kasse -= d.p[st]; this.einr[k]++; this.kaufT = 1; this.kaufK = k; return true; },
+  ladenTipp(p){
+    if (this.phaseT < .35) return;
+    for (let i = 0; i < CH_REIHE.length; i++) { const r = ch_kachel(i); if (this.in(p, r, 1)) { const k = CH_REIHE[i]; if (this.kaufen(k)) { brumm(30); schwebText('Gekauft!', r.x + r.w / 2, r.y + 20, F.gruen, 18); teilchen(r.x + 29, r.y + 30, { n: 22, form: 'stern', tempo: 170 }); } else brumm(12); return; } }
+    if (this.in(p, CH_WEITER, 4)) this.naechsterTag();
+  },
+  naechsterTag(){ this.tag++; this.leben = Math.min(this.maxLeben, this.leben + 1); this.tagBeginnen(); },
+
+  // ── Malen ──
+  hintergrund(){
+    const schl = [c.width, c.height, ch_plaetze, ch_ablN, ch_sortZahl, this.einr.ofen, this.einr.deko, this.einr.umluft, this.einr.glas].join('/');
+    if (!ch_bg || ch_bgSchl !== schl) {
+      x.save(); x.setTransform(SKAL, 0, 0, c.height / H, 0, 0); ch_festMalen(this.einr); ch_festTheke(this.einr);
+      ch_bg = document.createElement('canvas'); ch_bg.width = c.width; ch_bg.height = c.height; ch_bg.getContext('2d').drawImage(c, 0, 0); ch_bgSchl = schl; x.restore();
+    }
+    x.drawImage(ch_bg, 0, 0, W, H);
+  },
+  malen(zeit){
+    if (!this.einr) return; this.hintergrund();
+    const u = klemm(1 - this.tagZeit / this.tagDauer, 0, 1), L = this.lage(), f = CH_FENSTER;
+    // Blick auf die Straße: Leute gehen vorbei, das Licht wandert vom Morgen zum Abend
+    x.save(); x.beginPath(); for (let i = 0; i < 3; i++) x.rect(f.x + i * f.w / 3 + (i ? 2.5 : 0), f.y, f.w / 3 - (i % 2 ? 5 : 2.5), f.h); x.clip();
+    x.globalAlpha = .7; for (const q of this.passanten) { const y = f.y + f.h - 8 - Math.abs(Math.sin(zeit * 5 + q.f)) * 1.5; x.fillStyle = ['#7A5C8E', '#4A7A8C', '#A85A4A'][q.f]; rr(q.x - 7, y - 26, 14, 26, 6); x.fill(); x.fillStyle = '#EDBB94'; x.beginPath(); x.arc(q.x, y - 31, 5.5, 0, 7); x.fill(); x.fillStyle = '#4A2E1C'; x.beginPath(); x.arc(q.x, y - 32.5, 5.6, Math.PI, 0); x.fill(); } x.globalAlpha = 1;
+    if (u < .25) { x.fillStyle = `rgba(255,170,110,${.34 * (1 - u / .25)})`; x.fillRect(f.x, f.y, f.w, f.h); }
+    if (u > .5) { const v = (u - .5) * 2; x.fillStyle = linear(0, f.y, 0, f.y + f.h, [[0, `rgba(60,50,120,${.5 * v})`], [1, `rgba(255,120,50,${.42 * v})`]]); x.fillRect(f.x, f.y, f.w, f.h); if (v > .3) { x.fillStyle = `rgba(255,226,130,${Math.min(1, (v - .3) * 1.6)})`; for (let i = 0; i < 6; i++) for (let a = 0; a < 3; a++) if (zufallFest(i * 7 + a) > .35) x.fillRect(f.x + 1 + [0, 58, 124, 180, 240, 298][i] + a * 15, f.y + f.h - 12 - [60, 48, 66, 52, 60, 50][i] + 9, 8, 11); } }
+    x.restore();
+    for (const lx of [121, 239]) { x.fillStyle = radial(lx, 38, 0, 70, [[0, `rgba(255,232,150,${.34 + u * .3})`], [1, 'rgba(255,220,130,0)']]); x.fillRect(lx - 70, 15, 140, 100); }
+    if (this.stoss > 0) { x.fillStyle = `rgba(255,90,40,${.07 + .05 * Math.sin(zeit * 7)})`; x.fillRect(0, 15, W, 137); }
+    // Kunden hinter der Theke
+    x.save(); x.beginPath(); x.rect(0, 15, W, 136); x.clip(); for (const k of this.kunden) ch_kundeMalen(k, zeit); x.restore();
+    // Auslage hinter Glas
+    this.ablage.forEach((a, j) => { if (!a.da) return; ch_ware(a.s, a.b, ch_ablageX(j), 173, (ch_ablN === 6 ? .54 : .62) * CH_SORTEN[a.s].kl, 1, { schat: false }); if (a.perf) ch_stern(ch_ablageX(j) + 17, 167, 4.5, true); });
+    x.fillStyle = 'rgba(255,255,255,.26)'; for (const [a, d] of [[28, 26], [66, 8], [204, 18]]) { x.beginPath(); x.moveTo(a + 14, 162); x.lineTo(a + 14 + d, 162); x.lineTo(a + d, 187); x.lineTo(a, 187); x.fill(); }
+    for (const k of this.kunden) ch_zettel(k, zeit, L.arbeit, this.fokus && this.fokus.k === k);
+    for (let i = 0; i < this.oefen.length; i++) this.ofenMalen(i, this.oefen[i], zeit, L);
+    for (const d of this.dampf) { const a = d.t / d.l; x.fillStyle = `rgba(${d.f},${.34 * Math.sin(Math.min(1, a) * Math.PI)})`; x.beginPath(); x.arc(d.x, d.y, d.r * (.6 + a), 0, 7); x.fill(); }
+    this.bankMalen(zeit, L); this.kistenMalen(zeit, L);
+    if (this.helfer > 0) { const hy = CH_BANK_Y + 4 - Math.abs(Math.sin(zeit * 8)) * 7; teigi(this.helferX, hy, 58, { squash: 1 + Math.sin(zeit * 16) * .05 }); }
     // Fliegende Ware
-    for (const f of this.flug || []) { const t = ease.aus(Math.min(1, f.t)); const mx = (f.x0 + f.x1) / 2, my = Math.min(f.y0, f.y1) - 50; const px = (1 - t) * (1 - t) * f.x0 + 2 * (1 - t) * t * mx + t * t * f.x1, py = (1 - t) * (1 - t) * f.y0 + 2 * (1 - t) * t * my + t * t * f.y1; ch_ware(f.s, px, py, lerp(.95, f.k ? .5 : .62, t), 1); }
-    // Hinweise für Tag 1
-    if (this.phase === 'spiel' && this.tag === 1 && this.serviert < 2 && !this.vorbei && laeuft) this.hinweis(zeit);
-    // Tagesbanner
-    if (this.banner > 0 && laeuft) { const a = Math.min(1, this.banner * 2), s = ease.feder(Math.min(1, (1.8 - this.banner) * 3)); x.save(); x.globalAlpha = a; x.translate(W / 2, 272); x.scale(s, s); rr(-90, -26, 180, 52, 18); x.fillStyle = linear(0, -26, 0, 26, [[0, '#5A3820'], [1, '#3A2010']]); x.fill(); x.strokeStyle = '#FFC72C'; x.lineWidth = 2; x.stroke(); text(`Tag ${this.tag || 1}`, 0, -6, { gr: 22, farbe: '#FFE08A', schrift: 'Fraunces' }); text(this.tag === 1 ? 'Die ersten Kunden kommen' : 'Mehr Kunden, weniger Geduld', 0, 14, { gr: 11, farbe: '#F5E6C8', art: '700', schat: false }); x.restore(); }
-    if (this.phase === 'spiel' && !(this.tag === 1 && this.serviert < 2)) this.verbLeiste();
-    if (this.gem && laeuft && this.phase === 'spiel') text('Gemütlich', 8, 470, { gr: 10, farbe: 'rgba(75,42,20,.6)', ausr: 'left', schat: false });
+    for (const w of this.flug) { const t = ease.aus(Math.min(1, w.t)), mx = (w.x0 + w.x1) / 2, my = Math.min(w.y0, w.y1) - 46, q = 1 - t; ch_ware(w.s, w.b, q * q * w.x0 + 2 * q * t * mx + t * t * w.x1, q * q * w.y0 + 2 * q * t * my + t * t * w.y1, lerp(.95, w.k ? .5 : .6, t), 1, { schat: false, rot: q * Math.sin(w.t * 9) * .4 }); }
+    if (this.phase === 'spiel') this.leisteMalen(zeit);
+    if (this.phase === 'spiel' && laeuft && !this.vorbei) this.hinweis(zeit, L);
+    if (this.hand && this.zug && this.zug.bewegt) { const z = this.zug; x.fillStyle = 'rgba(40,20,5,.22)'; x.beginPath(); x.ellipse(z.x, z.y + 6, 24, 6, 0, 0, 7); x.fill(); ch_ware(this.hand.s, this.hand.b, z.x, z.y - 24, 1.05, 0, { schat: false, rot: Math.sin(zeit * 9) * .05 }); if (z.glasT > 0 && CH_SORTEN[this.hand.s].mit.includes(z.glas) && this.hand.b !== z.glas) { x.strokeStyle = '#FFC72C'; x.lineWidth = 4; x.beginPath(); x.arc(z.x, z.y - 24, 34, -Math.PI / 2, -Math.PI / 2 + Math.min(1, z.glasT / .16) * 6.28); x.stroke(); } }
     if (this.gold && !this.gold.weg) { const g = this.gold; goldGlanz(g.x, g.y, 22, zeit); x.save(); x.translate(g.x, g.y); x.rotate(Math.sin(zeit * 4) * .25); ch_goldBrezel(.95 + Math.sin(zeit * 6) * .05); x.restore(); }
-    if (this.phase === 'abschluss') this.abschlussMalen();
-    if (this.phase === 'verbessern') this.kartenMalen(zeit);
+    if (this.banner > 0 && laeuft && this.phase === 'spiel') this.bannerMalen();
+    if (this.phase === 'abschluss' || this.phase === 'fertig') ch_bonMalen(this, zeit);
+    if (this.phase === 'zwischen') { x.fillStyle = 'rgba(38,18,6,.9)'; x.fillRect(0, 0, W, H); }
+    if (this.phase === 'laden') ch_ladenMalen(this, zeit);
   },
-  verbLeiste(){
-    const v = this.verb; if (!v) return;
-    const liste = []; for (const k of ['schnell', 'fenster', 'geduld', 'ofen4', 'auslage', 'leben']) if (v[k]) liste.push(k);
-    if (!liste.length) return;
-    const bw = 54, x0 = W - 6 - liste.length * (bw + 3) + 3;
-    liste.forEach((k, j) => { const bx = x0 + j * (bw + 3); rr(bx, 451, bw, 24, 12); x.fillStyle = 'rgba(43,23,10,.78)'; x.fill(); x.save(); x.translate(bx + 12, 463); x.scale(.42, .42); ch_verbIcon(k); x.restore(); text(v[k] > 1 ? CH_VERB[k].k.slice(0, 5) + ' ×' + v[k] : CH_VERB[k].k, bx + 38, 463.5, { gr: v[k] > 1 ? 7.5 : 8.5, farbe: '#FFE08A', schat: false }); });
-  },
-  kartenMalen(zeit){
-    const a = Math.min(1, this.phaseT * 4);
-    x.fillStyle = `rgba(30,15,5,${.55 * a})`; x.fillRect(0, 0, W, H);
-    x.globalAlpha = a;
-    text('Feierabend-Bonus', W / 2, 128, { gr: 22, farbe: '#FFE08A', schrift: 'Fraunces' });
-    text('Wähle eine Verbesserung für den Rest der Runde', W / 2, 152, { gr: 11.5, farbe: '#F5E6C8', art: '700' });
-    x.globalAlpha = 1;
-    (this.karten || []).forEach((k, j) => {
-      const r = this.kartenRect(j), d = CH_VERB[k], t = klemm((this.phaseT - j * .12) * 3, 0, 1), s = ease.feder(t);
-      const gew = this.gewaehlt === k, weg = this.gewaehlt && !gew;
-      x.save(); x.translate(r.x + r.w / 2, r.y + r.h / 2 + (1 - t) * 60 - (gew ? Math.min(1, this.gewaehltT * 3) * 10 : 0)); x.scale(s * (gew ? 1.06 : 1), s * (gew ? 1.06 : 1)); x.globalAlpha = weg ? .35 : t;
-      bodenSchatten(0, r.h / 2 + 4, r.w * .5, 8, .5);
-      rr(-r.w / 2, -r.h / 2, r.w, r.h, 16); x.fillStyle = linear(0, -r.h / 2, 0, r.h / 2, [[0, '#FFFBF2'], [1, '#FFE7B8']]); x.fill();
-      x.strokeStyle = gew ? '#3DAA55' : '#E0B54A'; x.lineWidth = gew ? 4 : 2; x.stroke();
-      rr(-r.w / 2 + 8, -r.h / 2 + 8, r.w - 16, 66, 11); x.fillStyle = radial(0, -r.h / 2 + 38, 4, 50, [[0, '#6A4426'], [1, '#3A2010']]); x.fill();
-      const glanz = .5 + .5 * Math.sin(zeit * 3 + j); x.fillStyle = `rgba(255,210,100,${.15 + glanz * .15})`; x.beginPath(); x.arc(0, -r.h / 2 + 41, 26, 0, 7); x.fill();
-      x.save(); x.translate(0, -r.h / 2 + 41); ch_verbIcon(k); x.restore();
-      const teile = d.n.split(' '); if (teile.length > 1) { text(teile[0], 0, -r.h / 2 + 88, { gr: 13, farbe: F.braun, schat: false }); text(teile.slice(1).join(' '), 0, -r.h / 2 + 104, { gr: 13, farbe: F.braun, schat: false }); } else text(d.n, 0, -r.h / 2 + 96, { gr: 13, farbe: F.braun, schat: false });
-      d.z.forEach((z, i) => text(z, 0, -r.h / 2 + 126 + i * 15, { gr: 10.5, farbe: '#6B5640', art: '700', schat: false }));
-      if (gew) { x.fillStyle = '#3DAA55'; x.beginPath(); x.arc(r.w / 2 - 12, -r.h / 2 + 12, 11, 0, 7); x.fill(); x.strokeStyle = '#FFFFFF'; x.lineWidth = 2.5; x.beginPath(); x.moveTo(r.w / 2 - 17, -r.h / 2 + 12); x.lineTo(r.w / 2 - 13, -r.h / 2 + 16); x.lineTo(r.w / 2 - 7, -r.h / 2 + 8); x.stroke(); }
-      x.restore();
+  pfeil(px, py, zeit){ const b = Math.abs(Math.sin(zeit * 5)) * 7; x.save(); x.translate(px, py - b); x.fillStyle = '#FFC72C'; x.strokeStyle = '#4B2A14'; x.lineWidth = 2.5; x.lineJoin = 'round'; x.beginPath(); x.moveTo(0, 14); x.lineTo(-12, 0); x.lineTo(-5, 0); x.lineTo(-5, -13); x.lineTo(5, -13); x.lineTo(5, 0); x.lineTo(12, 0); x.closePath(); x.stroke(); x.fill(); x.restore(); },
+  bankMalen(zeit, L){
+    const h = this.hand, gezogen = this.zug && this.zug.bewegt, brett = CH_BRETT;
+    if (h && !gezogen) { const hu = h.t < .25 ? (1 - h.t / .25) * 10 : 0; ch_ware(h.s, h.b, brett.x + 45, brett.y + 24 - hu, 1.02, 0); }
+    else if (!h) text('Teig hierher', brett.x + 45, brett.y + 24, { gr: 11, farbe: 'rgba(110,68,25,.6)', art: '700', schat: false });
+    // Will jemand genau das, was auf dem Brett liegt, oder fehlt noch etwas obendrauf?
+    let glas = 0; if (h && !(L.fehlt.get(ch_key(h.s, h.b)) > 0)) for (const b of CH_SORTEN[h.s].mit) if (this.hatDrauf(b) && L.fehlt.get(ch_key(h.s, b)) > 0) glas = b;
+    if (h && !h.b && !glas && this.phase === 'spiel') { const d = this.dran(); if (d && d.s === h.s && d.b) glas = d.b; } this.glasTipp = glas;
+    CH_GLAS.forEach((b, j) => {
+      const r = this.glasRect(j), cx = r.x + r.w / 2, py = r.y + 34, da = this.hatDrauf(b);
+      if (!da) { rr(r.x + 4, r.y + 5, r.w - 8, r.h - 11, 9); x.strokeStyle = 'rgba(95,58,20,.38)'; x.lineWidth = 1.4; x.setLineDash([4, 4]); x.stroke(); x.setLineDash([]); text('ab Tag ' + CH_DRAUF[b].ab, cx, r.y + 26, { gr: 11, farbe: 'rgba(85,50,15,.75)', art: '700', schat: false }); return; }
+      const passt = !h || CH_SORTEN[h.s].mit.includes(b), leucht = glas === b;
+      if (leucht) { const pu = .5 + .5 * Math.sin(zeit * 7); x.fillStyle = `rgba(255,214,80,${.45 + pu * .35})`; rr(r.x + 2, r.y + 1, r.w - 4, r.h - 4, 10); x.fill(); x.strokeStyle = '#E09A00'; x.lineWidth = 2.2; x.stroke(); }
+      const g = this.glasT[b]; ch_glas(b, cx - (g > 0 && !gezogen ? Math.sin(Math.min(1, g) * 3) * 10 : 0), py, passt, g > 0 ? Math.sin(Math.min(1, g) * Math.PI) : 0);
+      text(CH_DRAUF[b].n, cx, r.y + 41.5, { gr: 11, farbe: passt ? F.braun : 'rgba(75,42,20,.45)', schat: false });
     });
   },
-  ofenMalen(i, o, zeit){
-    const r = this.ofenRect(i), wa = this.ofenWackel ? this.ofenWackel[i] : 0;
-    const dx = wa > 0 ? Math.sin(wa * 40) * 3 * wa : 0;
-    x.save(); x.translate(dx, 0);
-    const fx = r.x + 14, fy = r.y + 32, fw = r.w - 28, fh = 54;
-    const status = !o ? 'leer' : o.t < o.f[0] ? 'roh' : o.t <= o.f[1] ? 'gut' : 'weg';
-    // Glühen im Fenster
-    x.save(); rr(fx, fy, fw, fh, 7); x.clip();
-    if (o) {
-      const fl = .85 + Math.sin(zeit * 9 + i) * .05 + Math.sin(zeit * 23 + i * 2) * .04;
-      x.fillStyle = radial(fx + fw / 2, fy + fh, 4, fw * .8, [[0, `rgba(255,190,80,${fl})`], [.5, `rgba(235,110,30,${fl * .85})`], [1, 'rgba(90,30,10,.9)']]); x.fillRect(fx, fy, fw, fh);
-      x.strokeStyle = 'rgba(60,20,5,.5)'; x.lineWidth = 2; x.beginPath(); x.moveTo(fx, fy + fh - 12); x.lineTo(fx + fw, fy + fh - 12); x.stroke();
-      const d = CH_SORTEN[o.s];
-      const ton = o.t < o.f[0] ? Math.pow(o.t / o.f[0], 1.3) * .92 : o.t <= o.f[1] ? 1 : 1 + Math.min(1, (o.t - o.f[1]) / 2.5);
-      const auf = 1 + .08 * Math.min(1, o.t / o.f[0]);
-      ch_ware(o.s, fx + fw / 2, fy + fh - 14 - d.h * .25 * r.w / 108, .82 * (r.w / 108) * auf * (.6 + .4 * ease.feder(o.ein)), ton);
-      x.fillStyle = `rgba(255,140,40,${.12 + Math.sin(zeit * 5) * .05})`; x.fillRect(fx, fy, fw, fh);
-    } else { x.fillStyle = radial(fx + fw / 2, fy + fh, 2, fw * .7, [[0, 'rgba(120,50,20,.55)'], [1, 'rgba(20,12,8,0)']]); x.fillRect(fx, fy, fw, fh); }
-    // Glas-Spiegelung
-    x.fillStyle = 'rgba(255,255,255,.16)'; x.beginPath(); x.moveTo(fx + 8, fy); x.lineTo(fx + 30, fy); x.lineTo(fx + 8, fy + fh); x.lineTo(fx - 14, fy + fh); x.fill();
-    x.restore();
-    rr(fx, fy, fw, fh, 7); x.strokeStyle = 'rgba(0,0,0,.5)'; x.lineWidth = 2; x.stroke();
-    // Statuslampe
-    const lc = status === 'gut' ? '#4CD964' : status === 'weg' ? '#FF4B3A' : status === 'roh' ? '#FFB020' : '#55606B';
-    x.fillStyle = radial(r.x + r.w / 2, r.y + 15, 0, 9, [[0, lc], [.5, lc], [1, 'rgba(0,0,0,0)']]); x.beginPath(); x.arc(r.x + r.w / 2, r.y + 15, status === 'leer' ? 4 : 7, 0, 7); x.fill();
-    x.fillStyle = 'rgba(255,255,255,.7)'; x.beginPath(); x.arc(r.x + r.w / 2 - 1.2, r.y + 13.6, 1.4, 0, 7); x.fill();
-    // Skala
-    const gx = r.x + 13, gy = r.y + 108, gw = r.w - 26, gh = 8;
-    if (o) {
-      const max = o.f[1] + 2.5, a = o.f[0] / max, b = o.f[1] / max;
-      rr(gx, gy, gw, gh, 4); x.fillStyle = '#F2C66B'; x.fill();
-      x.save(); rr(gx, gy, gw, gh, 4); x.clip(); x.fillStyle = '#3DBA5A'; x.fillRect(gx + gw * a, gy, gw * (b - a), gh); x.fillStyle = '#E0452E'; x.fillRect(gx + gw * b, gy, gw * (1 - b), gh); x.fillStyle = 'rgba(255,255,255,.35)'; x.fillRect(gx, gy, gw, 3); x.restore();
-      const nx = gx + gw * Math.min(1, o.t / max);
-      x.fillStyle = '#FFFFFF'; x.strokeStyle = '#2B170A'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(nx, gy + 2); x.lineTo(nx - 5, gy - 6); x.lineTo(nx + 5, gy - 6); x.closePath(); x.fill(); x.stroke(); rr(nx - 1.5, gy - 1, 3, gh + 2, 1.5); x.fill(); x.stroke();
-      // Glut
-      for (let k = 0; k < Math.floor((r.w - 28) / 10); k++) { const g = .5 + .5 * Math.sin(zeit * 6 + k * 1.7 + i); x.fillStyle = `rgba(255,${110 + g * 80 | 0},30,${.55 + g * .45})`; x.fillRect(r.x + 16 + k * 10, r.y + 123, 4, 5); }
-    } else { text('frei', r.x + r.w / 2, gy + 4, { gr: 9.5, farbe: 'rgba(255,255,255,.55)', art: '800', schat: false }); }
-    // Fertig-Ring und Schild
-    if (status === 'gut') {
-      const pu = .5 + .5 * Math.sin(zeit * 8);
-      x.strokeStyle = `rgba(76,217,100,${.55 + pu * .45})`; x.lineWidth = 3 + pu * 2; rr(r.x - 3, r.y - 3, r.w + 6, r.h + 6, 16); x.stroke();
-      x.save(); x.translate(r.x + r.w / 2, r.y - 4 - pu * 2); rr(-30, -11, 60, 20, 10); x.fillStyle = linear(0, -11, 0, 9, [[0, '#5BD46E'], [1, '#2F9A47']]); x.fill(); text('Fertig!', 0, -1, { gr: 12, farbe: '#FFFFFF' }); x.restore();
-    } else if (status === 'weg') {
-      x.save(); x.translate(r.x + r.w / 2, r.y - 4); rr(-36, -11, 72, 20, 10); x.fillStyle = '#B42318'; x.fill(); text('Raus damit', 0, -1, { gr: 11, farbe: '#FFFFFF' }); x.restore();
+  kistenMalen(zeit, L){
+    const w = ch_kisteW(), d = this.phase === 'spiel' ? this.dran() : null, frei = this.oefen.some((o) => !o);
+    for (let i = 0; i < ch_sortZahl; i++) {
+      const kx = ch_kisteX(i), ky = CH_KISTE_Y, gew = this.hand && this.hand.s === i, hu = this.kisteHuepf[i];
+      let n = 0; for (const [k, v] of L.fehlt) if (+k[0] === i) n += v;
+      const dran = !this.hand && frei && d && d.s === i;
+      if (gew || dran) { const pu = .5 + .5 * Math.sin(zeit * 6); x.strokeStyle = gew ? '#FFC72C' : `rgba(255,214,80,${.45 + pu * .55})`; x.lineWidth = gew ? 4 : 3; rr(kx - 1, ky + 4, w + 2, CH_KISTE_H - 4, 9); x.stroke(); }
+      if (hu > 0) ch_ware(i, 0, kx + w / 2, ky + 10 - Math.sin(hu * Math.PI) * 12, .7, 0, { schat: false });
+      if (n > 0) { const bx = kx + w - 12, by = ky + 9; x.fillStyle = '#FFFFFF'; x.beginPath(); x.arc(bx, by, 11.5, 0, 7); x.fill(); x.fillStyle = '#D0402A'; x.beginPath(); x.arc(bx, by, 10, 0, 7); x.fill(); text(String(n), bx, by + .8, { gr: 13, farbe: '#FFFFFF', schat: false }); }
     }
+  },
+  /** Leiste unten: Teigi-Knopf und je nach Lage Tagesziel, Hinweis, Telefon, Stoßzeit oder Aktion */
+  leisteMalen(zeit){
+    const bereit = this.schwung >= 1 && this.helfer <= 0, tx = 31, ty = 459;
+    if (bereit) { const pu = .5 + .5 * Math.sin(zeit * 7); x.fillStyle = `rgba(255,205,60,${.35 + pu * .35})`; x.beginPath(); x.arc(tx, ty, 21 + pu * 2.5, 0, 7); x.fill(); }
+    x.fillStyle = radial(tx, ty, 2, 19, [[0, bereit ? '#FFF3C2' : '#7A5230'], [1, bereit ? '#FFC72C' : '#4A2A14']]); x.beginPath(); x.arc(tx, ty, 18, 0, 7); x.fill();
+    x.lineWidth = 3.4; x.strokeStyle = 'rgba(0,0,0,.35)'; x.beginPath(); x.arc(tx, ty, 18, 0, 7); x.stroke(); const anteil = this.helfer > 0 ? this.helfer / this.helferN : this.schwung; if (anteil > 0) { x.lineCap = 'round'; x.strokeStyle = this.helfer > 0 ? '#6BD67E' : '#FFC72C'; x.beginPath(); x.arc(tx, ty, 18, -Math.PI / 2, -Math.PI / 2 + 6.283 * anteil); x.stroke(); }
+    if (this.helfer <= 0) { x.globalAlpha = bereit ? 1 : .8; teigi(tx, ty + 13 - (bereit ? Math.abs(Math.sin(zeit * 6)) * 3 : 0), 28); x.globalAlpha = 1; }
+    const kaestchen = (f1, f2, rand) => { rr(60, 443, 292, 32, 16); x.fillStyle = linear(0, 443, 0, 475, [[0, f1], [1, f2]]); x.fill(); if (rand) { x.strokeStyle = rand; x.lineWidth = 1.8; x.stroke(); } };
+    const pass = (t, gr, px, br, farbe) => { x.font = `800 ${gr}px "Plus Jakarta Sans", system-ui, sans-serif`; const b = x.measureText(t).width; text(t, px, 459.5, { gr: b > br ? Math.max(10.5, gr * br / b) : gr, farbe, schat: false }); };
+    if (this.telefon > 0) { const r = Math.sin(zeit * 34) * .16; kaestchen('#4CC068', '#25803C', '#D8FFE0'); x.save(); x.translate(82, 459); x.rotate(r - .6); x.fillStyle = '#FFFFFF'; rr(-10, -8, 20, 6, 3); x.fill(); rr(-11, -6, 6, 8, 2); x.fill(); rr(5, -6, 6, 8, 2); x.fill(); x.restore(); pass('Telefon! Antippen für Großauftrag', 13.5, 220, 240, '#FFFFFF'); return; }
+    if (this.tippText) { kaestchen('#4A2A12', '#2B170A', '#FFC72C'); pass(this.tippText, 13.5, 206, 272, '#FFE08A'); return; }
+    if (this.meldung) { kaestchen('#FFFDF6', '#FFE9BE', '#E0A526'); pass(this.meldung.t, 13, 206, 272, F.braun); return; }
+    if (this.stoss > 0) { kaestchen('#E8603C', '#B0301C', '#FFD9A0'); x.save(); rr(60, 443, 292, 32, 16); x.clip(); x.fillStyle = 'rgba(255,220,120,.35)'; x.fillRect(60, 443, 292 * this.stoss / 14, 32); x.restore(); const m = 1.5 + .25 * this.verb.stoss; pass(`Stoßzeit! Geld × ${String(m).replace('.', ',')}`, 14.5, 206, 270, '#FFFFFF'); return; }
+    if (this.aktion) { kaestchen('#FFD95A', '#F2AE00', '#FFF6D8'); ch_ware(this.aktion.s, 0, 88, 458, .5, 1, { schat: false }); pass(`${CH_SORTEN[this.aktion.s].n}-Aktion: doppelt Geld, noch ${Math.ceil(this.aktion.z)} s`, 13, 226, 230, F.braun); return; }
+    // Tagesziel mit drei Sternen
+    kaestchen('#5A3820', '#39200F', 'rgba(255,215,140,.35)'); ch_muenze(77, 459, 8.5); text(String(this.tagGeld), 90, 459.5, { gr: 14, farbe: '#FFE9B0', ausr: 'left', schat: false });
+    const z = this.ziele(), bx = 126, bw = this.kombo > 1 ? 158 : 208, pos = [.3, .62, .97]; let an = 0; const g = this.tagGeld; an = g < z[0] ? g / z[0] * pos[0] : g < z[1] ? lerp(pos[0], pos[1], (g - z[0]) / (z[1] - z[0])) : Math.min(1, lerp(pos[1], pos[2], (g - z[1]) / (z[2] - z[1])));
+    rr(bx, 455, bw, 8, 4); x.fillStyle = 'rgba(0,0,0,.4)'; x.fill(); if (an > .02) { rr(bx, 455, bw * an, 8, 4); x.fillStyle = linear(0, 455, 0, 463, [[0, '#FFE58A'], [1, '#F2A500']]); x.fill(); } pos.forEach((p, i) => ch_stern(bx + bw * p, 458.5, 10, g >= z[i], '#7A4F00'));
+    if (this.kombo > 1) { const a = klemm(this.komboT / this.komboLang(), 0, 1); rr(300, 447, 46, 24, 12); x.fillStyle = '#C24A1E'; x.fill(); x.save(); rr(300, 447, 46, 24, 12); x.clip(); x.fillStyle = '#F2A516'; x.fillRect(300, 447, 46 * a, 24); x.restore(); text('× ' + this.kombo, 323, 459.5, { gr: 14, farbe: '#FFFFFF' }); }
+  },
+  bannerMalen(){
+    const n = this.neu, t = this.bannerN - this.banner, a = Math.min(1, this.banner * 3, t * 5), s = ease.feder(Math.min(1, t * 3)), h = n ? 92 : 58;
+    x.save(); x.globalAlpha = Math.max(0, a); x.translate(W / 2, 254); x.scale(s, s); const w = n ? 268 : 206;
+    x.fillStyle = 'rgba(0,0,0,.35)'; rr(-w / 2, -h / 2 + 4, w, h, 18); x.fill(); rr(-w / 2, -h / 2, w, h, 18); x.fillStyle = linear(0, -h / 2, 0, h / 2, [[0, '#5E3B22'], [1, '#371E0E']]); x.fill(); x.strokeStyle = '#FFC72C'; x.lineWidth = 2; x.stroke();
+    if (n) { const s0 = n.s ?? { 1: 1, 3: 0, 2: 2, 4: 3 }[n.b]; x.fillStyle = 'rgba(255,225,150,.16)'; x.beginPath(); x.arc(-w / 2 + 46, -14, 31, 0, 7); x.fill(); ch_ware(s0, n.b || 0, -w / 2 + 46, -14, .86, 1, { schat: false }); text(`Tag ${this.tag}`, 34, -29, { gr: 13, farbe: '#FFE9C8', art: '700', schat: false }); text(n.titel, 34, -9, { gr: n.titel.length > 13 ? 17 : 20, farbe: '#FFE08A', schrift: 'Fraunces' }); n.z.forEach((q, i) => text(q, 0, 18 + i * 15, { gr: 11.5, farbe: '#F9EBD0', art: '700', schat: false })); }
+    else { text(`Tag ${this.tag}`, 0, -8, { gr: 23, farbe: '#FFE08A', schrift: 'Fraunces' }); text(this.tag === 1 ? 'Gleich kommt der erste Kunde' : 'Heute kommen noch mehr Kunden', 0, 15, { gr: 11.5, farbe: '#F9EBD0', art: '700', schat: false }); }
     x.restore();
   },
-  hinweis(zeit){
-    let t, ziel;
-    const offen = this.kunden.find((k) => !k.zust && k.unter < k.n && k.ein >= 1);
-    const fertigI = (this.oefen || []).findIndex((o) => o && o.t >= o.f[0] && o.t <= o.f[1]);
-    const backtI = (this.oefen || []).findIndex((o) => o);
-    if (fertigI >= 0) { t = 'Jetzt den Ofen antippen'; ziel = [ch_ofenX(fertigI) + ch_ofenW() / 2, CH_OFEN_Y + 60]; }
-    else if (this.wahl !== null) { const fr = this.oefen.findIndex((o) => !o); t = 'Jetzt einen freien Ofen antippen'; if (fr >= 0) ziel = [ch_ofenX(fr) + ch_ofenW() / 2, CH_OFEN_Y + 60]; }
-    else if (backtI >= 0 && !offen) { t = 'Warte, bis der Zeiger im Grünen ist'; }
-    else if (offen) { const im = this.oefen.some((o) => o && o.s === offen.s); if (im) t = 'Warte, bis der Zeiger im Grünen ist'; else { t = `Tippe die Kiste „${CH_SORTEN[offen.s].n}“`; ziel = [ch_kisteX(offen.s) + 54, CH_KISTE_Y + 30]; } }
-    else t = this.serviert || this.flug.length ? 'Super! Die Ware geht zum Kunden' : 'Gleich kommt der erste Kunde';
-    x.save(); x.font = '800 13px "Plus Jakarta Sans", system-ui, sans-serif'; const bw = x.measureText(t).width + 30; x.restore();
-    rr(W / 2 - bw / 2, 446, bw, 28, 14); x.fillStyle = 'rgba(43,23,10,.86)'; x.fill(); x.strokeStyle = 'rgba(255,199,44,.8)'; x.lineWidth = 1.5; x.stroke();
-    text(t, W / 2, 460, { gr: 13, farbe: '#FFE08A', schat: false });
-    if (ziel) { const b = Math.abs(Math.sin(zeit * 5)) * 8; x.save(); x.translate(ziel[0], ziel[1] - 34 - b); x.fillStyle = '#FFC72C'; x.strokeStyle = '#4B2A14'; x.lineWidth = 2.5; x.beginPath(); x.moveTo(0, 16); x.lineTo(-12, 2); x.lineTo(-5, 2); x.lineTo(-5, -12); x.lineTo(5, -12); x.lineTo(5, 2); x.lineTo(12, 2); x.closePath(); x.stroke(); x.fill(); x.restore(); }
-  },
-  abschlussMalen(){
-    const a = Math.min(1, this.phaseT * 3), s = ease.feder(Math.min(1, this.phaseT * 2.2));
-    x.fillStyle = `rgba(30,15,5,${.45 * a})`; x.fillRect(0, 0, W, H);
-    x.save(); x.translate(W / 2, 250); x.scale(s, s); x.globalAlpha = a;
-    bodenSchatten(0, 92, 120, 14, .5);
-    rr(-125, -88, 250, 176, 22); x.fillStyle = linear(0, -88, 0, 88, [[0, '#FFFBF2'], [1, '#FFEBC4']]); x.fill(); x.strokeStyle = '#E0B54A'; x.lineWidth = 2; x.stroke();
-    rr(-60, -100, 120, 26, 13); x.fillStyle = linear(0, -100, 0, -74, [[0, '#FFD95A'], [1, '#F2B400']]); x.fill(); text('Feierabend', 0, -87, { gr: 13, farbe: F.braun, schat: false });
-    text(`Tag ${this.tag} geschafft`, 0, -50, { gr: 24, farbe: F.braun, schrift: 'Fraunces' });
-    const zeilen = [['Kunden bedient', this.tagServiert], ['Perfekt gebacken', this.tagPerfekt], ['Tagesbonus', '+' + (this.tagBonus || 0)]];
-    zeilen.forEach(([l, v], j) => { const yy = -12 + j * 28; x.strokeStyle = 'rgba(120,80,30,.2)'; x.lineWidth = 1; x.setLineDash([3, 4]); x.beginPath(); x.moveTo(-95, yy + 13); x.lineTo(95, yy + 13); x.stroke(); x.setLineDash([]); text(l, -95, yy, { gr: 14, farbe: '#6B5640', art: '700', ausr: 'left', schat: false }); text(String(v), 95, yy, { gr: 16, farbe: j === 2 ? F.gruen : F.braun, ausr: 'right', schat: false }); });
+  ofenMalen(i, o, zeit, L){
+    const r = this.ofenRect(i), wa = this.ofenWackel[i], dx = wa > 0 && !ohneBewegung ? Math.sin(wa * 40) * 3 * wa : 0, mx = r.x + r.w / 2, eng = r.w < 100, kaputt = this.kaputt && this.kaputt.i === i;
+    const fx = r.x + 11, fy = r.y + 28, fw = r.w - 22, fh = 53, st = !o ? 'leer' : o.t < o.f[0] ? 'roh' : o.t <= o.f[3] ? 'gut' : 'weg';
+    if (dx) { x.save(); x.beginPath(); x.rect(r.x - 6, r.y - 4, r.w + 12, r.h + 6); x.clip(); x.translate(dx, 0); x.drawImage(ch_bg, 0, 0, W, H); } else x.save();
+    // Lichtschein auf der Wand
+    if (o && !kaputt) { x.globalCompositeOperation = 'lighter'; x.fillStyle = radial(mx, r.y + 60, 20, r.w * .82, [[0, `rgba(255,130,30,${.16 + Math.sin(zeit * 7 + i) * .03})`], [1, 'rgba(255,110,20,0)']]); x.fillRect(r.x - 14, r.y - 6, r.w + 28, r.h + 12); x.globalCompositeOperation = 'source-over'; }
+    x.save(); rr(fx, fy, fw, fh, 6); x.clip();
+    if (o) {
+      const fl = kaputt ? .25 : .88 + Math.sin(zeit * 9 + i) * .05 + Math.sin(zeit * 23 + i * 2) * .04;
+      x.fillStyle = radial(mx, fy + fh, 4, fw * .85, [[0, `rgba(255,205,100,${fl})`], [.5, `rgba(240,125,35,${fl * .9})`], [1, 'rgba(95,32,10,.95)']]); x.fillRect(fx, fy, fw, fh);
+      x.fillStyle = 'rgba(50,16,4,.55)'; x.fillRect(fx, fy + fh - 12, fw, 2.4); x.fillRect(fx, fy + 8, fw, 1.4);
+      const ton = o.t < o.f[0] ? Math.pow(o.t / o.f[0], 1.3) * .85 : o.t <= o.f[2] ? .85 + .15 * Math.min(1, (o.t - o.f[0]) / (o.f[1] - o.f[0])) : o.t <= o.f[3] ? 1 + .25 * (o.t - o.f[2]) / (o.f[3] - o.f[2]) : 1.3 + .7 * Math.min(1, (o.t - o.f[3]) / 2);
+      const auf = (1 + .14 * Math.min(1, o.t / o.f[0])) * (.55 + .45 * ease.feder(o.ein)) * (eng ? .8 : 1), by = fy + fh - 13;
+      if (o.n > 1) { ch_ware(o.s, o.b, mx + (eng ? 10 : 15), by - CH_SORTEN[o.s].h * .5 * auf * .78, .78 * auf, ton); ch_ware(o.s, o.b, mx - (eng ? 10 : 15), by - CH_SORTEN[o.s].h * .4 * auf * .78 + 3, .78 * auf, ton); }
+      else ch_ware(o.s, o.b, mx, by - CH_SORTEN[o.s].h * .42 * auf, auf, ton);
+      if (!kaputt) { x.fillStyle = `rgba(255,150,50,${.1 + Math.sin(zeit * 5) * .04})`; x.fillRect(fx, fy, fw, fh); }
+    } else { x.fillStyle = radial(mx, fy + fh, 2, fw * .7, [[0, 'rgba(150,65,25,.6)'], [1, 'rgba(20,12,8,0)']]); x.fillRect(fx, fy, fw, fh); }
+    x.fillStyle = 'rgba(255,255,255,.13)'; x.beginPath(); x.moveTo(fx + 10, fy); x.lineTo(fx + 26, fy); x.lineTo(fx + 6, fy + fh); x.lineTo(fx - 10, fy + fh); x.fill(); x.restore();
+    // Bedienleiste: Lüfter, Backuhr, Lampe oder Schild
+    if (this.einr.umluft) { x.fillStyle = '#15181C'; x.beginPath(); x.arc(r.x + 17, r.y + 12.5, 6.6, 0, 7); x.fill(); ch_luefter(r.x + 17, r.y + 12.5, 5.6, o ? zeit * 13 : .4); }
+    const lc = kaputt ? (Math.sin(zeit * 18) > 0 ? '#FF4B3A' : '#5A1A14') : st === 'roh' ? '#FFB020' : '#7B8792'; const lx = r.x + r.w - 17; x.fillStyle = radial(lx, r.y + 12.5, 0, 7, [[0, lc], [.5, lc], [1, 'rgba(0,0,0,0)']]); x.beginPath(); x.arc(lx, r.y + 12.5, 6, 0, 7); x.fill();
+    if (this.einr.uhr && st === 'roh' && !kaputt) text(((o.f[1] - o.t) / this.tempo()).toFixed(1).replace('.', ','), mx, r.y + 13, { gr: 11.5, farbe: '#7BF098', schat: false });
+    // Skala
+    const gx = r.x + 9, gy = r.y + 98, gw = r.w - 18, gh = 10;
+    if (o) {
+      const max = o.f[3] + 1.8, q = (v) => gx + gw * Math.min(1, v / max);
+      x.save(); rr(gx, gy, gw, gh, 5); x.clip(); x.fillStyle = '#F6DDA2'; x.fillRect(gx, gy, gw, gh); x.fillStyle = '#4BC067'; x.fillRect(q(o.f[0]), gy, q(o.f[3]) - q(o.f[0]), gh); x.fillStyle = '#FFD02E'; x.fillRect(q(o.f[1]), gy, q(o.f[2]) - q(o.f[1]), gh); x.fillStyle = '#E0452E'; x.fillRect(q(o.f[3]), gy, gw, gh); x.fillStyle = 'rgba(255,255,255,.35)'; x.fillRect(gx, gy, gw, 3); x.restore();
+      const nx = q(o.t); x.fillStyle = '#FFFFFF'; x.strokeStyle = '#2B170A'; x.lineWidth = 1.4; rr(nx - 2.4, gy - 3.5, 4.8, gh + 7, 2.4); x.fill(); x.stroke();
+    } else text(this.hand ? 'Hier rein' : 'frei', mx, gy + 5.5, { gr: 11, farbe: this.hand ? '#FFE08A' : 'rgba(255,255,255,.7)', art: '800', schat: false });
+    if (!o && !kaputt && this.hand && !this.glasTipp && this.phase === 'spiel') { x.strokeStyle = `rgba(255,214,80,${.5 + .5 * Math.sin(zeit * 6)})`; x.lineWidth = 3; rr(r.x - 1, r.y - 1, r.w + 2, r.h + 2, 13); x.stroke(); }
+    const schild = (t, f1, f2, gr = 12.5) => { rr(r.x + 5, r.y + 2.5, r.w - 10, 19, 9); x.fillStyle = linear(0, r.y + 2, 0, r.y + 21, [[0, f1], [1, f2]]); x.fill(); text(t, mx, r.y + 12.5, { gr, farbe: '#FFFFFF' }); };
+    if (kaputt) { schild(`Klopf! ${this.kaputt.klopf}×`, '#E8603C', '#A32A18'); for (let q = 0; q < 3; q++) { const u = (zeit * 1.7 + q / 3) % 1; x.fillStyle = `rgba(255,${200 - u * 90 | 0},60,${1 - u})`; x.beginPath(); x.arc(mx + Math.sin(q * 5 + Math.floor(zeit * 1.7 + q / 3)) * 24, fy + 22 - u * 30, 2.6, 0, 7); x.fill(); } }
+    else if (st === 'gut') { const pf = o.t >= o.f[1] && o.t <= o.f[2], pu = .5 + .5 * Math.sin(zeit * (pf ? 12 : 8)); x.strokeStyle = pf ? `rgba(255,208,46,${.65 + pu * .35})` : `rgba(76,217,100,${.5 + pu * .5})`; x.lineWidth = pf ? 4.5 : 3; rr(r.x - 2, r.y - 2, r.w + 4, r.h + 4, 14); x.stroke(); if (pf) schild('Perfekt!', '#FFB52E', '#D07800'); else schild('Fertig!', '#5BD46E', '#2F9A47'); }
+    else if (st === 'weg') schild('Raus damit', '#D8452E', '#96200F', eng ? 11.5 : 12.5);
     x.restore();
+  },
+  /** Kleine Hilfe: am ersten Tag Schritt für Schritt, später nur bei Neuem */
+  hinweis(zeit, L){
+    this.tippText = null; const mitte = (i) => ch_ofenX(i) + ch_ofenW() / 2;
+    if (this.kaputt && !this.gelernt.kaputt) { this.pfeil(mitte(this.kaputt.i), CH_OFEN_Y + 38, zeit); this.tippText = 'Der Ofen spinnt: 3-mal draufklopfen'; return; }
+    if (this.tag === 1 && this.serviert < 3) {
+      const fertig = this.oefen.findIndex((o) => o && o.t >= o.f[0]), frei = this.oefen.findIndex((o) => !o), d = L.erste;
+      if (fertig >= 0) { const o = this.oefen[fertig]; this.tippText = o.t < o.f[1] ? 'Grün ist gut, Gelb ist perfekt!' : 'Jetzt den Ofen antippen'; this.pfeil(mitte(fertig), CH_OFEN_Y + 46, zeit); }
+      else if (this.hand && frei >= 0) { this.tippText = 'Jetzt einen freien Ofen antippen'; this.pfeil(mitte(frei), CH_OFEN_Y + 46, zeit); }
+      else if (d && frei >= 0) { this.tippText = `Tippe die Kiste „${CH_SORTEN[d.s].n}“ an`; this.pfeil(ch_kisteX(d.s) + ch_kisteW() / 2, CH_KISTE_Y - 8, zeit); }
+      else if (this.oefen.some(Boolean)) this.tippText = 'Warte, bis der Zeiger im Gelben ist';
+      return;
+    }
+    const n = this.neu; if (n && n.b && !this.gelernt[n.b] && this.banner <= 0) {
+      const s = CH_SORTEN.findIndex((_, i) => L.fehlt.get(ch_key(i, n.b)) > 0);
+      if (this.hand && CH_SORTEN[this.hand.s].mit.includes(n.b) && this.glasTipp === n.b) { this.tippText = `Jetzt ${n.b === 3 ? 'aufs Messer' : 'aufs Glas „' + CH_DRAUF[n.b].n + '“'} tippen`; this.pfeil(ch_glasX(CH_GLAS.indexOf(n.b)) + 31, CH_BANK_Y - 6, zeit); }
+      else if (!this.hand && s >= 0 && this.oefen.some((o) => !o)) { this.tippText = `Für ${CH_NAMEN[ch_key(s, n.b)]}: erst Kiste „${CH_SORTEN[s].n}“`; this.pfeil(ch_kisteX(s) + ch_kisteW() / 2, CH_KISTE_Y - 8, zeit); }
+    }
   },
   testZug(){
+    const nichts = { x: 200, y: 62, warte: 300 }, m = (i) => ({ x: ch_ofenX(i) + ch_ofenW() / 2, y: CH_OFEN_Y + 60, warte: 220 });
+    if (this.vorbei) return nichts;
+    if (this.phase === 'abschluss') return { x: 180, y: 300, warte: 500 };
+    if (this.phase === 'laden') { const k = this.kaufTipp(); if (k) { const r = ch_kachel(CH_REIHE.indexOf(k)); return { x: r.x + 80, y: r.y + 40, warte: 350 }; } return { x: 180, y: 444, warte: 400 }; }
+    if (this.phase !== 'spiel') return nichts;
     if (this.gold && !this.gold.weg && this.gold.t > 1.2) return { x: this.gold.x, y: this.gold.y, warte: 250 };
-    if (this.phase === 'verbessern' && this.karten && !this.gewaehlt && this.phaseT > .6) { const r = this.kartenRect(0); return { x: r.x + r.w / 2, y: r.y + r.h / 2, warte: 400 }; }
-    if (this.phase !== 'spiel' || this.vorbei) return { x: 180, y: 470, warte: 400 };
-    for (let i = 0; i < ch_anz; i++) { const o = this.oefen[i]; if (o && (o.t > o.f[1] || o.t >= o.f[0] + (o.f[1] - o.f[0]) * .35)) return { x: ch_ofenX(i) + ch_ofenW() / 2, y: CH_OFEN_Y + 60, warte: 200 }; }
-    const brauch = [0, 0, 0];
-    for (const k of this.kunden) if (!k.zust) brauch[k.s] += k.n - k.unter;
-    for (const o of this.oefen) if (o) brauch[o.s]--;
-    for (const a of this.ablage) brauch[a.s]--;
-    const frei = this.oefen.findIndex((o) => !o);
-    const s = brauch.findIndex((b) => b > 0);
-    if (frei >= 0 && s >= 0) { if (this.wahl === s) return { x: ch_ofenX(frei) + ch_ofenW() / 2, y: CH_OFEN_Y + 60, warte: 250 }; return { x: ch_kisteX(s) + 54, y: CH_KISTE_Y + 40, warte: 250 }; }
-    return { x: 180, y: 470, warte: 300 };
+    if (this.kaputt) return m(this.kaputt.i);
+    for (let i = 0; i < this.oefen.length; i++) { const o = this.oefen[i]; if (o && (o.t > o.f[3] || (this.helfer <= 0 && o.t >= o.f[1]))) return m(i); }
+    if (this.schwung >= 1 && this.helfer <= 0 && this.oefen.some(Boolean)) return { x: 31, y: 458, warte: 250 };
+    if (this.telefon > 0) return { x: 200, y: 458, warte: 250 };
+    const frei = this.oefen.findIndex((o) => !o); if (frei < 0) return nichts;
+    const L = this.lage(), h = this.hand;
+    if (h) {
+      if (L.fehlt.get(ch_key(h.s, h.b)) > 0) return m(frei);
+      const b = CH_SORTEN[h.s].mit.find((q) => this.hatDrauf(q) && L.fehlt.get(ch_key(h.s, q)) > 0); if (b) return { x: ch_glasX(CH_GLAS.indexOf(b)) + 31, y: CH_BANK_Y + 26, warte: 220 };
+    }
+    const d = L.erste; if (!d) return nichts;
+    return { x: ch_kisteX(d.s) + ch_kisteW() / 2, y: CH_KISTE_Y + 40, warte: 220 };
   },
 };
