@@ -30,5 +30,5 @@ addEventListener('hashchange', () => waehle(wunsch()));
 // Pausieren, wenn die App im Hintergrund ist (Handy gesperrt, anderer Tab)
 document.addEventListener('visibilitychange', () => { if (document.hidden) pausieren(); });
 addEventListener('resize', groesse);
-groesse(); waehle(wunsch()); requestAnimationFrame(schleife);
+groesse(); waehle(wunsch()); d3_laden(); requestAnimationFrame(schleife);
 melde({ typ: 'lt-abschalten-bereit' });

@@ -13,11 +13,11 @@ const VOLL = () => x.fillRect(-12, -OBEN - 12, W + 24, H + OBEN + UNTEN + 24);
 let FEIN = 1; const bildZeit = { n: 0, summe: 0 };
 function flussPruefen(ms){
   if (ms > 200) return; bildZeit.n++; bildZeit.summe += ms; if (bildZeit.n < 90) return;
-  const m = bildZeit.summe / bildZeit.n; bildZeit.n = bildZeit.summe = 0; if (m < 27 || FEIN < .6 || c.width / feld.clientWidth < 1.05) return; FEIN = FEIN > .9 ? .75 : .55; groesse();
+  const m = bildZeit.summe / bildZeit.n; bildZeit.n = bildZeit.summe = 0; if (m < 27) return; if (D3.an) { d3_langsamer(); return; } if (FEIN < .6 || c.width / feld.clientWidth < 1.05) return; FEIN = FEIN > .9 ? .75 : .55; groesse();
 }
 function groesse(){ const dpr = Math.min(2.5, devicePixelRatio || 1) * FEIN; c.width = Math.round(feld.clientWidth * dpr); c.height = Math.round(feld.clientHeight * dpr); SKAL = c.width / W;
   FELD_PX = Math.min(c.height, Math.round(H * SKAL)); const mehr = Math.max(0, c.height - FELD_PX) / SKAL; OBEN = mehr < 3 ? 0 : Math.round(mehr * .46); UNTEN = mehr < 3 ? 0 : mehr - OBEN;
-  x.setTransform(SKAL, 0, 0, FELD_PX / H, 0, OBEN * SKAL); x.imageSmoothingQuality = 'high'; RAND_BILD = {};
+  x.setTransform(SKAL, 0, 0, FELD_PX / H, 0, OBEN * SKAL); x.imageSmoothingQuality = 'high'; RAND_BILD = {}; d3_groesse();
   feld.style.setProperty('--oben', `${OBEN * feld.clientWidth / W}px`); feld.style.setProperty('--unten', `${UNTEN * feld.clientWidth / W}px`); }
 /** Einmal gemaltes Bild für den Rand, y0 bis y1 (sichtbare Einheiten); wird bei neuer Größe neu gemalt */
 let RAND_BILD = {}, GEBACKEN = false;
@@ -306,7 +306,7 @@ function schleife(t){
   if (laeuft && !frageOffen && !pausiert && !kartenOffen) { spielZeit += dt; spiel.tick(dt * sanftFaktor()); if (laeuft) zieleTick(dt); if (laeuft && spiel.aktuellePunkte) zielTick(spiel.aktuellePunkte()); }
   if (!frageOffen && !pausiert) fxTick(dt);
   x.save(); if (FX.wackel > 0 && !pausiert) x.translate(zufall(-FX.wackel, FX.wackel), zufall(-FX.wackel, FX.wackel));
-  GEBACKEN = false; if (OBEN) spiel.rand?.(t / 1000); spiel.malen(t / 1000); if (GEBACKEN && OBEN) { RAND_BILD = {}; spiel.rand?.(t / 1000); spiel.malen(t / 1000); } fxMalen(); zielMalen(); x.restore(); if (kartenOffen) kartenMalen(t / 1000);
+  GEBACKEN = false; if (d3_malen(t / 1000, dt)) { /* Version 300: echtes 3D, darüber nur Anzeigen */ } else { if (OBEN) spiel.rand?.(t / 1000); spiel.malen(t / 1000); } if (GEBACKEN && OBEN) { RAND_BILD = {}; spiel.rand?.(t / 1000); spiel.malen(t / 1000); } fxMalen(); zielMalen(); x.restore(); if (kartenOffen) kartenMalen(t / 1000);
   pauseKnopf.hidden = !laeuft || frageOffen || pausiert;
   requestAnimationFrame(schleife);
 }
@@ -356,7 +356,7 @@ function zeigeStart(){
   const sch = ueber.querySelector('.schalter');
   sch.addEventListener('click', () => { GEMUETLICH = !GEMUETLICH; sch.setAttribute('aria-pressed', String(GEMUETLICH)); try { localStorage.setItem('lt_abschalten_gemuetlich', GEMUETLICH ? '1' : '0'); } catch {} });
   ueber.querySelector('.los').addEventListener('click', () => (da ? fortsetzen() : starten()));
-  ueber.querySelector('.neu-an')?.addEventListener('click', () => starten());
+  ueber.querySelector('.neu-an')?.addEventListener('click', () => starten()); d3_schalter();
   aufgabeKnopf();
 }
 function starten(weiter){ if (weiter !== true) standWeg(); zielNeu = []; runde++; pausiert = false; kartenOffen = null; rundeGemuetlich = GEMUETLICH; zielStand = { schon: new Set(), start: rekordLesen(spiel.key) }; ueber.hidden = true; FX.teile = []; FX.texte = []; rundeVorbereiten(); spiel.start(); laeuft = true; nachAussen({ typ: 'lt-abschalten-start' }); startZeit = performance.now(); spielZeit = 0; if (rundeSanft) setTimeout(() => { if (laeuft) schwebText('Sanfter Start', W / 2, 150, '#2F7A3A', 20); }, 300); }

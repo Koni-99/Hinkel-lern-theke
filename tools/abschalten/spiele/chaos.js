@@ -265,8 +265,9 @@ SPIELE.chaos = {
     x.drawImage(ch_bg, 0, 0, W, H);
   },
   malen(zeit){
-    if (!this.einr) return; this.hintergrund();
+    if (!this.einr) return; const flach = !this.drei; if (flach) this.hintergrund(); else this.schilder();
     const u = klemm(1 - this.tagZeit / this.tagDauer, 0, 1), L = this.lage(), f = CH_FENSTER;
+    if (flach) {
     // Blick auf die Straße: Leute gehen vorbei, das Licht wandert vom Morgen zum Abend
     x.save(); x.beginPath(); for (let i = 0; i < 3; i++) x.rect(f.x + i * f.w / 3 + (i ? 2.5 : 0), f.y, f.w / 3 - (i % 2 ? 5 : 2.5), f.h); x.clip();
     x.globalAlpha = .7; for (const q of this.passanten) { const y = f.y + f.h - 8 - Math.abs(Math.sin(zeit * 5 + q.f)) * 1.5; x.fillStyle = ['#7A5C8E', '#4A7A8C', '#A85A4A'][q.f]; rr(q.x - 7, y - 26, 14, 26, 6); x.fill(); x.fillStyle = '#EDBB94'; x.beginPath(); x.arc(q.x, y - 31, 5.5, 0, 7); x.fill(); x.fillStyle = '#4A2E1C'; x.beginPath(); x.arc(q.x, y - 32.5, 5.6, Math.PI, 0); x.fill(); } x.globalAlpha = 1;
@@ -274,32 +275,35 @@ SPIELE.chaos = {
     if (u > .5) { const v = (u - .5) * 2; x.fillStyle = linear(0, f.y, 0, f.y + f.h, [[0, `rgba(60,50,120,${.5 * v})`], [1, `rgba(255,120,50,${.42 * v})`]]); x.fillRect(f.x, f.y, f.w, f.h); if (v > .3) { x.fillStyle = `rgba(255,226,130,${Math.min(1, (v - .3) * 1.6)})`; for (let i = 0; i < 6; i++) for (let a = 0; a < 3; a++) if (zufallFest(i * 7 + a) > .35) x.fillRect(f.x + 1 + [0, 58, 124, 180, 240, 298][i] + a * 15, f.y + f.h - 12 - [60, 48, 66, 52, 60, 50][i] + 9, 8, 11); } }
     x.restore();
     for (const lx of [121, 239]) { x.fillStyle = radial(lx, 38, 0, 70, [[0, `rgba(255,232,150,${.34 + u * .3})`], [1, 'rgba(255,220,130,0)']]); x.fillRect(lx - 70, 15, 140, 100); }
+    }
     if (this.stoss > 0) { x.fillStyle = `rgba(255,90,40,${.07 + .05 * Math.sin(zeit * 7)})`; x.fillRect(0, 15, W, 137); }
     // Kunden hinter der Theke
-    x.save(); x.beginPath(); x.rect(0, 15, W, 136); x.clip(); for (const k of this.kunden) ch_kundeMalen(k, zeit); x.restore();
+    if (flach) x.save(), x.beginPath(), x.rect(0, 15, W, 136), x.clip(); if (flach) for (const k of this.kunden) ch_kundeMalen(k, zeit); if (flach) x.restore();
     // Auslage hinter Glas
-    this.ablage.forEach((a, j) => { if (!a.da) return; ch_ware(a.s, a.b, ch_ablageX(j), 173, (ch_ablN === 6 ? .54 : .62) * CH_SORTEN[a.s].kl, 1, { schat: false }); if (a.perf) ch_stern(ch_ablageX(j) + 17, 167, 4.5, true); });
-    x.fillStyle = 'rgba(255,255,255,.26)'; for (const [a, d] of [[28, 26], [66, 8], [204, 18]]) { x.beginPath(); x.moveTo(a + 14, 162); x.lineTo(a + 14 + d, 162); x.lineTo(a + d, 187); x.lineTo(a, 187); x.fill(); }
+    this.ablage.forEach((a, j) => { if (!a.da) return; if (flach) ch_ware(a.s, a.b, ch_ablageX(j), 173, (ch_ablN === 6 ? .54 : .62) * CH_SORTEN[a.s].kl, 1, { schat: false }); if (a.perf) ch_stern(ch_ablageX(j) + 17, 167, 4.5, true); });
+    if (flach) x.fillStyle = 'rgba(255,255,255,.26)'; if (flach) for (const [a, d] of [[28, 26], [66, 8], [204, 18]]) { x.beginPath(); x.moveTo(a + 14, 162); x.lineTo(a + 14 + d, 162); x.lineTo(a + d, 187); x.lineTo(a, 187); x.fill(); }
     for (const k of this.kunden) ch_zettel(k, zeit, L.arbeit, this.fokus && this.fokus.k === k);
     for (let i = 0; i < this.oefen.length; i++) this.ofenMalen(i, this.oefen[i], zeit, L);
     for (const d of this.dampf) { const a = d.t / d.l; x.fillStyle = `rgba(${d.f},${.34 * Math.sin(Math.min(1, a) * Math.PI)})`; x.beginPath(); x.arc(d.x, d.y, d.r * (.6 + a), 0, 7); x.fill(); }
     this.bankMalen(zeit, L); this.kistenMalen(zeit, L);
-    if (this.helfer > 0) { const hy = CH_BANK_Y + 4 - Math.abs(Math.sin(zeit * 8)) * 7; teigi(this.helferX, hy, 58, { squash: 1 + Math.sin(zeit * 16) * .05 }); }
+    if (flach && this.helfer > 0) { const hy = CH_BANK_Y + 4 - Math.abs(Math.sin(zeit * 8)) * 7; teigi(this.helferX, hy, 58, { squash: 1 + Math.sin(zeit * 16) * .05 }); }
     // Fliegende Ware
-    for (const w of this.flug) { const t = ease.aus(Math.min(1, w.t)), mx = (w.x0 + w.x1) / 2, my = Math.min(w.y0, w.y1) - 46, q = 1 - t; ch_ware(w.s, w.b, q * q * w.x0 + 2 * q * t * mx + t * t * w.x1, q * q * w.y0 + 2 * q * t * my + t * t * w.y1, lerp(.95, w.k ? .5 : .6, t), 1, { schat: false, rot: q * Math.sin(w.t * 9) * .4 }); }
+    if (flach) for (const w of this.flug) { const t = ease.aus(Math.min(1, w.t)), mx = (w.x0 + w.x1) / 2, my = Math.min(w.y0, w.y1) - 46, q = 1 - t; ch_ware(w.s, w.b, q * q * w.x0 + 2 * q * t * mx + t * t * w.x1, q * q * w.y0 + 2 * q * t * my + t * t * w.y1, lerp(.95, w.k ? .5 : .6, t), 1, { schat: false, rot: q * Math.sin(w.t * 9) * .4 }); }
     if (this.phase === 'spiel') this.leisteMalen(zeit);
     if (this.phase === 'spiel' && laeuft && !this.vorbei) this.hinweis(zeit, L);
-    if (this.hand && this.zug && this.zug.bewegt) { const z = this.zug; x.fillStyle = 'rgba(40,20,5,.22)'; x.beginPath(); x.ellipse(z.x, z.y + 6, 24, 6, 0, 0, 7); x.fill(); ch_ware(this.hand.s, this.hand.b, z.x, z.y - 24, 1.05, 0, { schat: false, rot: Math.sin(zeit * 9) * .05 }); if (z.glasT > 0 && CH_SORTEN[this.hand.s].mit.includes(z.glas) && this.hand.b !== z.glas) { x.strokeStyle = '#FFC72C'; x.lineWidth = 4; x.beginPath(); x.arc(z.x, z.y - 24, 34, -Math.PI / 2, -Math.PI / 2 + Math.min(1, z.glasT / .16) * 6.28); x.stroke(); } }
-    if (this.gold && !this.gold.weg) { const g = this.gold; goldGlanz(g.x, g.y, 22, zeit); x.save(); x.translate(g.x, g.y); x.rotate(Math.sin(zeit * 4) * .25); ch_goldBrezel(.95 + Math.sin(zeit * 6) * .05); x.restore(); }
+    if (this.hand && this.zug && this.zug.bewegt) { const z = this.zug; x.fillStyle = 'rgba(40,20,5,.22)'; x.beginPath(); x.ellipse(z.x, z.y + 6, 24, 6, 0, 0, 7); if (flach) x.fill(); if (flach) ch_ware(this.hand.s, this.hand.b, z.x, z.y - 24, 1.05, 0, { schat: false, rot: Math.sin(zeit * 9) * .05 }); if (z.glasT > 0 && CH_SORTEN[this.hand.s].mit.includes(z.glas) && this.hand.b !== z.glas) { x.strokeStyle = '#FFC72C'; x.lineWidth = 4; x.beginPath(); x.arc(z.x, z.y - 24, 34, -Math.PI / 2, -Math.PI / 2 + Math.min(1, z.glasT / .16) * 6.28); x.stroke(); } }
+    if (this.gold && !this.gold.weg) { const g = this.gold; goldGlanz(g.x, g.y, 22, zeit); x.save(); x.translate(g.x, g.y); x.rotate(Math.sin(zeit * 4) * .25); if (flach) ch_goldBrezel(.95 + Math.sin(zeit * 6) * .05); x.restore(); }
     if (this.banner > 0 && laeuft && this.phase === 'spiel') this.bannerMalen();
     if (this.phase === 'abschluss' || this.phase === 'fertig') ch_bonMalen(this, zeit);
     if (this.phase === 'zwischen') { x.fillStyle = 'rgba(38,18,6,.9)'; VOLL(); }
     if (this.phase === 'laden') ch_ladenMalen(this, zeit);
   },
+  /** Nur in 3D: Schrift, die in 2D im Hintergrund steht */
+  schilder(){ for (let i = this.einr.ofen + 2; i < ch_plaetze; i++) { const m = ch_ofenX(i) + ch_ofenW() / 2; text('Platz für', m, CH_OFEN_Y + CH_OFEN_H / 2 - 9, { gr: 12, farbe: '#FFE3A8' }); text('einen Ofen', m, CH_OFEN_Y + CH_OFEN_H / 2 + 7, { gr: 12, farbe: '#FFE3A8' }); } for (let i = 0; i < ch_sortZahl; i++) text(CH_SORTEN[i].n, ch_kisteX(i) + ch_kisteW() / 2, CH_KISTE_Y + 41.5, { gr: 13, farbe: F.braun, schat: false }); },
   pfeil(px, py, zeit){ const b = Math.abs(Math.sin(zeit * 5)) * 7; x.save(); x.translate(px, py - b); x.fillStyle = '#FFC72C'; x.strokeStyle = '#4B2A14'; x.lineWidth = 2.5; x.lineJoin = 'round'; x.beginPath(); x.moveTo(0, 14); x.lineTo(-12, 0); x.lineTo(-5, 0); x.lineTo(-5, -13); x.lineTo(5, -13); x.lineTo(5, 0); x.lineTo(12, 0); x.closePath(); x.stroke(); x.fill(); x.restore(); },
   bankMalen(zeit, L){
     const h = this.hand, gezogen = this.zug && this.zug.bewegt, brett = CH_BRETT;
-    if (h && !gezogen) { const hu = h.t < .25 ? (1 - h.t / .25) * 10 : 0; ch_ware(h.s, h.b, brett.x + 45, brett.y + 24 - hu, 1.02, 0); }
+    if (h && !gezogen && this.drei) ; else if (h && !gezogen) { const hu = h.t < .25 ? (1 - h.t / .25) * 10 : 0; ch_ware(h.s, h.b, brett.x + 45, brett.y + 24 - hu, 1.02, 0); }
     else if (!h) text('Teig hierher', brett.x + 45, brett.y + 24, { gr: 11, farbe: 'rgba(110,68,25,.6)', art: '700', schat: false });
     // Will jemand genau das, was auf dem Brett liegt, oder fehlt noch etwas obendrauf?
     let glas = 0; if (h && !(L.fehlt.get(ch_key(h.s, h.b)) > 0)) for (const b of CH_SORTEN[h.s].mit) if (this.hatDrauf(b) && L.fehlt.get(ch_key(h.s, b)) > 0) glas = b;
@@ -309,7 +313,7 @@ SPIELE.chaos = {
       if (!da) { rr(r.x + 4, r.y + 5, r.w - 8, r.h - 11, 9); x.strokeStyle = 'rgba(95,58,20,.38)'; x.lineWidth = 1.4; x.setLineDash([4, 4]); x.stroke(); x.setLineDash([]); text('ab Tag ' + CH_DRAUF[b].ab, cx, r.y + 26, { gr: 11, farbe: 'rgba(85,50,15,.75)', art: '700', schat: false }); return; }
       const passt = !h || CH_SORTEN[h.s].mit.includes(b), leucht = glas === b;
       if (leucht) { const pu = .5 + .5 * Math.sin(zeit * 7); x.fillStyle = `rgba(255,214,80,${.45 + pu * .35})`; rr(r.x + 2, r.y + 1, r.w - 4, r.h - 4, 10); x.fill(); x.strokeStyle = '#E09A00'; x.lineWidth = 2.2; x.stroke(); }
-      const g = this.glasT[b]; ch_glas(b, cx - (g > 0 && !gezogen ? Math.sin(Math.min(1, g) * 3) * 10 : 0), py, passt, g > 0 ? Math.sin(Math.min(1, g) * Math.PI) : 0);
+      const g = this.glasT[b]; if (!this.drei) ch_glas(b, cx - (g > 0 && !gezogen ? Math.sin(Math.min(1, g) * 3) * 10 : 0), py, passt, g > 0 ? Math.sin(Math.min(1, g) * Math.PI) : 0);
       text(CH_DRAUF[b].n, cx, r.y + 41.5, { gr: 11, farbe: passt ? F.braun : 'rgba(75,42,20,.45)', schat: false });
     });
   },
@@ -320,7 +324,7 @@ SPIELE.chaos = {
       let n = 0; for (const [k, v] of L.fehlt) if (+k[0] === i) n += v;
       const dran = !this.hand && frei && d && d.s === i;
       if (gew || dran) { const pu = .5 + .5 * Math.sin(zeit * 6); x.strokeStyle = gew ? '#FFC72C' : `rgba(255,214,80,${.45 + pu * .55})`; x.lineWidth = gew ? 4 : 3; rr(kx - 1, ky + 4, w + 2, CH_KISTE_H - 4, 9); x.stroke(); }
-      if (hu > 0) ch_ware(i, 0, kx + w / 2, ky + 10 - Math.sin(hu * Math.PI) * 12, .7, 0, { schat: false });
+      if (hu > 0 && !this.drei) ch_ware(i, 0, kx + w / 2, ky + 10 - Math.sin(hu * Math.PI) * 12, .7, 0, { schat: false });
       if (n > 0) { const bx = kx + w - 12, by = ky + 9; x.fillStyle = '#FFFFFF'; x.beginPath(); x.arc(bx, by, 11.5, 0, 7); x.fill(); x.fillStyle = '#D0402A'; x.beginPath(); x.arc(bx, by, 10, 0, 7); x.fill(); text(String(n), bx, by + .8, { gr: 13, farbe: '#FFFFFF', schat: false }); }
     }
   },
@@ -355,7 +359,8 @@ SPIELE.chaos = {
   ofenMalen(i, o, zeit, L){
     const r = this.ofenRect(i), wa = this.ofenWackel[i], dx = wa > 0 && !ohneBewegung ? Math.sin(wa * 40) * 3 * wa : 0, mx = r.x + r.w / 2, eng = r.w < 100, kaputt = this.kaputt && this.kaputt.i === i;
     const fx = r.x + 11, fy = r.y + 28, fw = r.w - 22, fh = 53, st = !o ? 'leer' : o.t < o.f[0] ? 'roh' : o.t <= o.f[3] ? 'gut' : 'weg';
-    if (dx) { x.save(); x.beginPath(); x.rect(r.x - 6, r.y - 4, r.w + 12, r.h + 6); x.clip(); x.translate(dx, 0); x.drawImage(ch_bg, 0, 0, W, H); } else x.save();
+    if (dx) { x.save(); x.beginPath(); x.rect(r.x - 6, r.y - 4, r.w + 12, r.h + 6); x.clip(); x.translate(dx, 0); if (!this.drei) x.drawImage(ch_bg, 0, 0, W, H); } else x.save();
+    if (!this.drei) {
     // Lichtschein auf der Wand
     if (o && !kaputt) { x.globalCompositeOperation = 'lighter'; x.fillStyle = radial(mx, r.y + 60, 20, r.w * .82, [[0, `rgba(255,130,30,${.16 + Math.sin(zeit * 7 + i) * .03})`], [1, 'rgba(255,110,20,0)']]); x.fillRect(r.x - 14, r.y - 6, r.w + 28, r.h + 12); x.globalCompositeOperation = 'source-over'; }
     x.save(); rr(fx, fy, fw, fh, 6); x.clip();
@@ -370,6 +375,7 @@ SPIELE.chaos = {
       if (!kaputt) { x.fillStyle = `rgba(255,150,50,${.1 + Math.sin(zeit * 5) * .04})`; x.fillRect(fx, fy, fw, fh); }
     } else { x.fillStyle = radial(mx, fy + fh, 2, fw * .7, [[0, 'rgba(150,65,25,.6)'], [1, 'rgba(20,12,8,0)']]); x.fillRect(fx, fy, fw, fh); }
     x.fillStyle = 'rgba(255,255,255,.13)'; x.beginPath(); x.moveTo(fx + 10, fy); x.lineTo(fx + 26, fy); x.lineTo(fx + 6, fy + fh); x.lineTo(fx - 10, fy + fh); x.fill(); x.restore();
+    }
     // Bedienleiste: Lüfter, Backuhr, Lampe oder Schild
     if (this.einr.umluft) { x.fillStyle = '#15181C'; x.beginPath(); x.arc(r.x + 17, r.y + 12.5, 6.6, 0, 7); x.fill(); ch_luefter(r.x + 17, r.y + 12.5, 5.6, o ? zeit * 13 : .4); }
     const lc = kaputt ? (Math.sin(zeit * 18) > 0 ? '#FF4B3A' : '#5A1A14') : st === 'roh' ? '#FFB020' : '#7B8792'; const lx = r.x + r.w - 17; x.fillStyle = radial(lx, r.y + 12.5, 0, 7, [[0, lc], [.5, lc], [1, 'rgba(0,0,0,0)']]); x.beginPath(); x.arc(lx, r.y + 12.5, 6, 0, 7); x.fill();

@@ -178,6 +178,8 @@ const SZ_DREHT = { falle: true, kleber: true, teig: true };
 /** Falle malen. f.a und f.b = Ausbau-Stufen der beiden Wege. modus 'icon' = nur das Bild für Knöpfe */
 function sz_falleMalen(f, zeit, modus){
   const a = f.a || 0, b = f.b || 0, l = Math.max(a, b), ein = f.ein === undefined ? 1 : f.ein, icon = modus === 'icon';
+  const drei = SPIELE.schutz.drei, foto = drei && icon && DREI.schutz.foto(f); if (foto) { x.drawImage(foto, f.x - 21, f.y - 23, 42, 42); return; }
+  if (!drei || icon) {
   const auf = (ein < 1 ? Math.max(.2, ease.feder(ein)) : 1) * (icon ? 1 : .98 + l * .045);
   x.save(); x.translate(f.x, f.y); x.scale(auf, auf);
   if (f.art === 'teigi') {
@@ -198,6 +200,7 @@ function sz_falleMalen(f, zeit, modus){
   } else if (SZ_DREHT[f.art]) { x.rotate(icon ? -.5 : f.dreh || 0); x.scale(1 - r * .12, 1 + r * .1); sz_stempel(bild, -r * 4, 0); }
   else { x.scale(1 + r * .08, 1 - r * .06); if (f.art === 'minz') x.rotate(Math.sin(zeit * 1.8 + f.x) * .05); sz_stempel(bild, 0, 0); }
   x.restore();
+  }
   // Stufen-Punkte: links orange (Weg 1), rechts blau (Weg 2)
   if (!icon && a + b) for (let w = 0; w < 2; w++) for (let i = 0; i < (w ? b : a); i++) { const px = f.x + (w ? 1 : -1) * (3.5 + i * 5), py = f.y + 17 + l * .7; x.fillStyle = '#FFFBF2'; sz_kreis(x, px, py, 2.9); x.fill(); x.fillStyle = SZ_WEGFARBE[w][1]; sz_kreis(x, px, py, 2.1); x.fill(); }
 }

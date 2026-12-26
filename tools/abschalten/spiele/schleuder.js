@@ -421,7 +421,7 @@ SPIELE.schleuder = {
   },
   goldForm(f, zeit){
     const a = f.rest < 1 ? Math.max(0, f.rest) : 1, l = f.x - f.w / 2, o = f.y;
-    x.globalAlpha = a;
+    x.globalAlpha = a; if (!this.drei) {
     goldGlanz(f.x, o + f.h / 2, 24, zeit);
     // kleine Flügel aus Teig, damit sie schwebt
     for (const s2 of [-1, 1]) { x.save(); x.translate(f.x + s2 * (f.w / 2 + 4), o + 6); x.rotate(s2 * (.3 + Math.sin(zeit * 14) * .35)); x.fillStyle = 'rgba(255,248,226,.95)'; x.strokeStyle = 'rgba(160,110,30,.55)'; x.lineWidth = 1; x.beginPath(); x.ellipse(s2 * 9, -4, 11, 5, s2 * -.4, 0, 7); x.fill(); x.stroke(); x.restore(); }
@@ -430,6 +430,7 @@ SPIELE.schleuder = {
     x.strokeStyle = '#7A4E06'; x.lineWidth = 1.4; x.stroke();
     x.fillStyle = linear(0, o - 3, 0, o + 3, [[0, '#FFF6D0'], [1, '#C98A00']]); rr(l - 2, o - 3, f.w + 4, 6, 3); x.fill();
     x.fillStyle = '#6B4400'; x.beginPath(); x.ellipse(f.x, o, f.w / 2 - 3, 2, 0, 0, 7); x.fill();
+    }
     // Restzeit als Ring
     x.strokeStyle = 'rgba(255,255,255,.9)'; x.lineWidth = 3; x.beginPath(); x.arc(f.x, o - 22, 7, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * klemm(f.rest / 7, 0, 1)); x.stroke();
     x.strokeStyle = 'rgba(122,78,6,.6)'; x.lineWidth = 1; x.beginPath(); x.arc(f.x, o - 22, 9, 0, 7); x.stroke();
@@ -454,7 +455,7 @@ SPIELE.schleuder = {
   form(f, zeit, aufWippe){
     const { w, h } = f, l = f.x - w / 2, o = f.y;
     if (f.gold) { this.goldForm(f, zeit); return; }
-    // Schatten auf dem Brett
+    if (!this.drei) { // Schatten auf dem Brett
     if (!aufWippe) bodenSchatten(f.x + 3, o + h + 1, w * .55, 4, .35);
     if (f.voll) {
       const t = ease.feder(Math.min(1, f.fuell * 1.4)), back = klemm((f.fuell - .35) / .65, 0, 1);
@@ -487,6 +488,7 @@ SPIELE.schleuder = {
       // Leinentuch mit rotem Streifen hängt vorne über
       x.fillStyle = '#FBF5E8'; x.beginPath(); x.moveTo(l + 8, o + 2); x.lineTo(l + 26, o + 2); x.lineTo(l + 20, o + 15); x.quadraticCurveTo(l + 14, o + 18, l + 10, o + 12); x.closePath(); x.fill();
       x.fillStyle = '#C8453A'; x.fillRect(l + 10, o + 6, 13, 1.6);
+    }
     }
     // Ziel-Hinweis über offenen Formen
     if (!f.voll && !aufWippe) {
@@ -529,7 +531,7 @@ SPIELE.schleuder = {
   /** Wackelndes Blech mit Form darauf (gedreht um den Drehpunkt) */
   wippe(p, zeit){
     const f = this.lv.formen[p.form];
-    x.save(); x.translate(p.cx, p.cy); x.rotate(p.rot || 0);
+    if (!this.drei) { x.save(); x.translate(p.cx, p.cy); x.rotate(p.rot || 0);
     // Blech
     x.fillStyle = 'rgba(40,30,20,.18)'; rr(-SCHL_WIPPE_LEN / 2 + 2, 1, SCHL_WIPPE_LEN, 4, 2); x.fill();
     x.fillStyle = linear(0, -6, 0, 0, [[0, '#F2F5F7'], [.45, '#B9C2CA'], [1, '#6E7984']]); rr(-SCHL_WIPPE_LEN / 2, -6, SCHL_WIPPE_LEN, 6, 2); x.fill();
@@ -541,6 +543,7 @@ SPIELE.schleuder = {
     // Drehpunkt
     x.fillStyle = radial(p.cx, p.cy, 1, 7, [[0, '#FFF1B8'], [.6, '#E0A526'], [1, '#8A5A0A']], p.cx - 2, p.cy - 2); x.beginPath(); x.arc(p.cx, p.cy, 6, 0, 7); x.fill();
     x.fillStyle = '#5A3A0A'; x.beginPath(); x.arc(p.cx, p.cy, 1.8, 0, 7); x.fill();
+    }
     // Zielpfeil bleibt aufrecht über der Form
     if (!f.voll) { const hb = Math.sin(zeit * 4 + f.x) * 3, py = f.y - 24 + hb; x.fillStyle = F.gold; x.strokeStyle = F.braun; x.lineWidth = 1.6; x.beginPath(); x.moveTo(f.x - 7, py - 5); x.lineTo(f.x + 7, py - 5); x.lineTo(f.x, py + 3); x.closePath(); x.fill(); x.stroke(); }
   },
@@ -664,7 +667,7 @@ SPIELE.schleuder = {
     if (b.auf) { x.fillStyle = radial(px, py, b.r * .6, b.r * 1.5, [[0, 'rgba(255,250,235,.55)'], [1, 'rgba(255,250,235,0)']]); x.beginPath(); x.arc(px, py, b.r * 1.5, 0, 7); x.fill(); }
     if (b.turbo > 0) { x.save(); x.translate(px, py); x.rotate(rot); x.fillStyle = linear(-46, 0, 0, 0, [[0, 'rgba(255,180,60,0)'], [1, 'rgba(255,205,100,.75)']]); x.beginPath(); x.moveTo(-50, 0); x.lineTo(-6, -8); x.lineTo(-6, 8); x.fill(); x.restore(); }
     if (b.magnet) { x.strokeStyle = 'rgba(224,69,46,.7)'; x.lineWidth = 2; x.beginPath(); x.arc(px, py, b.r + 4 + Math.sin(zeit * 9) * 2, 0, 7); x.stroke(); }
-    schl_teigMalen(b.sorte, px, py, { r: b.r, rot, sx, sy, mund: b.getroffen ? 0 : 1, wach: b.quetsch > .4 ? .2 : 1, schwer: b.schwer });
+    if (this.drei) Object.assign(b, { d3x: px, d3y: py, d3r: rot, d3sx: sx, d3sy: sy }); else schl_teigMalen(b.sorte, px, py, { r: b.r, rot, sx, sy, mund: b.getroffen ? 0 : 1, wach: b.quetsch > .4 ? .2 : 1, schwer: b.schwer });
     // Zeichen: Hier kann man tippen
     if (b === this.ball && b.kann && !b.getroffen && ((this.gesehen || (this.gesehen = schl_lesen(SCHL_GESEHEN_KEY)))[b.sorte] || 0) < 4 && b.t > .12) { const p = (zeit * 2) % 1; x.strokeStyle = `rgba(255,214,90,${1 - p})`; x.lineWidth = 3; x.beginPath(); x.arc(px, py, 13 + p * 12, 0, 7); x.stroke(); const tx = klemm(px, 40, 320), ty = Math.max(76, py - 34); x.fillStyle = 'rgba(43,23,10,.82)'; rr(tx - 33, ty - 12, 66, 24, 12); x.fill(); text('Tippen!', tx, ty + .5, { gr: 13.5, farbe: '#FFE08A', schat: false }); }
   },
@@ -678,7 +681,7 @@ SPIELE.schleuder = {
     let angst = 0, blick = 0; for (const q of this.welt.baelle()) if (Math.hypot(q.x - b.x, q.y - b.y) < 130) { angst = 1; blick = klemm((q.y - b.y) / 60, -1, 1); }
     if (b.wach && Math.hypot(b.vx, b.vy) > 40) angst = 1;
     b.au = Math.max(0, (b.au || 0) - 1 / 60); const px = lerp(b.px ?? b.x, b.x, b.wach ? a : 1), py = lerp(b.py ?? b.y, b.y, b.wach ? a : 1), chef = b.sorte === 'chef';
-    schl_mausMalen(px, py, { s: chef ? 2 : 1, sorte: b.sorte, zeit, angst, blick, au: b.au, lacht: this.zustand === 'aus', topf: !b.ohneTopf });
+    if (this.drei) Object.assign(b, { d3x: px, d3y: py, angst }); else schl_mausMalen(px, py, { s: chef ? 2 : 1, sorte: b.sorte, zeit, angst, blick, au: b.au, lacht: this.zustand === 'aus', topf: !b.ohneTopf });
     if (chef) { const w = 54, p = klemm(b.hp / b.hpMax, 0, 1), by = py + 28; b.zeigHp = lerp(b.zeigHp ?? 1, p, .1); x.fillStyle = 'rgba(43,23,10,.85)'; rr(px - w / 2 - 2, by - 2, w + 4, 10, 5); x.fill(); x.fillStyle = '#FFE08A'; rr(px - w / 2, by, Math.max(4, w * b.zeigHp), 6, 3); x.fill(); x.fillStyle = p > .5 ? '#4DB35E' : p > .25 ? '#F0A92E' : '#E0452E'; rr(px - w / 2, by, Math.max(4, w * p), 6, 3); x.fill(); }
   },
   malSpur(){
@@ -712,30 +715,32 @@ SPIELE.schleuder = {
     if (!this.lv) return; const a = klemm((this.acc || 0) / SCHL_DT, 0, 1), w = this.welt;
     x.save();
     if (this.kam && !ohneBewegung) { const t = this.kam.t, s = 1 + .16 * (t < .25 ? ease.aus(t / .25) : t < .9 ? 1 : Math.max(0, 1 - (t - .9) / .5)); x.translate(this.kam.x, this.kam.y); x.scale(s, s); x.translate(-this.kam.x, -this.kam.y); }
-    x.drawImage(schl_hg(this.kap), 0, 0, W, H);
+    const flach = !this.drei; if (flach) { x.drawImage(schl_hg(this.kap), 0, 0, W, H);
     if (this.kap === 0) { lampe(170, 16, 120, .16); x.strokeStyle = '#3A2A1C'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(170, 16); x.lineTo(170, 34); x.stroke(); x.fillStyle = linear(150, 0, 190, 0, [[0, '#3E4A3A'], [.4, '#6E7F66'], [1, '#2E382B']]); x.beginPath(); x.moveTo(160, 34); x.lineTo(180, 34); x.lineTo(192, 48); x.lineTo(148, 48); x.closePath(); x.fill(); brot('brezel', 62, 224, 40, 28, { schatten: false }); }
     if (this.kap === 3) { x.fillStyle = `rgba(255,150,50,${.07 + Math.sin(zeit * 7) * .02 + Math.sin(zeit * 11.3) * .02})`; x.beginPath(); x.ellipse(262, 216, 78, 62, 0, 0, 7); x.fill(); }
+    }
     const ein = ease.aus(this.einflug ?? 1);
     x.save(); x.globalAlpha = ein; x.translate(0, (1 - ein) * -36);
-    for (const o of this.lv.hindernisse) this.hindernis(o);
+    if (flach) { for (const o of this.lv.hindernisse) this.hindernis(o);
     for (const l of this.lv.luefter) this.luefter(l, zeit);
     for (const p of this.lv.plattformen) this.plattform(p);
     for (const k of this.lv.kissen) this.malKissen(k);
     for (const b of w.koerper) if (b.haengt) this.malSeil(b);
     for (const b of w.koerper) if (b.art === 'block' && b.y + b.ey > SCHL_BODEN - 3) { x.fillStyle = 'rgba(30,15,5,.22)'; x.beginPath(); x.ellipse(b.x + 3, SCHL_BODEN + 1, b.ex + 5, 3.4, 0, 0, 7); x.fill(); }
     for (const b of w.koerper) if (b.art === 'block') schl_blockMalen(b, b.wach ? a : 1);
+    }
     for (const f of this.lv.formen) if (!f.wippe) this.form(f, zeit);
     for (const p of this.lv.plattformen) if (p.art === 'wippe') this.wippe(p, zeit);
     for (const b of w.koerper) if (b.art === 'maus') this.malMaus(b, a, zeit);
     for (const l of this.lv.luefter) this.wind(l, zeit);
     x.restore();
-    for (const m of this.flucht) schl_mausMalen(m.x, m.y, { s: m.s, sorte: m.sorte === 'topf' ? 'maus' : m.sorte, zeit, angst: 1, lauf: m.boden ? m.t : 0, rot: m.rot, brotDa: false });
-    for (const f of this.flieger) { x.globalAlpha = klemm((2.2 - f.t) / .5, 0, 1); if (f.typ === 'topf') { x.save(); x.translate(f.x, f.y); x.rotate(f.rot); x.fillStyle = linear(-10, 0, 10, 0, [[0, '#F0F4F7'], [1, '#69747F']]); x.beginPath(); x.moveTo(-9, 5); x.lineTo(-7.6, -5); x.lineTo(7.6, -5); x.lineTo(9, 5); x.closePath(); x.fill(); x.strokeStyle = '#46505A'; x.lineWidth = 1; x.stroke(); x.restore(); } else brot('broetchen', f.x, f.y, 13, 9, { schatten: false, rot: f.rot }); x.globalAlpha = 1; }
+    if (flach) for (const m of this.flucht) schl_mausMalen(m.x, m.y, { s: m.s, sorte: m.sorte === 'topf' ? 'maus' : m.sorte, zeit, angst: 1, lauf: m.boden ? m.t : 0, rot: m.rot, brotDa: false });
+    if (flach) for (const f of this.flieger) { x.globalAlpha = klemm((2.2 - f.t) / .5, 0, 1); if (f.typ === 'topf') { x.save(); x.translate(f.x, f.y); x.rotate(f.rot); x.fillStyle = linear(-10, 0, 10, 0, [[0, '#F0F4F7'], [1, '#69747F']]); x.beginPath(); x.moveTo(-9, 5); x.lineTo(-7.6, -5); x.lineTo(7.6, -5); x.lineTo(9, 5); x.closePath(); x.fill(); x.strokeStyle = '#46505A'; x.lineWidth = 1; x.stroke(); x.restore(); } else brot('broetchen', f.x, f.y, 13, 9, { schatten: false, rot: f.rot }); x.globalAlpha = 1; }
     for (const r of this.ringe) { const t = r.t / .45; x.strokeStyle = `rgba(${r.f},${(1 - t) * .9})`; x.lineWidth = 7 * (1 - t) + 1; x.beginPath(); x.arc(r.x, r.y, r.r * ease.aus(t), 0, 7); x.stroke(); }
     if (this.gold) this.goldForm(this.gold, zeit);
-    this.powerMalen(zeit); this.malTeigi(zeit);
+    this.powerMalen(zeit); if (flach) this.malTeigi(zeit);
     if (this.zustand === 'spiel') this.malSpur();
-    this.schleuder('hinten');
+    if (flach) this.schleuder('hinten');
     const z = this.ziehen, s0 = this.schlange[0];
     if (z) {
       const k = { x: SCHL_A.x + z.dx, y: SCHL_A.y + z.dy }, st = Math.hypot(z.dx, z.dy) / SCHL_MAX, zit = st > .9 && !ohneBewegung ? Math.sin(zeit * 60) * .7 : 0;
@@ -743,14 +748,14 @@ SPIELE.schleuder = {
         const b = { x: k.x, y: k.y, vx: -z.dx * SCHL_K, vy: -z.dy * SCHL_K }, nP = (this.gemuetlich ? 34 : 15) + this.verb.ziel * 9;
         for (let i = 1; i <= nP; i++) { for (let s = 0; s < 4; s++) { b.vy += SCHL_G / 120; b.x += b.vx / 120; b.y += b.vy / 120; } if (i < 2 || b.y > SCHL_BODEN) continue; const al = 1 - i / (nP + 1), r = Math.max(1.6, 4.4 - i * (2.6 / nP)); x.fillStyle = `rgba(75,42,20,${.6 * al})`; x.beginPath(); x.arc(b.x, b.y, r + 1.3, 0, 7); x.fill(); x.fillStyle = `rgba(255,251,242,${.95 * al + .05})`; x.beginPath(); x.arc(b.x, b.y, r, 0, 7); x.fill(); }
       }
-      schl_teigMalen(s0, k.x + zit, k.y, { r: SCHL_TEIG[s0].r, sx: 1 + st * .14, sy: 1 - st * .1, rot: Math.atan2(-z.dy, -z.dx), wach: 1 - st * .45, schwer: this.naechsterSchuss === 'schwer' });
+      if (flach) schl_teigMalen(s0, k.x + zit, k.y, { r: SCHL_TEIG[s0].r, sx: 1 + st * .14, sy: 1 - st * .1, rot: Math.atan2(-z.dy, -z.dx), wach: 1 - st * .45, schwer: this.naechsterSchuss === 'schwer' });
       // Kraft-Anzeige
       const kf = st > .92 ? '#E0452E' : st > .6 ? '#F0A92E' : '#4DB35E'; x.strokeStyle = 'rgba(43,23,10,.45)'; x.lineWidth = 6; x.lineCap = 'round'; x.beginPath(); x.arc(k.x, k.y, 18, Math.PI * .75, Math.PI * 1.25); x.stroke(); x.strokeStyle = kf; x.lineWidth = 3.4; x.beginPath(); x.arc(k.x, k.y, 18, Math.PI * .75, Math.PI * (.75 + .5 * st)); x.stroke();
     } else if (!this.fliegt() && s0 && this.zustand === 'spiel') {
-      const l = ease.feder(this.laden ?? 1), atem = Math.sin(zeit * 3) * .03; schl_teigMalen(s0, SCHL_A.x, SCHL_A.y + (1 - l) * 18, { r: SCHL_TEIG[s0].r, sx: (1 + atem) * l, sy: (1 - atem) * l, schwer: this.naechsterSchuss === 'schwer', wach: Math.sin(zeit * 1.1) > .985 ? .15 : 1 });
+      const l = ease.feder(this.laden ?? 1), atem = Math.sin(zeit * 3) * .03; if (flach) schl_teigMalen(s0, SCHL_A.x, SCHL_A.y + (1 - l) * 18, { r: SCHL_TEIG[s0].r, sx: (1 + atem) * l, sy: (1 - atem) * l, schwer: this.naechsterSchuss === 'schwer', wach: Math.sin(zeit * 1.1) > .985 ? .15 : 1 });
       if (this.naechsterSchuss && this.naechsterSchuss !== 'extra') { x.save(); x.translate(SCHL_A.x + 20, SCHL_A.y - 18); x.fillStyle = 'rgba(43,23,10,.85)'; x.beginPath(); x.arc(0, 0, 12, 0, 7); x.fill(); x.strokeStyle = '#FFC72C'; x.lineWidth = 1.8; x.stroke(); x.scale(.46, .46); schl_symbol(this.naechsterSchuss); x.restore(); }
     }
-    this.schleuder('vorne');
+    if (flach) this.schleuder('vorne');
     for (const b of w.baelle()) this.ball_(b, a, zeit);
     x.restore();
     this.malBrett(zeit);

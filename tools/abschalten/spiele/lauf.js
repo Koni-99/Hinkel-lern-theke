@@ -1105,6 +1105,10 @@ SPIELE.lauf = {
     // Vordergrund: Licht und Vignette
     x.fillStyle = linear(0, 0, W, 0, [[0, 'rgba(255,240,200,.10)'], [.5, 'rgba(255,240,200,0)'], [1, 'rgba(60,30,10,.12)']]); VOLL();
     vignette(.32);
+    this.schilder(t);
+  },
+  /** Ortsname und Hinweis am Anfang */
+  schilder(t){
     if (this.ortBanner) {
       const b = this.ortBanner, a = Math.min(1, b.t * 4, (2.4 - b.t) * 2.5), sk = b.t < .3 ? ease.feder(b.t / .3) : 1;
       x.save(); x.globalAlpha = Math.max(0, a); x.translate(W / 2, 112); x.scale(sk, sk);

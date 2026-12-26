@@ -112,15 +112,17 @@ function sz_wagenBild(g, ph, kaputt){
 }
 /** Schädling malen (t.p = Punkt auf der Spur) */
 function sz_tierMalen(t, zeit){
-  const p = t.p; if (!p) return;
+  const p = t.p; if (!p) return; const drei = SPIELE.schutz.drei; if (drei && !(t.starr > 0)) return;
   const st = t.starr > 0 ? 0 : 1, ph = Math.floor((t.d * (t.art === 'boss' ? .1 : .22) + t.seed * 4) % 4 + 4) % 4 * st, d = SZ_TIERE[t.art];
   if (d.luft) {
+    if (drei) return;
     const pf = Math.floor(zeit * 22 + t.seed * 9) % 4;
     bodenSchatten(p.x + 5, p.y + 7, 10, 4, .3);
     x.save(); x.translate(t.x, t.y); x.rotate(p.w + Math.PI / 2); if (d.tarn && !t.sicht) x.globalAlpha = .26 + .12 * Math.sin(zeit * 5 + t.seed * 9);
     const b = sz_bild('motte' + pf + (d.tarn ? 't' : ''), 46, (g) => sz_motteBild(g, pf, d.tarn)), s = 1 + t.treffer * .22; x.scale(s, s); sz_stempel(b, 0, 0); x.restore(); return;
   }
   const sk = { maus: .84, ratte: .92, dick: 1.22, boss: 2.05, kaefer: 1, wagen: 1.02 }[t.art];
+  if (!drei) {
   if (t.kleb > 0) { x.fillStyle = 'rgba(246,190,40,.6)'; sz_oval(x, p.x, p.y + 2, 13 * sk, 9 * sk); x.fill(); x.fillStyle = 'rgba(255,245,180,.7)'; sz_kreis(x, p.x - 7 * sk, p.y - 1, 2); x.fill(); }
   x.fillStyle = 'rgba(40,20,5,.24)'; sz_oval(x, p.x + 1.5, p.y + 4 * sk, 13 * sk, 7.5 * sk); x.fill();
   x.save(); x.translate(p.x, p.y); x.rotate(p.w); x.scale(sk * (1 + t.treffer * .2), sk * (1 - t.treffer * .12));
@@ -133,10 +135,12 @@ function sz_tierMalen(t, zeit){
   if (t.art === 'wagen') { const kl = sz_bild('maus' + ph, 54, (g) => sz_mausBild(g, 'maus', ph)); for (const s of [-1, 1]) x.drawImage(kl, 14, s * 6 - 14, 28, 28); }
   if (t.treffer > .5 && t.art !== 'wagen') { x.globalAlpha = (t.treffer - .5) * 1.2; x.fillStyle = '#FFFFFF'; sz_oval(x, 0, 0, 12, 8); x.fill(); x.globalAlpha = 1; }
   x.restore();
+  }
   if (t.starr > 0) { x.fillStyle = t.eis ? 'rgba(170,225,255,.55)' : 'rgba(255,252,240,.5)'; sz_kreis(x, p.x, p.y, 12 * sk); x.fill(); x.fillStyle = '#FFE05A'; for (let i = 0; i < 3; i++) { const a = zeit * 5 + i * 2.1; sz_kreis(x, p.x + Math.cos(a) * 10 * sk, p.y - 9 * sk + Math.sin(a) * 3, 1.6); x.fill(); } }
 }
 /** Kleines Bild für die Vorschau der nächsten Welle */
 function sz_tierIcon(art, px, py, s = 1){
+  const foto = SPIELE.schutz.drei && DREI.schutz.foto({ tier: art }); if (foto) { const q = 40 * s; x.drawImage(foto, px - q / 2, py - q / 2 - 1, q, q); return; }
   x.save(); x.translate(px, py); x.scale(s, s);
   if (SZ_TIERE[art].luft) sz_stempel(sz_bild('motte0' + (art === 'tarn' ? 't' : ''), 46, (g) => sz_motteBild(g, 0, art === 'tarn')), 0, 1);
   else if (art === 'kaefer') sz_stempel(sz_bild('kaefer0true', 44, (g) => sz_kaeferBild(g, 0, true)), 0, 0);

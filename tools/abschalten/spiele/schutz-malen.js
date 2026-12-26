@@ -9,9 +9,9 @@ function sz_passtText(t, px, py, breite, opt){ x.font = `${opt.art || '800'} ${o
 function sz_preisSchild(px, py, preis, geht, farbe){ const t = String(preis), w = 21 + t.length * 6; rr(px - w / 2, py - 7.5, w, 15, 7.5); x.fillStyle = geht ? farbe || '#4B2A14' : '#8C7F70'; x.fill(); sz_kornIcon(px - w / 2 + 9, py, .62); text(t, px + 6, py + .5, { gr: 11, farbe: geht ? '#FFE9B0' : '#EFE6DA', schat: false }); }
 const SZ_MALEN = {
   malen(zeit){
-    if (!sz_bg || sz_bg.width !== c.width || sz_bg.height !== FELD_PX || sz_bgKarte !== SZ_K) { sz_bg = sz_hintergrund(SZ_K); sz_bgKarte = SZ_K; }
+    const flach = !this.drei; if (flach && (!sz_bg || sz_bg.width !== c.width || sz_bg.height !== FELD_PX || sz_bgKarte !== SZ_K)) { sz_bg = sz_hintergrund(SZ_K); sz_bgKarte = SZ_K; }
     if (this.wahl && laeuft) { this.wahlMalen(zeit); return; }
-    x.drawImage(sz_bg, 0, 0, W, H); if (!this.fallen) return;
+    if (flach) x.drawImage(sz_bg, 0, 0, W, H); if (!this.fallen) return;
     if (this.pause > 0) this.pfeileMalen(zeit);
     if (this.lagerWackel > 0) { const [tx, ty] = SZ_K.tor; x.fillStyle = `rgba(224,69,46,${this.lagerWackel * .5})`; rr(tx - 40, ty - 30, 80, 50, 12); x.fill(); }
     const g = this.geist();
@@ -29,7 +29,7 @@ const SZ_MALEN = {
     this.schuesseMalen(zeit); this.balkenMalen();
     for (const k of this.koerner) if (k.t > 0) { const t = ease.ein(k.t); sz_kornIcon(lerp(k.x0, 268, t), lerp(k.y0, 26, t) - Math.sin(t * Math.PI) * 24, 1 - t * .2); }
     if (this.wolke > 0) { for (let i = 0; i < 9; i++) { const px = 20 + (i * 97) % 330, py = 90 + (i * 61) % 260, r = 60 + (1 - this.wolke) * 60; x.fillStyle = radial(px, py, 0, r, [[0, `rgba(255,252,242,${this.wolke * .55})`], [1, 'rgba(255,252,242,0)']]); x.beginPath(); x.arc(px, py, r, 0, 7); x.fill(); } }
-    if (this.gold && !this.gold.weg) { const q = this.gold; x.globalAlpha = klemm((q.dauer - q.t) / .6, 0, 1); bodenSchatten(q.x, q.y + 26, 14, 4, .3); goldGlanz(q.x, q.y, 20, zeit); x.save(); x.translate(q.x, q.y); x.rotate(Math.sin(zeit * 3) * .18); sz_goldAehre(); x.restore(); x.globalAlpha = 1; }
+    if (this.gold && !this.gold.weg) { const q = this.gold; x.globalAlpha = klemm((q.dauer - q.t) / .6, 0, 1); if (flach) bodenSchatten(q.x, q.y + 26, 14, 4, .3); goldGlanz(q.x, q.y, 20, zeit); x.save(); x.translate(q.x, q.y); x.rotate(Math.sin(zeit * 3) * .18); sz_goldAehre(); x.restore(); x.globalAlpha = 1; }
     if (g) this.geistMalen(g, zeit);
     this.leisteMalen(zeit); if (this.ausw) this.menuMalen(zeit);
     // Gewählte Karten: links und rechts, damit in der Mitte Platz für „Nächstes Ziel“ bleibt
@@ -46,7 +46,7 @@ const SZ_MALEN = {
     x.fillStyle = eis ? 'rgba(235,250,255,.85)' : 'rgba(70,175,105,.7)'; for (let i = 0; i < 6 + f.b; i++) { const a = zeit * .5 + i * 6.283 / (6 + f.b), q = r * (.55 + .3 * Math.sin(zeit * .9 + i * 2)); x.save(); x.translate(f.x + Math.cos(a) * q, f.y + Math.sin(a) * q); x.rotate(a * 2); sz_oval(x, 0, 0, 3.4, 1.7); x.fill(); x.restore(); }
   },
   schuesseMalen(zeit){
-    for (const g of this.schuesse) {
+    if (!this.drei) for (const g of this.schuesse) {
       if (g.k === 'teig') { const r = 5 + g.s.radius * .09 + Math.sin(Math.min(1, g.t) * Math.PI) * 2.5; x.fillStyle = 'rgba(40,20,5,.25)'; sz_oval(x, lerp(g.x0, g.x1, g.t), lerp(g.y0, g.y1, g.t) + 4, r, r * .5); x.fill(); x.fillStyle = radial(g.x, g.y, 1, r * 1.3, g.f.a >= 3 ? [[0, '#D9A266'], [1, '#7A4418']] : [[0, '#FFFBEE'], [1, '#E0BC80']], g.x - r * .3, g.y - r * .4); sz_kreis(x, g.x, g.y, r); x.fill(); x.strokeStyle = 'rgba(110,65,20,.65)'; x.lineWidth = 1; x.stroke(); continue; }
       const w = Math.atan2(g.vy, g.vx); x.strokeStyle = g.k === 'leim' ? 'rgba(246,190,40,.5)' : 'rgba(255,255,255,.6)'; x.lineWidth = 3; x.lineCap = 'round'; x.beginPath(); x.moveTo(g.x, g.y); x.lineTo(g.x - Math.cos(w) * 11, g.y - Math.sin(w) * 11); x.stroke();
       x.save(); x.translate(g.x, g.y);
@@ -62,7 +62,7 @@ const SZ_MALEN = {
       x.lineCap = x.lineJoin = 'round'; x.strokeStyle = b.blau ? `rgba(90,150,255,${a * .8})` : `rgba(255,190,40,${a * .8})`; x.lineWidth = 6; zick(); x.strokeStyle = `rgba(255,255,245,${a})`; x.lineWidth = 2.2; zick();
     }
     for (const r of this.ringe) { const a = 1 - r.t; x.globalAlpha = a; x.strokeStyle = r.f; x.lineWidth = 1 + 4 * a; sz_kreis(x, r.x, r.y, r.r * ease.aus(r.t)); x.stroke(); x.globalAlpha = 1; }
-    for (const f of this.fallen) if (f.sprung) { const s = f.sprung, t = s.t < .5 ? s.t * 2 : 2 - s.t * 2, px = lerp(f.x, s.x, t), py = lerp(f.y, s.y, t) - Math.sin(t * Math.PI) * 22; x.save(); x.translate(px, py); x.scale(1.1, 1.1); const n = f.b >= 4 ? 3 : 1; for (let i = n - 1; i >= 0; i--) sz_stempel(sz_bild('katze' + f.a + f.b, 50, (g) => SZ_AUFBAU.katze(g, f.a, f.b)), i * (i % 2 ? 13 : -7), i * 5); x.restore(); }
+    if (!this.drei) for (const f of this.fallen) if (f.sprung) { const s = f.sprung, t = s.t < .5 ? s.t * 2 : 2 - s.t * 2, px = lerp(f.x, s.x, t), py = lerp(f.y, s.y, t) - Math.sin(t * Math.PI) * 22; x.save(); x.translate(px, py); x.scale(1.1, 1.1); const n = f.b >= 4 ? 3 : 1; for (let i = n - 1; i >= 0; i--) sz_stempel(sz_bild('katze' + f.a + f.b, 50, (g) => SZ_AUFBAU.katze(g, f.a, f.b)), i * (i % 2 ? 13 : -7), i * 5); x.restore(); }
   },
   balkenMalen(){
     let boss = null;
@@ -73,7 +73,7 @@ const SZ_MALEN = {
     const s = sz_werte({ art: this.bau, a: 0, b: 0, st: 1 }, this.verb), fa = g.ok ? '70,190,90' : '224,60,40', f = this.finger;
     if (f && !f.leiste && !f.bewegt && f.heb < 5) { /* kurzer Tipp: direkt unter dem Finger */ } else if (f) { x.strokeStyle = 'rgba(255,255,255,.55)'; x.lineWidth = 2; x.setLineDash([3, 4]); x.beginPath(); x.moveTo(f.x, f.y - 12); x.lineTo(g.x, g.y + 18); x.stroke(); x.setLineDash([]); }
     this.kreisMalen(g.x, g.y, Math.max(s.reich, 20), fa, 1);
-    x.globalAlpha = .9; sz_falleMalen({ art: this.bau, x: g.x, y: g.y, a: 0, b: 0, st: 1, ein: 1 }, zeit); x.globalAlpha = 1;
+    x.globalAlpha = .9; if (!this.drei) sz_falleMalen({ art: this.bau, x: g.x, y: g.y, a: 0, b: 0, st: 1, ein: 1 }, zeit); x.globalAlpha = 1;
     x.strokeStyle = `rgb(${fa})`; x.lineWidth = 3; sz_kreis(x, g.x, g.y, 18.5); x.stroke();
     if (!g.ok) { x.strokeStyle = '#FFFFFF'; x.lineWidth = 5.5; x.lineCap = 'round'; for (const [f2, br] of [['#FFFFFF', 6], ['#E0402A', 3.4]]) { x.strokeStyle = f2; x.lineWidth = br; x.beginPath(); x.moveTo(g.x - 7, g.y - 7); x.lineTo(g.x + 7, g.y + 7); x.moveTo(g.x + 7, g.y - 7); x.lineTo(g.x - 7, g.y + 7); x.stroke(); } }
   },
@@ -145,7 +145,7 @@ const SZ_MALEN = {
     if (!laeuft || this.vorbei) return;
     if (!this.fallen.length && !this.bau && this.banner <= 0) { // Erste Schritte: Finger zieht eine Falle aufs Feld
       const p = (zeit * .45) % 1, t = ease.aus(Math.min(1, p * 1.5)), zx = 150, zy = 214, px = lerp(26, zx, t), py = lerp(440, zy + 30, t); this.zettel('Zieh die Mausefalle neben den Weg', 104);
-      x.globalAlpha = p > .85 ? (1 - p) / .15 : 1; if (t > .1) sz_falleMalen({ art: 'falle', x: px, y: py - 26, a: 0, b: 0, ein: 1 }, zeit); x.fillStyle = '#FFE3C4'; x.strokeStyle = '#4B2A14'; x.lineWidth = 2; x.beginPath(); x.moveTo(px - 5, py + 26); x.lineTo(px - 5, py + 2); x.quadraticCurveTo(px, py - 6, px + 5, py + 2); x.lineTo(px + 5, py + 12); x.quadraticCurveTo(px + 16, py + 12, px + 14, py + 26); x.closePath(); x.fill(); x.stroke(); x.globalAlpha = 1;
+      x.globalAlpha = p > .85 ? (1 - p) / .15 : 1; if (t > .1) sz_falleMalen({ art: 'falle', x: px, y: py - 26, a: 0, b: 0, ein: 1 }, zeit, this.drei ? 'icon' : undefined); x.fillStyle = '#FFE3C4'; x.strokeStyle = '#4B2A14'; x.lineWidth = 2; x.beginPath(); x.moveTo(px - 5, py + 26); x.lineTo(px - 5, py + 2); x.quadraticCurveTo(px, py - 6, px + 5, py + 2); x.lineTo(px + 5, py + 12); x.quadraticCurveTo(px + 16, py + 12, px + 14, py + 26); x.closePath(); x.fill(); x.stroke(); x.globalAlpha = 1;
     } else if (this.hinweise.length && this.banner <= 0 && !this.bau) { const h = this.hinweise[0]; x.globalAlpha = Math.min(1, h.z * 5, (4 - h.z) * 3); this.zettel(h.t, 104); x.globalAlpha = 1; }
     if (this.gem) text('Gemütlich', 14, 58, { gr: 10.5, farbe: 'rgba(255,240,215,.9)', ausr: 'left', schat: false });
     if (this.banner > 0 && !this.bau) { const a = klemm(this.banner * 3, 0, 1); x.save(); x.globalAlpha = a; x.translate(W / 2, 218); x.scale(.9 + a * .1, .9 + a * .1); x.font = '700 12.5px "Plus Jakarta Sans", system-ui, sans-serif'; const bw = klemm(x.measureText(this.bannerSub).width + 36, 200, 336); bodenSchatten(0, 32, bw * .5, 9, .4); rr(-bw / 2, -29, bw, 58, 18); x.fillStyle = linear(0, -29, 0, 29, [[0, '#8C3F2E'], [1, '#5A2014']]); x.fill(); x.strokeStyle = '#FFC72C'; x.lineWidth = 2.5; x.stroke(); text(this.bannerText, 0, -8, { gr: 23, farbe: '#FFE08A', schrift: 'Fraunces' }); sz_passtText(this.bannerSub, 0, 15, bw - 24, { gr: 12.5, farbe: '#FFF0D4', art: '700', schat: false }); x.restore(); }
@@ -158,7 +158,7 @@ const SZ_MALEN = {
     SZ_KARTEN.forEach((K, i) => {
       const r = sz_wahlRect(i), t = klemm(this.wahl.t * 4 - i * .25, 0, 1), an = K === SZ_K, best = sz_merk.lesen('best' + K.key); x.save(); x.globalAlpha = t; x.translate(0, (1 - ease.aus(t)) * 24);
       rr(r.rx, r.ry + 4, r.w, r.h, 14); x.fillStyle = 'rgba(20,8,0,.45)'; x.fill(); rr(r.rx, r.ry, r.w, r.h, 14); x.fillStyle = linear(0, r.ry, 0, r.ry + r.h, [[0, '#FFFBF2'], [1, '#F0DAAE']]); x.fill(); x.strokeStyle = an ? '#FFC72C' : '#C9A46A'; x.lineWidth = an ? 3.5 : 1.5; x.stroke();
-      x.save(); rr(r.rx + 7, r.ry + 7, r.w - 14, 112, 9); x.clip(); x.drawImage(sz_vorschau.b[i], r.rx + 7, r.ry + 3, r.w - 14, 129); x.restore(); rr(r.rx + 7, r.ry + 7, r.w - 14, 112, 9); x.strokeStyle = 'rgba(75,42,20,.6)'; x.lineWidth = 1.2; x.stroke();
+      x.save(); rr(r.rx + 7, r.ry + 7, r.w - 14, 112, 9); x.clip(); x.drawImage((D3.an && DREI.schutz.vorschau[i]) || sz_vorschau.b[i], r.rx + 7, r.ry + 3, r.w - 14, 129); x.restore(); rr(r.rx + 7, r.ry + 7, r.w - 14, 112, 9); x.strokeStyle = 'rgba(75,42,20,.6)'; x.lineWidth = 1.2; x.stroke();
       text(K.name, r.rx + 10, r.ry + 133, { gr: 14.5, farbe: '#3A1E0C', ausr: 'left', schat: false });
       const f = ['#2F9A47', '#C98A00', '#D0651A', '#C0392B'][i]; text(K.wort, r.rx + 10, r.ry + 152, { gr: 12, farbe: f, ausr: 'left', schat: false }); text(best ? `Beste Welle ${best}` : K.faktor > 1 ? `Punkte ×${String(K.faktor).replace('.', ',')}` : 'Zum Einstieg', r.rx + r.w - 10, r.ry + 152, { gr: 11, farbe: '#7A5A34', art: '700', ausr: 'right', schat: false });
       if (best && K.faktor > 1) { rr(r.rx + r.w - 50, r.ry + 12, 38, 17, 8.5); x.fillStyle = 'rgba(43,23,10,.85)'; x.fill(); text(`×${String(K.faktor).replace('.', ',')}`, r.rx + r.w - 31, r.ry + 21, { gr: 11, farbe: '#FFE08A', schat: false }); }

@@ -1264,6 +1264,26 @@ async function offlineTests() {
     ok('Hilfe erklärt Klebefalle, Katze, neue Lager und großes Spielfeld', /Weiterspielen/.test(hilfe) && /ganzen Bildschirm/.test(hilfe) && /sechs feste Ziele/.test(hilfe) && /Klebefalle/.test(hilfe) && /zwei Wege/.test(hilfe) && /Mehlwolke/.test(hilfe) && /Stoßzeit/.test(hilfe) && /Goldene Serie/.test(hilfe) && /Rampen/.test(hilfe) && /Bäckerei-Katze/.test(hilfe) && /groß und mittig/.test(hilfe) && /immer schneller/.test(hilfe) && /Dreifach-Teig/.test(hilfe) && /Auffangnetz/.test(hilfe) && /Winterreifen/.test(hilfe) && /Dreifachsprung/.test(hilfe) && /Teigi-Rausch/.test(hilfe) && /Körner-Serie/.test(hilfe) && /Wochenmarkt/.test(hilfe) && /Kornspeicher/.test(hilfe) && /bis 18 Uhr/.test(hilfe) && /die neuesten oben/.test(hilfe) && /Wird aktualisiert/.test(hilfe) && !/Geister-Lauf/.test(hilfe));
     await h.ctx.close();
   }]);
+  // Version 300: alle sechs Spiele in 3D, Schalter auf der Startkarte, ohne Grafikchip 2D
+  teile.push(['Version 300: Abschalt-Spiele in 3D', async () => {
+    const d = await device({ user: 'Anna', viewport: { width: 390, height: 844 } });
+    const seite = await d.ctx.newPage(), fehler = []; seite.on('pageerror', (e) => fehler.push(e.message)); seite.on('console', (m) => { if (/3D aus|3D geht nicht/.test(m.text())) fehler.push(m.text()); });
+    const start = async (wunsch) => { await seite.addInitScript((v) => { try { localStorage.setItem('lt_ab_3d', v); } catch {} }, wunsch); await seite.goto(APP + 'abschalten/index.html#lauf'); await seite.waitForFunction(() => typeof zeigeStart === 'function' && document.querySelector('.ueber .los')); };
+    await start('immer'); let da = false; for (let w = 0; w < 150 && !da; w++) { da = await seite.evaluate(() => D3.da); if (!da) await sleep(100); }
+    ok('3D-Grafik lädt', da);
+    if (da) {
+      const r = await seite.evaluate(() => { const aus = {}; for (const k of Object.keys(SPIELE)) { D3.an = true; waehle(k); starten(); if (k === 'schutz') spiel.kartenWahl(0); for (let i = 0; i < 60; i++) spiel.tick(1 / 60); laeuft = false; aus[k] = d3_malen(1, .016) === true && D3.an && D3.r.info.render.triangles > 5000; } return aus; });
+      ok('Alle sechs Spiele zeichnen in 3D', Object.keys(r).length === 6 && Object.values(r).every((v) => v === true), JSON.stringify(r));
+      await seite.evaluate(() => waehle('lauf')); const sch = seite.locator('.schalter-3d');
+      await sch.click(); const aus = await seite.evaluate(() => [D3.an, localStorage.getItem('lt_ab_3d'), D3.cv.style.display]);
+      await sch.click(); const an = await seite.evaluate(() => [D3.an, D3.cv.style.display]);
+      ok('Schalter „3D-Grafik“ schaltet aus und wieder an', JSON.stringify([aus, an]) === '[[false,"aus","none"],[true,""]]', JSON.stringify([aus, an]));
+    }
+    await start('aus'); await seite.reload(); const zwei = await seite.evaluate(() => { const aus = {}; for (const k of Object.keys(SPIELE)) { waehle(k); starten(); if (k === 'schutz') spiel.kartenWahl(0); for (let i = 0; i < 60; i++) spiel.tick(1 / 60); laeuft = false; spiel.malen(1); const p = x.getImageData(c.width / 2, c.height / 2, 1, 1).data; aus[k] = !D3.da && p[3] === 255; } return aus; });
+    ok('Ohne 3D läuft die gemalte Fassung', Object.values(zwei).every((v) => v === true), JSON.stringify(zwei));
+    await seite.evaluate(() => waehle('lauf')); ok('Ausgeschaltet: Schalter bleibt zum Einschalten da', (await seite.locator('.schalter-3d[aria-pressed="false"]').count()) === 1);
+    ok('Version 300: keine Fehler', !fehler.length, fehler[0]); await d.ctx.close();
+  }]);
   // Version 299: Vollbild am Handy, später weiterspielen, Ziele, Texte nicht übereinander, Himmel im Stapler früher
   teile.push(['Version 299: Vollbild, Weiterspielen, Ziele', async () => {
     const d = await device({ user: 'Anna', viewport: { width: 390, height: 844 } });
