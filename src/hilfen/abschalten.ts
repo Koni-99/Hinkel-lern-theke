@@ -6,9 +6,9 @@ import { alleNachrichten, postfachKey } from './nachrichten';
 export const ABSCHALTEN_SPIELE: { key: string; titel: string; kurz: string }[] = [
   { key: 'lauf', titel: 'Teigi-Lauf', kurz: 'Springen, ducken, Körner sammeln' },
   { key: 'chaos', titel: 'Backstuben-Chaos', kurz: 'Backen, bevor die Kunden gehen' },
-  { key: 'tour', titel: 'Lieferwagen-Tour', kurz: 'Ausweichen und Filialen beliefern' },
+  { key: 'tour', titel: 'Lieferwagen-Tour', kurz: 'Springen, ducken, Filialen beliefern' },
   { key: 'schutz', titel: 'Schädlinge abwehren', kurz: 'Fallen stellen, Mehllager schützen' },
-  { key: 'schleuder', titel: 'Teig-Schleuder', kurz: 'Zielen und Backformen füllen' },
+  { key: 'schleuder', titel: 'Teig-Schleuder', kurz: 'Türme umwerfen, Mäuse verjagen' },
   { key: 'stapler', titel: 'Brot-Stapler', kurz: 'Brote möglichst hoch stapeln' },
 ];
 export const abschaltenSpiel = (k: string) => ABSCHALTEN_SPIELE.find((s) => s.key === k);

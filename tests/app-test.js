@@ -1219,7 +1219,7 @@ async function offlineTests() {
     const rahmen = d.page.frameLocator('iframe.lt-abschalten-rahmen');
     let los = 0;
     for (let w = 0; w < 80 && !los; w++) { los = await rahmen.locator('.ueber .los').count().catch(() => 0); if (!los) await sleep(100); }
-    ok('Schädlinge: Startkarte da', los === 1 && /Stufe 5/.test(await rahmen.locator('.ueber').innerText().catch(() => '')));
+    ok('Schädlinge: Startkarte da', los === 1 && /Stufe 4/.test(await rahmen.locator('.ueber').innerText().catch(() => '')));
     ok('Vor dem Start: Spielfeld normal in der Seite', !(await d.page.locator('iframe.lt-abschalten-rahmen.gross').count()));
     await rahmen.locator('.ueber .los').click();
     const gross = d.page.locator('iframe.lt-abschalten-rahmen.gross');
@@ -1233,27 +1233,25 @@ async function offlineTests() {
       const s = spiel, aus = {};
       const L = SPIELE.lauf; L.start(); L.zeit = 30; L.tick(.001); const v30 = L.tempo; L.zeit = 90; L.tick(.001); const v90 = L.tempo; L.zeit = 150; L.tick(.001); aus.laufSchneller = v90 > v30 + 50 && L.tempo > v90 + 100;
       aus.ohneDeko = typeof saisonMalen === 'undefined' && typeof SAISON === 'undefined' && typeof SPIELE.lauf.geistJetzt === 'undefined';
-      // Platz ganz rechts im ersten Lager: Knöpfe liegen ganz im Bild und überlappen nicht
-      s.geld = 5000; s.welle = 6; s.pause = 1; s.menu = { platz: 3, t: 1 };
-      const k = s.menuKnoepfe();
-      aus.fuenf = k.length === 5 && k.every((b) => b.rx >= 0 && b.rx + b.w <= W && b.ry >= 0 && b.ry + b.h <= H) && k.every((b, i) => i === 0 || b.rx >= k[i - 1].rx + k[i - 1].w);
-      s.knopf(k.find((b) => b.art === 'katze'));
-      const f = s.falleAuf(3);
-      for (let i = 0; i < 6; i++) { s.menu = { platz: 3, t: 1 }; const up = s.menuKnoepfe().find((b) => b.typ === 'up'); if (up) s.knopf(up); }
-      aus.stufe5 = f.art === 'katze' && f.st === 5;
-      aus.karten = [1, 5, 6, 10, 11, 15].map((w) => sz_karteFuer(w).name + sz_karteFuer(w).wege.length).join(',');
-      s.welle = 5; s.pause = .001; s.tick(.01);
-      aus.umzug = SZ_K.name === 'Kellerlager' && f.x === SZ_K.plaetze[3][0] && s.warteschlange.includes('ratte');
+      // Freie Fallen (seit 298): Leiste mit 8 Fallen ganz im Bild, Katze bis Stufe 4, 4 Lager
+      waehle('schutz'); starten(); s.kartenWahl(0); s.geld = 5000; s.welle = 6; s.pause = 1;
+      const k = s.leiste();
+      aus.acht = k.length === 8 && k.every((b) => b.frei && b.rx >= 0 && b.rx + b.w <= W && b.ry >= 0 && b.ry + b.h <= H) && k.every((b, i) => i === 0 || b.rx >= k[i - 1].rx + k[i - 1].w);
+      const f = s.aufstellen('katze', 200, 139);
+      for (let i = 0; i < 6; i++) { s.ausw = f; const up = s.menuKnoepfe().find((b) => b.typ === 'up' && b.weg === 0); if (up) s.knopf(up); }
+      aus.stufe4 = f.art === 'katze' && f.a === 4; s.ausw = null;
+      aus.karten = SZ_KARTEN.map((q) => q.name + q.wege.length).join(',');
+      s.neueWelle(); aus.welle7 = s.welle === 7 && s.warteschlange.some((e) => e.art === 'tarn') && s.warteschlange.some((e) => e.art === 'kaefer');
       return aus;
     });
     ok('Saison-Deko und Teigi-Lauf-Geist sind weg', r.ohneDeko);
     ok('Teigi-Lauf wird immer schneller (auch nach einer Minute)', r.laufSchneller);
-    ok('Schädlinge: 5 Fallen-Knöpfe in einer Leiste, ganz im Bild, ohne Überlappen', r.fuenf);
-    ok('Schädlinge: Katze bis Stufe 5', r.stufe5);
-    ok('Schädlinge: 3 Lager (ab Welle 6 Keller, ab 11 zwei Mauselöcher)', r.karten === 'Mehllager1,Mehllager1,Kellerlager1,Kellerlager1,Großes Lager2,Großes Lager2', r.karten);
-    ok('Schädlinge: neues Lager ab Welle 6, Fallen ziehen mit, Ratten kommen', r.umzug);
+    ok('Schädlinge: 8 Fallen-Knöpfe in einer Leiste, ganz im Bild, ohne Überlappen', r.acht);
+    ok('Schädlinge: Katze bis Stufe 4', r.stufe4);
+    ok('Schädlinge: 4 Lager zur Wahl (Großes Lager mit zwei Mauselöchern)', r.karten === 'Mehllager1,Hinterhof1,Kellerlager1,Großes Lager2', r.karten);
+    ok('Schädlinge: Welle 7 bringt getarnte Motten und Panzer-Käfer', r.welle7);
     const bot = await fr.evaluate(() => { starten(); const s = spiel; let warte = 0; for (let i = 0; i < 30 * 120 && laeuft && !s.vorbei; i++) { s.tick(1 / 30); warte -= 33; if (warte <= 0) { const z = s.testZug(); s.runter({ x: z.x, y: z.y }); warte = z.warte; } } return { welle: s.welle, fallen: s.fallen.length }; });
-    ok('Schädlinge: 2 Minuten automatisch gespielt, Fallen gebaut', bot.welle >= 3 && bot.fallen >= 4, JSON.stringify(bot));
+    ok('Schädlinge: 2 Minuten automatisch gespielt, Fallen gebaut', bot.welle >= 3 && bot.fallen >= 3, JSON.stringify(bot));
     await fr.evaluate(() => { document.querySelectorAll('.frage').forEach((q) => q.remove()); frageOffen = false; pausieren(); });
     for (let w = 0; w < 40 && (await gross.count()); w++) await sleep(100);
     ok('Pause: Spielfeld wieder normal in der Seite', !(await gross.count()));
@@ -1263,8 +1261,140 @@ async function offlineTests() {
     await click(h.page.getByRole('button', { name: 'Menü' }).first());
     await click(h.page.getByRole('menuitem', { name: 'So funktioniert die Lern-Theke' }).first()); await settle(h.page);
     const hilfe = await h.page.locator('main').evaluate((m) => m.textContent || '').catch(() => '');
-    ok('Hilfe erklärt Klebefalle, Katze, neue Lager und großes Spielfeld', /Klebefalle/.test(hilfe) && /Bäckerei-Katze/.test(hilfe) && /neues Lager/.test(hilfe) && /groß und mittig/.test(hilfe) && /immer schneller/.test(hilfe) && /Dreifach-Kugel/.test(hilfe) && /Auffangnetz/.test(hilfe) && /Winterreifen/.test(hilfe) && /Dreifachsprung/.test(hilfe) && /Teigi-Rausch/.test(hilfe) && /Körner-Serie/.test(hilfe) && /Wochenmarkt/.test(hilfe) && /Kornspeicher/.test(hilfe) && /bis 18 Uhr/.test(hilfe) && /die neuesten oben/.test(hilfe) && /Wird aktualisiert/.test(hilfe) && !/Geister-Lauf/.test(hilfe));
+    ok('Hilfe erklärt Klebefalle, Katze, neue Lager und großes Spielfeld', /Klebefalle/.test(hilfe) && /zwei Wege/.test(hilfe) && /Mehlwolke/.test(hilfe) && /Stoßzeit/.test(hilfe) && /Goldene Serie/.test(hilfe) && /Rampen/.test(hilfe) && /Bäckerei-Katze/.test(hilfe) && /groß und mittig/.test(hilfe) && /immer schneller/.test(hilfe) && /Dreifach-Teig/.test(hilfe) && /Auffangnetz/.test(hilfe) && /Winterreifen/.test(hilfe) && /Dreifachsprung/.test(hilfe) && /Teigi-Rausch/.test(hilfe) && /Körner-Serie/.test(hilfe) && /Wochenmarkt/.test(hilfe) && /Kornspeicher/.test(hilfe) && /bis 18 Uhr/.test(hilfe) && /die neuesten oben/.test(hilfe) && /Wird aktualisiert/.test(hilfe) && !/Geister-Lauf/.test(hilfe));
     await h.ctx.close();
+  }]);
+  // Version 298: die anderen fünf Spiele neu (Chaos, Tour, Schädlinge, Schleuder, Stapler)
+  teile.push(['Version 298: Abschalt-Spiele neu', async () => {
+    const d = await device({ user: 'Anna', viewport: { width: 390, height: 844 } });
+    await clearPopups(d.page);
+    await click(nav(d.page).nth(2)); await settle(d.page, 600);
+    const bereich = d.page.locator('.lt-spiele-abschalten');
+    for (let w = 0; w < 40 && !(await bereich.count()); w++) await sleep(100);
+    await click(bereich.locator('button', { hasText: 'Lieferwagen' }).first()); await settle(d.page, 800);
+    const rahmen = d.page.frameLocator('iframe.lt-abschalten-rahmen');
+    let los = 0;
+    for (let w = 0; w < 80 && !los; w++) { los = await rahmen.locator('.ueber .los').count().catch(() => 0); if (!los) await sleep(100); }
+    ok('Lieferwagen-Tour: Startkarte erklärt Springen und Ducken', /Springen.*Ducken/s.test(await rahmen.locator('.ueber').innerText().catch(() => '')));
+    await rahmen.locator('.ueber .los').click();
+    const fr = d.page.frames().find((f) => /abschalten/.test(f.url()));
+    const alles = (name, r, n) => ok(name, Object.keys(r).length === n && Object.values(r).every((v) => v === true), JSON.stringify(r));
+    alles('Lieferwagen-Tour: Spuren, Springen, Ducken, Laster-Dach, Flug, Auftrag, BROT, Liefern', await fr.evaluate(() => { const aus = {};
+      waehle('tour'); starten(); laeuft = false; const s = spiel;
+      const leer = () => { s.start(); s.gemuetlich = false; s.dinge = []; s.bauZ = 9e9; s.ziel = 9e9; s.auftragIn = 99; s.goldZeit = 9e9; s.modus = 'fahrt'; }, lauf = (sek) => { for (let i = 0; i < sek * 60; i++) s.tick(1 / 60); };
+      const wisch = (dx, dy) => { s.runter({ x: 180, y: 300 }); s.zieh({ x: 180 + dx, y: 300 + dy }); s.hoch({ x: 180 + dx, y: 300 + dy }); };
+      leer(); wisch(-50, 0); lauf(.5); aus.spur = s.spur === 0 && Math.abs(s.xs + 92) < 6; wisch(50, 0); lauf(.5); aus.spur = aus.spur && s.spur === 1;
+      leer(); s.neu('bau', 1, 400, { h: 43 }); lauf(1.8); const ohne = s.leben; leer(); s.neu('bau', 1, 400, { h: 43 }); while (s.weg < 260) s.tick(1 / 60); wisch(0, -50); lauf(1); aus.sprung = ohne === 2 && s.leben === 3 && s.st.sprung === 1;
+      leer(); s.neu('schranke', 1, 400, { h: 112 }); while (s.weg < 270) s.tick(1 / 60); wisch(0, 50); lauf(1); aus.ducken = s.leben === 3 && s.st.duck === 1;
+      leer(); s.neu('laster', 1, 600, { h: 100, lang: 600, rampe: 210, bild: 0 }); while (s.weg < 800) s.tick(1 / 60); aus.dach = s.leben === 3 && s.y > 95 && s.st.dach === 1; lauf(2); aus.dach = aus.dach && s.y < 1 && s.leben === 3;
+      leer(); s.treffer({ art: 'power', pw: 'flug', s: 1 }); s.neu('laster', 1, 700, { h: 100, lang: 300, bild: 0 }); lauf(2); aus.flug = s.y > 200 && s.leben === 3 && s.koerner > 0;
+      leer(); s.auftragIn = 0; s.tick(1 / 60); const a = s.auftrag; s.st[a.stat] += a.n; s.tick(1 / 60); aus.auftrag = s.faktor === 2;
+      leer(); for (let i = 0; i < 4; i++) s.treffer({ art: 'buch', s: 1 }); aus.brot = s.bonus === 120 && s.buchstabe === 0;
+      leer(); s.ziel = 300; lauf(1); aus.liefern = s.filialen === 1 && s.ziel > 300; return aus; }), 8);
+    alles('Backstuben-Chaos: Ziehen, Zutaten, Stoßzeit, Ofen klopfen, Telefon, Teigi, Sterne, Einkauf', await fr.evaluate(() => {
+      const aus = {}, L = SPIELE.chaos; waehle('chaos'); starten(); laeuft = false; frageOffen = false; kartenOffen = null; rundeSanft = false;
+  const lauf = (s) => { for (let i = 0; i < s * 60; i++) L.tick(1 / 60); };
+  const mitte = (r) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
+  const kunde = (art, pos) => { const k = L.neuerKunde(art); k.pos = pos.map(([s, b]) => ({ s, b, unter: false, da: false })); k.ein = 1; k.sagtT = 0; k.max = 99; k.t = 0; return k; };
+  const ruhe = (tag) => { L.tag = tag; L.tagBeginnen(); L.banner = 0; L.naechst = 999; L.ereignisWar = true; L.stossWar = true; L.gold = null; GOLD_RUNDE.kommt = false; };
+  // Ziehen: Kiste, kurz auf dem Mohn-Glas halten, Ofen
+  ruhe(2); const k = kunde('normal', [[1, 1]]);
+  L.runter(mitte(L.kisteRect(1))); const g = mitte(L.glasRect(0)); L.zieh(g); lauf(.3); const mohn = L.hand && L.hand.b === 1; const o0 = mitte(L.ofenRect(0)); L.zieh(o0); L.hoch(o0);
+  aus.ziehen = mohn && !L.hand && !!L.oefen[0] && L.oefen[0].b === 1;
+  // Perfekt gebacken geht von selbst zum passenden Kunden
+  L.oefen[0].t = (L.oefen[0].f[1] + L.oefen[0].f[2]) / 2; const vor = L.kasse; L.runter(o0); lauf(1);
+  aus.perfektBedient = L.tagPerfekt === 1 && k.zust === 'froh' && L.kasse > vor;
+  // Zu früh antippen: nichts geht verloren
+  L.runter(mitte(L.kisteRect(2))); L.runter(o0); L.runter(o0); aus.zuFrueh = !!L.oefen[0];
+  // Falsche Zutat passt nicht: Mohn kommt nicht aufs Brot
+  L.runter(mitte(L.kisteRect(0))); L.runter(g); aus.passtNicht = L.hand.b === 0;
+  // Stoßzeit ab Tag 2, Ereignis Ofen: dreimal klopfen
+  ruhe(3); L.stossWar = false; L.tagZeit = 18; L.tick(1 / 60); aus.stosszeit = L.stoss > 10;
+  L.ereignis('ofen'); const kap = mitte(L.ofenRect(L.kaputt.i)); L.runter(kap); L.runter(kap); const noch = !!L.kaputt; L.runter(kap); aus.klopfen = noch && !L.kaputt;
+  // Telefon: annehmen, dann kommt der Großauftrag
+  ruhe(4); L.ereignis('telefon'); L.runter({ x: 200, y: 458 }); lauf(3); aus.telefon = L.kunden.some((q) => q.art === 'abhol' && q.pos.length === 3);
+  // Teigi hilft: holt perfekt raus
+  ruhe(4); L.schwung = 1; L.runter({ x: 31, y: 458 }); L.oefen[0] = { s: 1, b: 0, n: 1, t: 0, f: L.fenster(1), ein: 0 }; lauf(6); aus.teigi = L.tagPerfekt === 1 && !L.oefen[0];
+  // Feierabend: Bon mit Sternen, Karte, Einkauf, nächster Tag mit drittem Ofen
+  ruhe(2); L.einr.ofen = 0; L.kasse = 60; L.tagGeld = 999; L.feierabend(); aus.sterne = L.bon.sterne === 3; lauf(2); L.runter({ x: 180, y: 250 });
+  aus.karten = !!kartenOffen && kartenOffen.liste.length === 3; const kk = kartenOffen; kartenOffen = null; kk.cb(kk.liste[0].k); lauf(.5);
+  L.runter(mitte(ch_kachel(CH_REIHE.indexOf('ofen')))); aus.einkauf = L.einr.ofen === 1 && L.kasse === 90 - 50;
+  L.runter(mitte(CH_WEITER)); aus.naechsterTag = L.tag === 3 && L.phase === 'spiel' && L.oefen.length === 3;
+  waehle('chaos'); return aus;
+    }), 12);
+    alles('Schädlinge: Lager wählen, frei aufstellen, zwei Wege, Panzer, Tarnung, Tempo, Mehlwolke', await fr.evaluate(() => {
+      waehle('schutz'); starten(); laeuft = false; const s = spiel, aus = {};
+      // Lager wählen: 4 Karten, danach geht es los
+      aus.wahl = !!s.wahl && SZ_KARTEN.length === 4; s.wahl.t = 1; const r = sz_wahlRect(0); s.runter({ x: r.rx + 80, y: r.ry + 80 }); aus.wahl = aus.wahl && !s.wahl && SZ_K.name === 'Mehllager';
+      // Ziehen aus der Leiste stellt auf, auf den Weg geht es nicht, zurück in die Leiste bricht ab
+      const b = s.leiste()[0], von = { x: b.rx + 20, y: b.ry + 20 }; s.geld = 5000;
+      s.runter(von); s.zieh({ x: 200, y: 185 }); s.hoch({ x: 200, y: 185 }); const f = s.fallen[0]; aus.ziehen = s.fallen.length === 1 && Math.abs(f.y - 139) < 8 && s.geld === 4960;
+      aus.wegGesperrt = !s.passt(200, 178) && !s.passt(f.x + 10, f.y) && s.passt(150, 215);
+      s.runter(von); s.zieh({ x: 150, y: 300 }); s.hoch({ x: 150, y: 460 }); aus.abbrechen = s.fallen.length === 1 && !s.bau;
+      // Antippen: zwei Wege, nur einer bis Stufe 4
+      s.runter({ x: f.x, y: f.y }); const tipp = (w) => { const k = s.menuKnoepfe().find((q) => q.typ === 'up' && q.weg === w); s.runter({ x: k.rx + 80, y: k.ry + 30 }); };
+      aus.knoepfe = s.menuKnoepfe().every((k) => k.rx >= 0 && k.rx + k.w <= W && k.ry + k.h <= H && k.h >= 36); for (let i = 0; i < 5; i++) tipp(0); for (let i = 0; i < 5; i++) tipp(1); aus.wege = f.a === 4 && f.b === 2 && f.s.n === 5;
+      const g = s.geld; s.verkaufen(f); aus.verkaufen = s.geld > g && !s.fallen.length;
+      // Schichten: Panzer platzt zuerst, dicke Maus zerfällt in zwei kleine, getarnte Motte nur mit Leuchte sichtbar
+      s.pause = 0; s.welle = 1; s.warteschlange = []; s.tiere = [];
+      const k = s.spawn('kaefer', 1, 200, 0); s.treffe(k, k.panzer * 2 + .1); aus.panzer = k.panzer === 0 && !k.weg && k.hp > 0;
+      const d = s.spawn('dick', 1, 300, 0); s.treffe(d, 999); aus.zerfaellt = d.weg && s.tiere.filter((t) => t.art === 'maus').length === 2;
+      const t = s.spawn('tarn', 1, 330, 0); s.tick(.01); const vorher = t.sicht; const li = s.aufstellen('licht', 150, 215); while (Math.hypot(t.x - li.x, t.y - li.y) > 60) { t.d += 5; s.ort(t); } s.tick(.01); s.tick(.01); aus.getarnt = !vorher && t.sicht;
+      // Welle starten mit Bonus, Tempo 3× läuft dreimal so schnell
+      s.tiere = []; s.warteschlange = null; s.fertigBis = 1; s.pause = 10; s.pauseVon = 14; const g2 = s.geld; s.runter({ x: SZ_START.rx + 40, y: SZ_START.ry + 20 }); aus.starten = s.welle === 2 && s.geld === g2 + 10 && s.warteschlange.length > 5;
+      s.speed = 3; const u = s.uhr; s.tick(.02); aus.tempo = Math.abs(s.uhr - u - .06) < .001;
+      // Teigi steigt von selbst auf und kann die Mehlwolke
+      s.speed = 1; s.welle = 5; const te = s.aufstellen('teigi', 130, 137); s.xp = 60; s.tick(.01); const m = s.spawn('maus', 5, 200, 0); aus.teigi = !!te && te.st === 3 && s.kraft() && s.kraftCd > 30 && (m.weg || m.starr > 1);
+      return aus;
+    }), 13);
+    alles('Teig-Schleuder: Bauten, Mäuse, Teig-Sorten, Sterne', await fr.evaluate(() => {
+        waehle('schleuder'); starten(); const s = spiel, aus = {};
+        const lauf = (n, bis) => { for (let i = 0; i < n && !(bis && bis()); i++) s.tick(1 / 60); };
+        const level = (n) => { s.level = n - 1; s.neuesLevel(); s.powerZeit = Infinity; s.goldZeit = Infinity; s.power = null; s.einflug = 1; s.laden = 1; };
+        const schuss = (dx, dy) => { s.einflug = 1; s.laden = 1; s.runter({ x: SCHL_A.x, y: SCHL_A.y }); s.zieh({ x: SCHL_A.x + dx, y: SCHL_A.y + dy }); s.hoch({ x: SCHL_A.x + dx, y: SCHL_A.y + dy }); };
+        laeuft = false;
+        // Türme stehen vor dem Schuss still
+        level(15); const vorher = s.welt.koerper.map((b) => [b, b.x, b.y]); s.welt.wecke && s.welt.koerper.forEach((b) => s.welt.wecke(b)); lauf(240);
+        aus.stabil = vorher.every(([b, x0, y0]) => Math.hypot(b.x - x0, b.y - y0) < 2);
+        // Ein Treffer wirft den Bau um, Mäuse flitzen davon und geben Punkte
+        level(16); const m0 = s.welt.maeuse().length, p0 = s.punkteN; schuss(-64, 5); lauf(600, () => !s.fliegt());
+        aus.einsturz = s.welt.maeuse().length < m0 && s.punkteN > p0;
+        // Körnerteig teilt sich beim Antippen in drei
+        level(3); schuss(-40, 38); lauf(20); s.runter({ x: 200, y: 250 }); aus.koerner = s.extra.length === 2;
+        // Teig tauschen: unten einen anderen antippen
+        level(3); const vorn = s.schlange[0], zweiter = s.schlange[1]; s.teigTauschen(1); aus.tausch = s.schlange[0] === zweiter && s.schlange[1] === vorn && vorn !== zweiter;
+        // Mehlsack platzt und reißt etwas mit
+        level(6); const sack = s.welt.koerper.find((b) => b.mat === 'sack'), v = s.welt.koerper.length; s.welt.schaden(sack, 99); lauf(90); aus.sack = s.welt.koerper.length < v && !s.welt.koerper.includes(sack);
+        // Alle Teige verschossen: ein zweiter Versuch, dann ist Schluss
+        level(2); s.versuche = 2; s.schlange = []; lauf(300, () => s.versuche === 1); lauf(300, () => s.zustand === 'spiel'); aus.versuch = s.versuche === 1 && s.zustand === 'spiel' && s.level === 2;
+        // Alles geschafft: Sterne und übrige Teige
+        level(4); for (const m of s.welt.maeuse()) s.welt.entferne(m); for (const f of s.lv.formen) f.voll = true; lauf(200, () => s.zustand === 'fertig'); aus.sterne = s.zustand === 'fertig' && s.levelSterne >= 1 && s.restZahl === 5;
+        // Es geht nach Level 30 weiter
+        aus.weiter = [31, 60, 90, 91].every((n) => { const w = new schl_Welt(schl_plan(schl_bauplan(n))); return w.offen() >= 3; });
+        laeuft = true; return aus;
+      }), 8);
+    alles('Brot-Stapler: Goldene Serie, Fest, Wackeln, Wind, Wahl, Auftrag, Kamerafahrt', await fr.evaluate(() => {
+        GEMUETLICH = false; waehle('stapler'); starten(); laeuft = false; ueber.hidden = true;
+      const s = spiel, aus = {}, mitte = () => (s.top().l + s.top().r) / 2 + s.schwank();
+      const lege = (dx = 0) => { s.auftrag = null; s.auftragIn = 99; s.wind = null; s.windIn = 999; s.goldZeit = 1e9; s.akt.pw = null; s.akt.x = mitte() + dx; s.landen(); s.kartenIn = s.wahlIn = 0; s.frageIn = -1; };
+      // Goldene Serie ab 5× Perfekt, Fest mit Fahne bei 10 Broten
+      for (let i = 0; i < 5; i++) lege(); aus.serie = s.perfekt === 5 && s.top().edel === true;
+      for (let i = 0; i < 5; i++) lege(); aus.fest = s.anzahl === 10 && s.top().fahne === 10 && s.fest.titel === 'Über den Dächern';
+      // Ungenau gesetzt: Turm wackelt und Serie ist weg, Perfekt beruhigt
+      lege(30); const u = s.unruh; lege(); aus.wackeln = u > .05 && s.unruh < u;
+      // Wind schiebt das fallende Brot zur Seite
+      s.wind = { st: 1, rest: 9, t: 1 }; s.lupe = 0; s.obenW = s.oben; s.akt.bew = 'schiene'; s.akt.ph = 0; s.akt.sperre = 0; s.akt.x = s.pendelX(s.akt); s.loslassen(); const x0 = s.akt.x, a = s.akt; for (let i = 0; i < 6; i++) s.tick(1 / 60); aus.wind = s.akt === a && a.x > x0 + 2; s.wind = null; a.zustand = 'haengt';
+      // Sicher oder riskant: rechts tippen, Dreierturm legt drei Brote auf einmal
+      s.wahl = { l: [STAP_WAHL.sicher[0], STAP_WAHL.riskant.find((w) => w.k === 'drei')], t: 1, gew: -1, gt: 0 }; s.runter({ x: 270, y: 250 }); for (let i = 0; i < 60 && s.wahl; i++) s.tick(1 / 60);
+      const n0 = s.anzahl; aus.wahl = !s.wahl && s.akt.teile === 3; lege(); aus.drei = s.anzahl === n0 + 3;
+      // Dritter Auftrag gibt Punkte und ein Auffangnetz
+      s.auftragN = 2; s.netzRest = 0; s.auftrag = { id: 'p1', t: '1× perfekt', ziel: 1, rest: 3, lohn: 15, stand: 0, da: 0, zeit: 0, fertig: 0 }; const b0 = s.bonus; s.auftragBrot(true, 0, 'laib'); aus.auftrag = s.auftrag.fertig === 1 && s.bonus === b0 + 15 && s.netzRest === 1;
+      // Daneben: Kamera fährt am Turm hinunter, danach ist sicher Schluss
+      s.netzRest = 0; s.akt.x = -200; s.landen(); laeuft = true; let k = 0; while (!s.fertig && k++ < 600) s.tick(1 / 60); aus.ende = s.fertig && !!s.fahrt && s.kamera < 1 && k < 420; laeuft = false;
+      return aus;
+      }), 8);
+    ok('Version 298: keine Fehler', d.errors.length === 0, d.errors[0]);
+    await d.ctx.close();
   }]);
   // Version 297: Teigi-Lauf mit Ducken, Regalen, Körner-Serie, Rausch, Aufträgen und zwei neuen Orten
   teile.push(['Version 297: Teigi-Lauf neu', async () => {
@@ -1421,8 +1551,8 @@ async function offlineTests() {
       // Version 291: Lauf (Dreifachsprung, Doppelte Körner), Schädlinge (Karten nach Welle 3, Rabatt), Schleuder (Magnet-Kugel)
       waehle('lauf'); starten(); const la = spiel; la.verb.dreifach = 1; la.amBoden = false; la.spr = 1; la.springen(); la.springen(); aus.dreifach = la.spr === 3;
       la.doppel = 5; const e0 = la.extra; la.koerner.push({ x: LAUF_TX, y: LAUF_BODEN - 40, g: 0, p: 0 }); la.gruppen[0] = 9; la.tick(1 / 60); aus.doppel = la.extra >= e0 + 5;
-      waehle('schutz'); starten(); const sz = spiel; sz.verb.rabatt = 2; sz.welle = 6; sz.pause = 1; sz.menu = { platz: 0, t: 1 }; aus.rabatt = sz.menuKnoepfe()[0].preis === Math.round(30 * .7);
-      sz.menu = null; sz.pause = 0; sz.warteschlange = []; sz.tiere = []; sz.welle = 3; sz.tick(1 / 60); aus.szKarten = !!kartenOffen; kartenOffen = null;
+      waehle('schutz'); starten(); const sz = spiel; sz.kartenWahl(0); sz.verb.rabatt = 2; aus.rabatt = sz.leiste()[0].preis === Math.round(40 * .7);
+      sz.pause = 0; sz.warteschlange = []; sz.tiere = []; sz.welle = 3; sz.tick(1 / 60); aus.szKarten = !!kartenOffen; kartenOffen = null;
       waehle('schleuder'); starten(); const sl = spiel; sl.einflug = 1; sl.laden = 1; sl.naechsterSchuss = 'magnet'; sl.runter({ x: SCHL_A.x, y: SCHL_A.y }); sl.zieh({ x: SCHL_A.x - 60, y: SCHL_A.y + 30 }); sl.hoch({ x: SCHL_A.x - 60, y: SCHL_A.y + 30 }); aus.magnetKugel = !!(sl.ball && sl.ball.magnet);
       aus.auswahl = kartenAuswahl(STAP_VERB, { netz: 2 }).length === 3 && kartenAuswahl(STAP_VERB, { netz: 2 }).every((k) => k.k !== 'netz');
       return aus;
