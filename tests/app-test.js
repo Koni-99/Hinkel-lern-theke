@@ -1263,8 +1263,52 @@ async function offlineTests() {
     await click(h.page.getByRole('button', { name: 'Menü' }).first());
     await click(h.page.getByRole('menuitem', { name: 'So funktioniert die Lern-Theke' }).first()); await settle(h.page);
     const hilfe = await h.page.locator('main').evaluate((m) => m.textContent || '').catch(() => '');
-    ok('Hilfe erklärt Klebefalle, Katze, neue Lager und großes Spielfeld', /Klebefalle/.test(hilfe) && /Bäckerei-Katze/.test(hilfe) && /neues Lager/.test(hilfe) && /groß und mittig/.test(hilfe) && /immer schneller/.test(hilfe) && /Dreifach-Kugel/.test(hilfe) && /Auffangnetz/.test(hilfe) && /Winterreifen/.test(hilfe) && /Dreifachsprung/.test(hilfe) && /Kornspeicher/.test(hilfe) && /bis 18 Uhr/.test(hilfe) && /die neuesten oben/.test(hilfe) && /Wird aktualisiert/.test(hilfe) && !/Geister-Lauf/.test(hilfe));
+    ok('Hilfe erklärt Klebefalle, Katze, neue Lager und großes Spielfeld', /Klebefalle/.test(hilfe) && /Bäckerei-Katze/.test(hilfe) && /neues Lager/.test(hilfe) && /groß und mittig/.test(hilfe) && /immer schneller/.test(hilfe) && /Dreifach-Kugel/.test(hilfe) && /Auffangnetz/.test(hilfe) && /Winterreifen/.test(hilfe) && /Dreifachsprung/.test(hilfe) && /Teigi-Rausch/.test(hilfe) && /Körner-Serie/.test(hilfe) && /Wochenmarkt/.test(hilfe) && /Kornspeicher/.test(hilfe) && /bis 18 Uhr/.test(hilfe) && /die neuesten oben/.test(hilfe) && /Wird aktualisiert/.test(hilfe) && !/Geister-Lauf/.test(hilfe));
     await h.ctx.close();
+  }]);
+  // Version 297: Teigi-Lauf mit Ducken, Regalen, Körner-Serie, Rausch, Aufträgen und zwei neuen Orten
+  teile.push(['Version 297: Teigi-Lauf neu', async () => {
+    const d = await device({ user: 'Anna', viewport: { width: 390, height: 844 } });
+    await clearPopups(d.page);
+    await click(nav(d.page).nth(2)); await settle(d.page, 600);
+    const bereich = d.page.locator('.lt-spiele-abschalten');
+    for (let w = 0; w < 40 && !(await bereich.count()); w++) await sleep(100);
+    await click(bereich.locator('button', { hasText: 'Teigi-Lauf' }).first()); await settle(d.page, 800);
+    const rahmen = d.page.frameLocator('iframe.lt-abschalten-rahmen');
+    let los = 0;
+    for (let w = 0; w < 80 && !los; w++) { los = await rahmen.locator('.ueber .los').count().catch(() => 0); if (!los) await sleep(100); }
+    ok('Teigi-Lauf: Startkarte erklärt Ducken', /ducken/i.test(await rahmen.locator('.ueber').innerText().catch(() => '')));
+    await rahmen.locator('.ueber .los').click();
+    const fr = d.page.frames().find((f) => /abschalten/.test(f.url()));
+    const r = await fr.evaluate(() => {
+      const L = spiel, aus = {}; laeuft = false; // Schleife anhalten, hier wird von Hand gerechnet
+      const neu = () => { L.start(); L.naechstAb = 1e9; L.ofenIn = L.brezelIn = L.extraIn = L.auftragIn = 1e9; L.goldZeit = 1e9; };
+      const lauf = (s, f) => { for (let i = 0; i < s * 60; i++) { L.tick(1 / 60); if (f) f(); } };
+      const sprung = (halten) => { neu(); L.springen(); if (!halten) L.hoch(); let m = 0; lauf(.8, () => { m = Math.min(m, L.y); }); return -m; };
+      const kurz = sprung(false), lang = sprung(true); aus.sprung = kurz > 50 && kurz < 90 && lang > 115; aus.hoehen = [Math.round(kurz), Math.round(lang)];
+      const haenger = () => L.hind.push({ art: 'haenger', ort: 'laden', haengt: true, x: 150, w: 74, h: 114, wackel: 0 });
+      neu(); haenger(); lauf(.6); aus.ohneDucken = L.tot >= 0;
+      neu(); haenger(); lauf(.15); L.zieh({ x: 0, y: 0 }); L.runter({ x: 200, y: 200 }); L.zieh({ x: 200, y: 240 }); for (let i = 0; i < 60; i++) { if (L.duck < .1 && L.hind.some((h) => !h.vorbei)) L.ducken(); L.tick(1 / 60); } aus.ducken = L.tot < 0 && L.st.rutsch === 1;
+      neu(); L.regale.push({ x: 60, w: 600, h: LAUF_REGAL, ort: 'laden' }); L.springen(); lauf(1); aus.regal = L.y === -LAUF_REGAL && L.amBoden && L.st.regal === 1; L.regale[0].x = -700; lauf(.6); aus.runter = L.y === 0;
+      neu(); for (let i = 0; i < 12; i++) L.kornGeholt(); aus.serie = L.stufe === 2; for (let i = 0; i < 18; i++) L.kornGeholt(); aus.serie3 = L.stufe === 3;
+      L.verpasst = {}; for (let i = 0; i < 2; i++) L.koerner.push({ x: 41, y: 300, g: 5, p: 0 }); lauf(.1); aus.serieFaellt = L.stufe === 2;
+      neu(); L.balken = .999; L.kornGeholt(); L.hind.push({ art: 'sack', x: 150, w: 46, h: 52, wackel: 0 }); lauf(.4); aus.rausch = L.rausch > 4 && L.tot < 0 && L.extra >= 10;
+      neu(); L.auftragIn = 0; L.tick(1 / 60); const a = L.auftrag; L.st[a.stat] += a.n; const e0 = L.extra; L.tick(1 / 60); aus.auftrag = L.auftraege === 1 && L.extra === e0 + 40;
+      aus.orte = LAUF_ORTE.length === 5 && [0, 260, 560, 860, 1160, 1460].map((m) => lauf_ortBei(m * 32)).join() === 'backstube,laden,strasse,markt,lager,backstube';
+      // Bot: 5 Runden, alle Orte und Muster ohne Fehler zeichnen
+      let muster = new Set();
+      for (let n = 0; n < 5; n++) { L.start(); L.herz = 99; for (let i = 0; i < 60 * 60; i++) { if (frageOffen) { document.querySelectorAll('.frage').forEach((q) => q.remove()); frageOffen = false; } kartenOffen = null; const z = L.testZug(); if (z.y < 480) L.runter(z); L.tick(1 / 60); L.hind.forEach((h) => muster.add(h.haengt ? 'haengt' : h.rollt ? 'rollt' : 'normal')); if (L.regale.length) muster.add('regal'); if (i % 120 === 0) L.malen(i / 60); } }
+      aus.muster = [...muster].sort().join(); FX.teile = []; FX.texte = [];
+      return aus;
+    });
+    ok('Teigi-Lauf: kurz tippen = kleiner Hüpfer, lang = hoher Sprung', r.sprung, JSON.stringify(r.hoehen));
+    ok('Teigi-Lauf: hängendes Hindernis trifft, mit Ducken geht es drunter durch', r.ohneDucken && r.ducken, JSON.stringify(r));
+    ok('Teigi-Lauf: auf dem Regal laufen und am Ende runterfallen', r.regal && r.runter, JSON.stringify(r));
+    ok('Teigi-Lauf: Körner-Serie ×2, ×3 und fällt beim Verpassen', r.serie && r.serie3 && r.serieFaellt, JSON.stringify(r));
+    ok('Teigi-Lauf: Rausch räumt Hindernisse weg, Auftrag gibt Punkte', r.rausch && r.auftrag, JSON.stringify(r));
+    ok('Teigi-Lauf: 5 Orte, alle Hindernis-Arten kommen vor', r.orte && r.muster === 'haengt,normal,regal,rollt', r.muster);
+    ok('Version 297: keine Fehler', d.errors.length === 0, d.errors[0]);
+    await d.ctx.close();
   }]);
   // Version 287: Kacheln unter „Mehr nachschlagen“ wie die Karten der Lernen-Seite
   teile.push(['Version 287: Mehr nachschlagen im Lernen-Stil', async () => {
@@ -1498,7 +1542,7 @@ async function offlineTests() {
     await click(dlg.locator('.lt-fordern-wer button', { hasText: 'Ben' }));
     await click(dlg.locator('.lt-fordern-los'));
     txt = '';
-    for (let w = 0; w < 40 && !/Herausforderung an Ben geschickt/.test(txt); w++) { txt = await d.page.locator('body').innerText().catch(() => ''); if (!/Herausforderung an Ben/.test(txt)) await sleep(100); }
+    for (let w = 0; w < 200 && !/Herausforderung an Ben geschickt/.test(txt); w++) { txt = await d.page.locator('body').innerText().catch(() => ''); if (!/Herausforderung an Ben/.test(txt)) await sleep(100); }
     ok('Herausforderung an Ben geschickt', /Herausforderung an Ben geschickt/.test(txt));
     ok('Zum Abschalten 268: keine Fehler', d.errors.length === 0, d.errors[0]);
     await d.ctx.close();

@@ -2,7 +2,7 @@
 # Aufruf aus dem Hauptordner: python3 tools/abschalten/baue.py
 import os
 d = os.path.dirname(os.path.abspath(__file__))
-spiele = ['lauf', 'chaos', 'tour', 'schutz', 'schleuder', 'stapler']
+spiele = ['lauf-orte', 'lauf', 'chaos', 'tour', 'schutz', 'schleuder', 'stapler']
 teile = [open(f'{d}/teigi.js').read(), open(f'{d}/core.js').read()]
 teile += [open(f'{d}/spiele/{s}.js').read() for s in spiele]
 teile.append(open(f'{d}/einbettung.js').read())

@@ -433,7 +433,8 @@ c.addEventListener('pointerdown', (e) => { if (kartenOffen && laeuft && !pausier
 c.addEventListener('pointermove', (e) => { if (!zeiger || !laeuft) return; spiel.zieh?.(pos(e)); });
 const loslassen = (e) => { if (!zeiger) return; const p = pos(e); const s = zeiger; zeiger = null; if (laeuft) spiel.hoch?.(p, s); };
 c.addEventListener('pointerup', loslassen); c.addEventListener('pointercancel', loslassen);
-addEventListener('keydown', (e) => { if (laeuft && !frageOffen && !pausiert && spiel.taste) { if ([' ', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'ArrowDown'].includes(e.key)) e.preventDefault(); spiel.taste(e.key); } });
+addEventListener('keydown', (e) => { if (laeuft && !frageOffen && !pausiert && spiel.taste) { if ([' ', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'ArrowDown'].includes(e.key)) e.preventDefault(); spiel.taste(e.key, e.repeat); } });
+addEventListener('keyup', (e) => { spiel?.tasteHoch?.(e.key); });
 
 // ── Version 268: Saison-Deko, Goldstücke, Tagesaufgabe, Geister-Lauf, Kollegen herausfordern ──
 const imRahmen = (() => { try { return parent !== window; } catch { return true; } })();
@@ -556,6 +557,232 @@ function sanftFaktor(){
 const altVorbereiten = rundeVorbereiten;
 rundeVorbereiten = function(){ altVorbereiten(); rundeSanft = !GEMUETLICH && sanftZaehler() >= 3; };
 
+// ═══ Teigi-Lauf, Version 297: neue Orte (Wochenmarkt, Mehllager), hängende und rollende Hindernisse, Regale zum Draufspringen ═══
+// Nur Zeichnen. Der Ablauf steht in lauf.js (LAUF_BODEN usw. kommen von dort).
+
+// ── Wochenmarkt ──
+function lauf_marktWand(teil){
+  x.fillStyle = linear(0, 0, 0, 300, [[0, '#8CC3EA'], [.6, '#CDE7F5'], [1, '#F3F1E2']]); x.fillRect(0, 0, W, 396);
+  const wolke = (wx, wy, s) => { x.fillStyle = 'rgba(255,255,255,.85)'; [[0, 0, 26], [22, -8, 20], [40, 2, 18], [-20, 4, 16]].forEach(([a, b, r]) => { x.beginPath(); x.arc(wx + a * s, wy + b * s, r * s, 0, 7); x.fill(); }); };
+  wolke(teil ? 80 : 210, 44, .8); wolke(teil ? 300 : 40, 78, .6);
+  // Häuserzeile weit hinten
+  const dach = ['#B0624A', '#8E5A48', '#A8573E', '#97604E'], wand = ['#EBD9B4', '#DDB79A', '#E6CFA6', '#CFC0A4'];
+  for (let k = 0; k < 5; k++) {
+    const i = (k + teil * 2) % 4, hx = k * 74 - 6, top = 150 + (i * 17) % 34;
+    x.fillStyle = wand[i]; x.fillRect(hx, top, 74, 392 - top);
+    x.fillStyle = dach[i]; x.beginPath(); x.moveTo(hx - 3, top + 1); x.lineTo(hx + 37, top - 34); x.lineTo(hx + 77, top + 1); x.closePath(); x.fill();
+    for (let r = 0; r < 5; r++) for (let q = 0; q < 2; q++) { rr(hx + 13 + q * 30, top + 14 + r * 30, 16, 20, 2); x.fillStyle = '#FFFFFF'; x.fill(); x.fillStyle = '#7FA3C0'; x.fillRect(hx + 15 + q * 30, top + 16 + r * 30, 12, 16); }
+  }
+  if (teil === 0) { // Kirchturm
+    x.fillStyle = '#D8C8A8'; x.fillRect(158, 92, 40, 158); x.fillStyle = 'rgba(60,30,10,.12)'; x.fillRect(188, 92, 10, 158);
+    x.fillStyle = '#4F7A6E'; x.beginPath(); x.moveTo(152, 94); x.lineTo(178, 28); x.lineTo(204, 94); x.closePath(); x.fill();
+    x.fillStyle = '#FFFBF0'; x.beginPath(); x.arc(178, 118, 12, 0, 7); x.fill(); x.strokeStyle = '#4B2A14'; x.lineWidth = 1.8; x.beginPath(); x.moveTo(178, 118); x.lineTo(178, 110); x.moveTo(178, 118); x.lineTo(184, 121); x.stroke();
+  }
+  // Dunst vor den Häusern
+  x.fillStyle = linear(0, 180, 0, 270, [[0, 'rgba(243,241,226,0)'], [1, 'rgba(243,241,226,.5)']]); x.fillRect(0, 180, W, 90); x.fillStyle = 'rgba(243,241,226,.5)'; x.fillRect(0, 270, W, 122);
+  // Marktstände
+  const stand = (sx, sw, f, ware) => {
+    x.fillStyle = 'rgba(60,35,15,.55)'; x.fillRect(sx + 8, 268, sw - 16, 70);
+    x.fillStyle = '#7C5128'; x.fillRect(sx + 6, 250, 5, 142); x.fillRect(sx + sw - 11, 250, 5, 142);
+    const n = 7, bw = sw / n;
+    for (let k = 0; k < n; k++) { x.fillStyle = k % 2 ? '#FFFDF6' : f; x.beginPath(); x.moveTo(sx + 10 + k * (sw - 20) / n, 226); x.lineTo(sx + 10 + (k + 1) * (sw - 20) / n, 226); x.lineTo(sx + (k + 1) * bw, 264); x.arc(sx + (k + .5) * bw, 264, bw / 2, 0, Math.PI); x.closePath(); x.fill(); }
+    x.fillStyle = linear(0, 226, 0, 274, [[0, 'rgba(255,255,255,.25)'], [1, 'rgba(90,40,0,.22)']]); x.fillRect(sx, 226, sw, 38);
+    // Auslage: schräge Kisten
+    for (let k = 0; k < 3; k++) {
+      const kx = sx + 14 + k * (sw - 28) / 3, kw = (sw - 28) / 3 - 4;
+      for (let i = 0; i < 10; i++) { x.fillStyle = ware[k % ware.length]; x.beginPath(); x.arc(kx + 5 + (i % 5) * (kw - 10) / 4, 330 - Math.floor(i / 5) * 8, 5, 0, 7); x.fill(); x.fillStyle = 'rgba(255,255,255,.35)'; x.beginPath(); x.arc(kx + 3.5 + (i % 5) * (kw - 10) / 4, 328 - Math.floor(i / 5) * 8, 1.5, 0, 7); x.fill(); }
+      holz(kx, 332, kw, 12, 2, '#D2A066', '#94612F');
+    }
+    holz(sx + 4, 344, sw - 8, 46, 3, '#B98450', '#7C5128');
+  };
+  if (teil === 0) { stand(10, 156, '#D0453A', ['#C8372C', '#E9A32A', '#6FA548']); stand(196, 150, '#3F8F4E', ['#E0782C', '#6FA548', '#B83A5A']); }
+  else { stand(26, 150, '#E0A526', ['#6FA548', '#C8372C', '#E0782C']); stand(202, 148, '#3E76B0', ['#E9A32A', '#8C4A8A', '#6FA548']); }
+  x.fillStyle = 'rgba(40,20,5,.25)'; x.fillRect(0, 390, W, 6);
+}
+function lauf_marktMitte(){
+  // Wimpelkette quer über den Platz (endet links und rechts auf gleicher Höhe)
+  const y = (px) => 96 + Math.sin(px / W * Math.PI * 2 - Math.PI / 2) * -14;
+  x.strokeStyle = '#5E4630'; x.lineWidth = 1.6; x.beginPath(); for (let px = 0; px <= W; px += 6) x.lineTo(px, y(px)); x.stroke();
+  const f = ['#D0453A', '#FFC72C', '#3F8F4E', '#3E76B0', '#FFFDF6'];
+  for (let k = 0; k < 15; k++) { const px = k * 24 + 4; x.fillStyle = f[k % 5]; x.beginPath(); x.moveTo(px, y(px)); x.lineTo(px + 16, y(px + 16)); x.lineTo(px + 8, y(px + 8) + 19); x.closePath(); x.fill(); x.fillStyle = 'rgba(60,30,10,.12)'; x.beginPath(); x.moveTo(px + 8, y(px + 8)); x.lineTo(px + 16, y(px + 16)); x.lineTo(px + 8, y(px + 8) + 19); x.closePath(); x.fill(); }
+}
+function lauf_marktBoden(){
+  // Kopfsteinpflaster
+  x.fillStyle = '#8D8172'; x.fillRect(0, 392, W, H - 392);
+  let yy = 393, r = 0;
+  while (yy < H) {
+    const h = 8 + r * 2.4, n = Math.round(W / (15 + r * 4)), bw = W / n;
+    for (let k = -1; k < n + 1; k++) {
+      const px = (k + (r % 2) * .5) * bw, ton = zufallFest(((k + n) % n) * 7 + r * 31);
+      rr(px + 1, yy, bw - 2, h - 1.6, 4 + r * .5); x.fillStyle = linear(0, yy, 0, yy + h, ton > .66 ? [[0, '#D6C9B6'], [1, '#AC9D89']] : ton > .33 ? [[0, '#C6B9A7'], [1, '#9C8E7C']] : [[0, '#CFBEA8'], [1, '#A3917B']]); x.fill();
+      x.fillStyle = 'rgba(255,255,255,.22)'; x.fillRect(px + 4, yy + 1, bw - 9, 1.2);
+    }
+    yy += h; r++;
+  }
+  x.fillStyle = linear(0, 392, 0, 408, [[0, 'rgba(40,20,5,.3)'], [1, 'rgba(40,20,5,0)']]); x.fillRect(0, 392, W, 16);
+}
+
+// ── Mehllager ──
+function lauf_lagerWand(teil){
+  // Alte Backsteinwand, warm und etwas dunkler
+  x.fillStyle = '#9C6A4C'; x.fillRect(0, 0, W, 396);
+  for (let r = 0; r * 13 < 396; r++) for (let k = -1; k < 13; k++) {
+    const px = k * 30 + (r % 2) * 15, z = zufallFest(((k + 12) % 12) * 3 + r * 17);
+    x.fillStyle = z > .7 ? '#C08763' : z > .35 ? '#B57A57' : '#A96E4C'; x.fillRect(px + 1, r * 13 + 1, 28, 11);
+    x.fillStyle = 'rgba(255,230,200,.14)'; x.fillRect(px + 1, r * 13 + 1, 28, 1.5);
+  }
+  x.fillStyle = linear(0, 0, 0, 200, [[0, 'rgba(50,25,8,.5)'], [1, 'rgba(50,25,8,.05)']]); x.fillRect(0, 0, W, 200);
+  const sack = (px, by, w, h, ton) => {
+    x.beginPath(); x.moveTo(px + 4, by); x.quadraticCurveTo(px - 4, by - h * .5, px + 5, by - h); x.lineTo(px + w - 5, by - h); x.quadraticCurveTo(px + w + 4, by - h * .5, px + w - 4, by); x.closePath();
+    x.fillStyle = linear(px, 0, px + w, 0, ton ? [[0, '#F1E2C2'], [.4, '#FFF7E4'], [1, '#C9B083']] : [[0, '#E3CFA6'], [.4, '#F6E8CB'], [1, '#B99C6C']]); x.fill();
+    x.fillStyle = 'rgba(164,58,38,.75)'; x.fillRect(px + w * .28, by - h * .6, w * .44, 3); x.fillStyle = 'rgba(120,85,40,.4)'; x.fillRect(px + w * .33, by - h * .42, w * .34, 2);
+  };
+  const regal = (rx, rw) => {
+    x.fillStyle = 'rgba(40,20,8,.4)'; x.fillRect(rx, 100, rw, 292);
+    for (const ry of [188, 284, 384]) {
+      const n = Math.floor((rw - 14) / 38);
+      for (let k = 0; k < n; k++) { sack(rx + 9 + k * 38, ry, 35, 36, (k + ry) % 2); if ((k + ry / 4) % 3 > .8) sack(rx + 11 + k * 38, ry - 35, 32, 30, (k + ry + 1) % 2); }
+      holz(rx - 3, ry, rw + 6, 9, 2, '#A8733F', '#6A4220');
+    }
+    holz(rx - 3, 96, 8, 296, 2, '#94612F', '#5E3A1C'); holz(rx + rw - 5, 96, 8, 296, 2, '#94612F', '#5E3A1C');
+  };
+  if (teil === 0) { regal(10, 166); // Fenster mit Lichtstrahl
+    rr(222, 96, 104, 84, 5); x.fillStyle = '#4F3018'; x.fill(); x.fillStyle = linear(0, 100, 0, 176, [[0, '#BFE0F2'], [1, '#FFF1C8']]); x.fillRect(229, 103, 90, 70); x.fillStyle = '#4F3018'; x.fillRect(271, 103, 5, 70); x.fillRect(229, 135, 90, 5);
+    x.fillStyle = linear(270, 110, 180, 392, [[0, 'rgba(255,240,190,.34)'], [1, 'rgba(255,240,190,0)']]); x.beginPath(); x.moveTo(229, 173); x.lineTo(319, 173); x.lineTo(270, 392); x.lineTo(120, 392); x.closePath(); x.fill();
+    sack(214, 390, 44, 48, 1); sack(262, 390, 44, 48, 0); sack(236, 344, 44, 42, 0); sack(308, 390, 42, 46, 1);
+  } else { regal(176, 172); // Schiebetor
+    rr(18, 146, 130, 246, 3); x.fillStyle = '#5E3A1C'; x.fill(); for (let k = 0; k < 5; k++) holz(24 + k * 24, 152, 22, 234, 1, '#8E5A2C', '#6A4220');
+    x.strokeStyle = '#5E3A1C'; x.lineWidth = 9; x.beginPath(); x.moveTo(28, 380); x.lineTo(138, 158); x.stroke();
+    x.fillStyle = '#4A4F55'; x.fillRect(4, 136, 158, 7); [44, 122].forEach((rx) => { x.fillStyle = '#2E3236'; x.beginPath(); x.arc(rx, 142, 8, 0, 7); x.fill(); });
+    rr(46, 218, 74, 34, 5); x.fillStyle = '#FFF6E4'; x.fill(); text('Mehl', 83, 236, { gr: 17, farbe: '#A43A26', schrift: 'Fraunces', schat: false });
+  }
+  x.fillStyle = 'rgba(40,20,5,.4)'; x.fillRect(0, 390, W, 6);
+}
+function lauf_lagerMitte(){
+  // Balken mit Laufschiene und zwei Hoflampen
+  holz(-10, 74, W + 20, 16, 0, '#7E5026', '#4B2C12'); x.fillStyle = 'rgba(30,15,5,.3)'; x.fillRect(0, 90, W, 4);
+  [92, 272].forEach((lx) => {
+    x.fillStyle = radial(lx, 170, 0, 150, [[0, 'rgba(255,226,150,.26)'], [1, 'rgba(255,226,150,0)']]); x.fillRect(lx - 150, 90, 300, 300);
+    x.fillStyle = '#2E3236'; x.fillRect(lx - 1.5, 90, 3, 14); x.beginPath(); x.moveTo(lx - 9, 104); x.lineTo(lx + 9, 104); x.lineTo(lx + 24, 120); x.lineTo(lx - 24, 120); x.closePath(); x.fill();
+    x.fillStyle = '#FFF3C4'; x.beginPath(); x.ellipse(lx, 121, 14, 6, 0, 0, 7); x.fill();
+  });
+}
+function lauf_lagerBoden(){
+  x.fillStyle = linear(0, 392, 0, H, [[0, '#A99B88'], [1, '#C9BCA8']]); x.fillRect(0, 392, W, H - 392);
+  for (let i = 0; i < 500; i++) { x.fillStyle = `rgba(${i % 2 ? '70,50,30' : '255,255,255'},.09)`; x.fillRect(zufall(0, W), zufall(392, H), zufall(1, 3), 1); }
+  x.fillStyle = 'rgba(70,45,25,.35)'; x.fillRect(0, 424, W, 1.4); x.fillRect(178, 392, 1.6, H - 392);
+  // gelbe Laufstreifen am Rand
+  x.fillStyle = '#E8B52E'; x.fillRect(0, 462, W, 5); x.fillStyle = 'rgba(70,45,25,.2)'; x.fillRect(0, 466, W, 1);
+  for (let i = 0; i < 90; i++) { x.fillStyle = `rgba(255,252,242,${zufall(.12, .35)})`; x.beginPath(); x.ellipse(zufall(0, W), zufall(398, 474), zufall(3, 13), zufall(1, 2.6), 0, 0, 7); x.fill(); }
+  x.fillStyle = linear(0, 392, 0, 410, [[0, 'rgba(40,20,5,.4)'], [1, 'rgba(40,20,5,0)']]); x.fillRect(0, 392, W, 18);
+}
+
+// ── Hindernisse auf dem Boden: Mehllager ──
+function lauf_eimer(px, by, w, h){
+  bodenSchatten(px + w / 2, by, w * .62, 6, .4);
+  x.strokeStyle = '#6E7984'; x.lineWidth = 2.4; x.beginPath(); x.arc(px + w / 2, by - h + 4, w * .42, Math.PI * 1.08, Math.PI * 1.92); x.stroke();
+  x.fillStyle = '#FFFDF6'; x.beginPath(); x.ellipse(px + w / 2, by - h + 2, w * .4, 9, 0, 0, 7); x.fill();
+  x.beginPath(); x.moveTo(px, by - h + 4); x.lineTo(px + w, by - h + 4); x.lineTo(px + w - 7, by); x.lineTo(px + 7, by); x.closePath();
+  x.fillStyle = linear(px, 0, px + w, 0, [[0, '#7D8894'], [.3, '#EEF3F7'], [.6, '#B4BFCA'], [1, '#6A7580']]); x.fill();
+  x.fillStyle = 'rgba(60,70,80,.3)'; x.fillRect(px + 4, by - h * .6, w - 8, 2); x.fillStyle = '#DCE3EA'; rr(px - 2, by - h + 2, w + 4, 4, 2); x.fill();
+}
+function lauf_sackkarre(px, by, w, h){
+  bodenSchatten(px + w / 2, by, w * .62, 7, .42);
+  x.strokeStyle = '#3E76B0'; x.lineWidth = 4.5; x.lineCap = 'round'; x.beginPath(); x.moveTo(px + w - 14, by - 10); x.lineTo(px + w - 6, by - h); x.lineTo(px + w + 1, by - h + 2); x.stroke();
+  lauf_sack(px + 6, by - 9, w - 24, h * .44, 0); lauf_sack(px + 9, by - 9 - h * .42, w - 28, h * .4, 0);
+  x.fillStyle = '#3E76B0'; rr(px, by - 11, w - 10, 5, 2); x.fill();
+  x.fillStyle = '#2B2B2E'; x.beginPath(); x.arc(px + w - 14, by - 10, 10, 0, 7); x.fill(); x.fillStyle = '#C9D2DA'; x.beginPath(); x.arc(px + w - 14, by - 10, 4, 0, 7); x.fill();
+}
+// ── Hindernisse auf dem Boden: Wochenmarkt ──
+function lauf_kuerbis(px, by, w, h){
+  bodenSchatten(px + w / 2, by, w * .62, 6, .42);
+  for (const [dx, br] of [[-.3, .24], [.3, .24], [-.15, .26], [.15, .26], [0, .22]]) { x.fillStyle = radial(px + w * (.5 + dx) - 4, by - h * .55, 2, w * .42, [[0, '#FFB45A'], [.6, '#E8802A'], [1, '#B4531A']]); x.beginPath(); x.ellipse(px + w * (.5 + dx), by - h * .44, w * br, h * .44, 0, 0, 7); x.fill(); }
+  x.strokeStyle = '#5E7A34'; x.lineWidth = 5; x.lineCap = 'round'; x.beginPath(); x.moveTo(px + w / 2, by - h * .84); x.quadraticCurveTo(px + w / 2, by - h, px + w / 2 + 8, by - h); x.stroke();
+}
+function lauf_apfelkiste(px, by, w, h){
+  bodenSchatten(px + w / 2, by, w * .62, 6, .42);
+  const n = 4; for (let i = 0; i < n * 2 - 1; i++) { const o = i >= n, ax = px + w * ((o ? i - n + 1 : i + .5) / n), ay = by - h + (o ? 4 : 11); x.fillStyle = radial(ax - 2, ay - 3, 1, 9, [[0, i % 3 ? '#F0685A' : '#C6D86A'], [1, i % 3 ? '#B0281E' : '#7E9A34']]); x.beginPath(); x.arc(ax, ay, 7.4, 0, 7); x.fill(); }
+  const kh = h - 13; for (let k = 0; k < 2; k++) holz(px, by - kh + k * kh / 2, w, kh / 2 - 2, 2, '#D9A566', '#9C6634');
+  x.fillStyle = '#7C5128'; x.fillRect(px + 2, by - kh, 5, kh - 2); x.fillRect(px + w - 7, by - kh, 5, kh - 2);
+}
+function lauf_marktkarre(px, by, w, h){
+  bodenSchatten(px + w / 2, by, w * .62, 7, .42);
+  for (let i = 0; i < 6; i++) { const bx = px + 12 + i * (w - 24) / 5, f = ['#E0574A', '#FFC72C', '#E88AB0'][i % 3]; x.strokeStyle = '#3F8445'; x.lineWidth = 2; x.beginPath(); x.moveTo(bx, by - h * .5); x.lineTo(bx, by - h + 10); x.stroke(); for (let k = 0; k < 5; k++) { const a = k * 1.257 + i; x.fillStyle = f; x.beginPath(); x.arc(bx + Math.cos(a) * 4.4, by - h + 8 + (i % 2) * 6 + Math.sin(a) * 4.4, 3.6, 0, 7); x.fill(); } x.fillStyle = '#FFF1B8'; x.beginPath(); x.arc(bx, by - h + 8 + (i % 2) * 6, 2.6, 0, 7); x.fill(); }
+  holz(px, by - h * .58, w, h * .32, 4, '#5FA06A', '#2F6B3E'); x.fillStyle = 'rgba(255,255,255,.25)'; x.fillRect(px + 3, by - h * .58 + 2, w - 6, 2);
+  [px + 16, px + w - 16].forEach((rx) => { x.strokeStyle = '#6A4022'; x.lineWidth = 3.6; x.beginPath(); x.arc(rx, by - 12, 10.5, 0, 7); x.stroke(); x.lineWidth = 1.4; for (let k = 0; k < 3; k++) { const a = k * Math.PI / 3; x.beginPath(); x.moveTo(rx - Math.cos(a) * 10, by - 12 - Math.sin(a) * 10); x.lineTo(rx + Math.cos(a) * 10, by - 12 + Math.sin(a) * 10); x.stroke(); } });
+}
+
+// ── Rollender Brotlaib ──
+function lauf_rollbrot(px, by, w, h, dreh){
+  bodenSchatten(px + w / 2, by, w * .55, 6, .42);
+  x.save(); x.translate(px + w / 2, by - h / 2); x.rotate(dreh); brot('laib', 0, 0, w, h, { schatten: false }); x.restore();
+  x.strokeStyle = 'rgba(255,250,235,.75)'; x.lineWidth = 2.2; x.lineCap = 'round'; for (let k = 0; k < 3; k++) { x.beginPath(); x.moveTo(px + w + 6 + k * 4, by - 8 - k * 12); x.lineTo(px + w + 22 + k * 5, by - 8 - k * 12); x.stroke(); }
+}
+
+// ── Hängende Hindernisse: drunter durchrutschen. unten = Unterkante, h = Höhe ──
+function lauf_haenger(ort, px, unten, w, h, t){
+  const oben = unten - h, m = px + w / 2, s = Math.sin(t * 2 + px * .004) * .025;
+  // Schatten auf dem Boden, damit man die Lücke gut sieht
+  bodenSchatten(m, LAUF_BODEN, w * .6, 5, .3);
+  x.save(); x.translate(m, 0); x.rotate(s); x.translate(-m, 0);
+  x.strokeStyle = ort === 'lager' ? '#4A4F55' : '#6A4220'; x.lineWidth = 3; x.beginPath(); x.moveTo(px + 12, -10); x.lineTo(px + 12, oben + 6); x.moveTo(px + w - 12, -10); x.lineTo(px + w - 12, oben + 6); x.stroke();
+  if (ort === 'lager') {
+    // Bündel Mehlsäcke am Kran
+    lauf_sack(px + 4, unten - h * .48, w - 8, h * .5, 0); lauf_sack(px, unten - 8, w, h * .5, 0);
+    x.fillStyle = linear(0, unten - 9, 0, unten, [[0, '#FFD95A'], [1, '#B47A06']]); rr(px - 5, unten - 9, w + 10, 9, 3); x.fill();
+    x.save(); rr(px - 5, unten - 9, w + 10, 9, 3); x.clip(); x.fillStyle = '#2E2A28'; for (let k = 0; k < 8; k++) { x.beginPath(); x.moveTo(px - 8 + k * 16, unten); x.lineTo(px - 1 + k * 16, unten); x.lineTo(px + 7 + k * 16, unten - 9); x.lineTo(px + k * 16, unten - 9); x.fill(); } x.restore();
+  } else if (ort === 'backstube') {
+    // Hängendes Blechregal mit Brezeln
+    for (let k = 0; k < 3; k++) { const ry = oben + 34 + k * (h - 40) / 2; brot('brezel', px + w * .28, ry - 13, 32, 24, { schatten: false }); brot('brezel', px + w * .72, ry - 13, 32, 24, { schatten: false }); x.fillStyle = linear(0, ry, 0, ry + 6, [[0, '#F0F4F8'], [1, '#7D8894']]); rr(px, ry, w, 6, 2); x.fill(); }
+    x.fillStyle = linear(px, 0, px + 5, 0, [[0, '#7D8894'], [.5, '#E4EAF0'], [1, '#7D8894']]); x.fillRect(px + 1, oben + 4, 4, h - 4); x.fillRect(px + w - 5, oben + 4, 4, h - 4);
+  } else {
+    // Großes Schild (Verkaufsraum) oder gestreifte Markise (Straße, Markt)
+    if (ort === 'laden') {
+      schatten(7, 4, 'rgba(40,20,5,.4)'); rr(px - 2, oben, w + 4, h, 8); x.fillStyle = '#7C5128'; x.fill(); ohneSchatten();
+      rr(px + 4, oben + 6, w - 8, h - 12, 5); x.fillStyle = linear(0, oben, 0, unten, [[0, '#FFE070'], [1, '#E8A500']]); x.fill();
+      brot('brezel', m, oben + 38, w * .62, w * .5, { schatten: false }); text('Frisch', m, unten - 40, { gr: 16, farbe: F.braun, schrift: 'Fraunces', schat: false }); text('gebacken', m, unten - 22, { gr: 11.5, farbe: F.braun, schat: false });
+    } else {
+      const f = ort === 'strasse' ? '#FFC72C' : '#D0453A', n = 5, bw = (w + 8) / n;
+      schatten(7, 4, 'rgba(40,20,5,.35)'); x.fillStyle = f; x.fillRect(px - 4, oben, w + 8, h - 10); ohneSchatten();
+      for (let k = 0; k < n; k++) { x.fillStyle = k % 2 ? '#FFFDF6' : f; x.fillRect(px - 4 + k * bw, oben, bw + .4, h - 9); x.beginPath(); x.arc(px - 4 + (k + .5) * bw, unten - 10, bw / 2, 0, Math.PI); x.fill(); }
+      x.fillStyle = linear(0, oben, 0, unten, [[0, 'rgba(255,255,255,.3)'], [1, 'rgba(90,40,0,.25)']]); x.fillRect(px - 4, oben, w + 8, h - 10);
+      holz(px - 8, oben - 4, w + 16, 9, 3, '#9C6A3C', '#6A4220');
+      rr(px + 6, oben + 34, w - 12, 26, 5); x.fillStyle = 'rgba(75,42,20,.9)'; x.fill(); text(ort === 'strasse' ? 'Brot' : 'Markt', m, oben + 47.5, { gr: 15, farbe: '#FFE7A0', schrift: 'Fraunces', schat: false });
+    }
+  }
+  x.restore();
+  // Pfeil nach unten: hier drunter durch
+  const a = .55 + Math.sin(t * 6) * .35; x.globalAlpha = a; x.strokeStyle = '#FFFFFF'; x.lineWidth = 4; x.lineCap = 'round'; x.lineJoin = 'round'; x.beginPath(); x.moveTo(m - 9, unten + 9); x.lineTo(m, unten + 17); x.lineTo(m + 9, unten + 9); x.stroke(); x.globalAlpha = 1;
+}
+
+// ── Regale und Tische, auf denen Teigi oben weiterläuft ──
+function lauf_regal(ort, px, w, h){
+  const top = LAUF_BODEN - h, von = Math.max(px, -30), bis = Math.min(px + w, W + 30); if (bis <= von) return;
+  const metall = ort === 'lager', tuch = ort === 'markt' ? '#D0453A' : ort === 'strasse' ? '#FFC72C' : null;
+  x.fillStyle = linear(0, LAUF_BODEN - 4, 0, LAUF_BODEN + 8, [[0, 'rgba(40,20,5,.28)'], [1, 'rgba(40,20,5,0)']]); x.fillRect(von, LAUF_BODEN - 4, bis - von, 12);
+  const n = Math.max(1, Math.round(w / 120));
+  for (let k = 0; k <= n; k++) {
+    const bx = px + 6 + k * (w - 20) / n; if (bx < -20 || bx > W + 20) continue;
+    x.fillStyle = metall ? linear(bx, 0, bx + 8, 0, [[0, '#2F5E90'], [.4, '#5C95CC'], [1, '#28507A']]) : linear(bx, 0, bx + 8, 0, [[0, '#6A4220'], [.4, '#B98450'], [1, '#5E3A1C']]); x.fillRect(bx, top + 8, 8, h - 6);
+  }
+  x.fillStyle = 'rgba(40,20,5,.18)'; x.fillRect(von, top + 12, bis - von, 10);
+  if (tuch) { const bw = 20; for (let k = Math.max(0, Math.floor((von - px) / bw)); k * bw < w && px + k * bw < bis; k++) { x.fillStyle = k % 2 ? '#FFFDF6' : tuch; const b = Math.min(bw, w - k * bw); x.fillRect(px + k * bw, top + 6, b, 10); x.beginPath(); x.arc(px + k * bw + b / 2, top + 16, b / 2, 0, Math.PI); x.fill(); } }
+  if (metall) { x.fillStyle = linear(0, top, 0, top + 12, [[0, '#FFB45A'], [1, '#C0601E']]); rr(px, top, w, 12, 3); x.fill(); }
+  else { x.fillStyle = linear(0, top, 0, top + 12, [[0, '#E3B47A'], [1, '#94612F']]); rr(px - 3, top, w + 6, 12, 4); x.fill(); x.fillStyle = 'rgba(70,40,15,.25)'; for (let k = 1; k * 90 < w; k++) x.fillRect(px + k * 90, top + 2, 1.5, 9); }
+  x.fillStyle = 'rgba(255,255,255,.4)'; x.fillRect(px + 2, top + 1, w - 4, 2);
+}
+
+/** Teigi-Rausch: goldener Schein, Nachbilder und Tempostreifen */
+function lauf_rauschBild(px, fy, t, staerke){
+  x.save(); x.globalAlpha = staerke;
+  x.fillStyle = linear(0, 0, 0, H, [[0, 'rgba(255,190,30,.30)'], [.5, 'rgba(255,215,90,.08)'], [1, 'rgba(255,190,30,.30)']]); x.fillRect(0, 0, W, H);
+  x.strokeStyle = 'rgba(255,250,220,.7)'; x.lineCap = 'round';
+  for (let i = 0; i < 12; i++) { const l = 40 + zufallFest(i) * 70, sy = 70 + zufallFest(i + 40) * 320, sx = W + 60 - ((t * (700 + zufallFest(i + 9) * 500) + i * 97) % (W + 180)); x.lineWidth = 1 + zufallFest(i + 5) * 2; x.beginPath(); x.moveTo(sx, sy); x.lineTo(sx + l, sy); x.stroke(); }
+  for (let i = 4; i > 0; i--) { x.fillStyle = `rgba(255,199,44,${.26 - i * .045})`; x.beginPath(); x.ellipse(px - i * 15, fy + Math.sin(t * 16 + i) * 3, 27 - i * 3, 33 - i * 4, 0, 0, 7); x.fill(); }
+  x.fillStyle = radial(px, fy, 10, 66, [[0, 'rgba(255,240,160,.85)'], [.5, 'rgba(255,205,60,.45)'], [1, 'rgba(255,190,30,0)']]); x.fillRect(px - 66, fy - 66, 132, 132);
+  x.restore();
+}
+
 // ═══ Teigi-Lauf: Teigi rennt durch Backstube, Verkaufsraum und vor die Filiale und springt über Hindernisse ═══
 const LAUF_BODEN = 420;      // Fußlinie von Teigi und den Hindernissen
 const LAUF_TX = 88;          // Teigis feste x-Position
@@ -563,12 +790,12 @@ const LAUF_GR = 74;          // Teigis Größe
 const LAUF_EBENEN = { orte: null, breite: 0, hoehe: 0 };
 
 // ── Orte: Backstube, Verkaufsraum, vor der Filiale (wechseln nach Strecke) ──
-const LAUF_ORTE = ['backstube', 'laden', 'strasse'];
-const LAUF_ORT_NAME = { backstube: 'Backstube', laden: 'Verkaufsraum', strasse: 'Vor der Filiale' };
+const LAUF_ORTE = ['backstube', 'laden', 'strasse', 'markt', 'lager'];
+const LAUF_ORT_NAME = { backstube: 'Backstube', laden: 'Verkaufsraum', strasse: 'Vor der Filiale', markt: 'Wochenmarkt', lager: 'Mehllager' };
 /** Grenze i (ab 1) in px Strecke: 250 m, 550 m, dann alle 300 m */
 const lauf_grenze = (i) => (i <= 0 ? 0 : (250 + (i - 1) * 300) * 32);
 function lauf_ortIndex(weg){ const m = weg / 32; return m < 250 ? 0 : 1 + Math.floor((m - 250) / 300); }
-const lauf_ortBei = (weg) => LAUF_ORTE[lauf_ortIndex(weg) % 3];
+const lauf_ortBei = (weg) => LAUF_ORTE[lauf_ortIndex(weg) % LAUF_ORTE.length];
 
 /** Zieht eine Ebene (Zeilen y0 bis y1) einmal auf die echte Leinwand und kopiert sie in eine eigene, höchstens doppelt aufgelöste Leinwand */
 function lauf_ebene(zeichnen, y0 = 0, y1 = H){
@@ -833,7 +1060,7 @@ function lauf_strasseMitte(){
     x.fillStyle = 'rgba(255,240,190,.9)'; x.fillRect(lx + 17, 116, 10, 16);
     x.fillStyle = '#2E3236'; x.beginPath(); x.moveTo(lx + 10, 112); x.lineTo(lx + 22, 102); x.lineTo(lx + 34, 112); x.closePath(); x.fill();
     // kleiner Baum im Kübel daneben
-    const bx = lx + 100;
+    const bx = lx + 68;
     rr(bx - 14, 360, 28, 32, 4); x.fillStyle = linear(0, 360, 0, 392, [[0, '#B5653A'], [1, '#7E3E1E']]); x.fill();
     x.fillStyle = '#6A4022'; x.fillRect(bx - 2, 300, 4, 62);
     [[0, -8, 30], [-18, 4, 22], [18, 4, 22], [0, 16, 22]].forEach(([a, b, r], i) => { x.fillStyle = i % 2 ? '#4E9A52' : '#3F8445'; x.beginPath(); x.arc(bx + a, 296 + b, r, 0, 7); x.fill(); });
@@ -871,6 +1098,8 @@ function lauf_backen(){
     backstube: { wand: [lauf_ebene(() => lauf_wand(0), 0, 396), lauf_ebene(() => lauf_wand(1), 0, 396)], mitte: lauf_ebene(lauf_mitte, 0, 392), boden: lauf_ebene(lauf_dielen, 392, H) },
     laden: { wand: [lauf_ebene(() => lauf_ladenWand(0), 0, 396), lauf_ebene(() => lauf_ladenWand(1), 0, 396)], mitte: lauf_ebene(lauf_ladenMitte, 0, 392), boden: lauf_ebene(lauf_ladenBoden, 392, H) },
     strasse: { wand: [lauf_ebene(() => lauf_strasseWand(0), 0, 396), lauf_ebene(() => lauf_strasseWand(1), 0, 396)], mitte: lauf_ebene(lauf_strasseMitte, 0, 392), boden: lauf_ebene(lauf_strasseBoden, 392, H) },
+    markt: { wand: [lauf_ebene(() => lauf_marktWand(0), 0, 396), lauf_ebene(() => lauf_marktWand(1), 0, 396)], mitte: lauf_ebene(lauf_marktMitte, 0, 392), boden: lauf_ebene(lauf_marktBoden, 392, H) },
+    lager: { wand: [lauf_ebene(() => lauf_lagerWand(0), 0, 396), lauf_ebene(() => lauf_lagerWand(1), 0, 396)], mitte: lauf_ebene(lauf_lagerMitte, 0, 392), boden: lauf_ebene(lauf_lagerBoden, 392, H) },
   };
   e.breite = c.width; e.hoehe = c.height;
 }
@@ -879,14 +1108,14 @@ function lauf_ortMalen(ort, weg, x0, x1){
   if (x1 <= x0) return;
   const o = LAUF_EBENEN.orte[ort];
   x.save(); x.beginPath(); x.rect(x0, 0, x1 - x0, H); x.clip();
-  lauf_band(o.wand, weg * (ort === 'strasse' ? .15 : .22));
+  lauf_band(o.wand, weg * (ort === 'strasse' || ort === 'markt' ? .15 : .22));
   lauf_band([o.mitte], weg * .5);
   lauf_band([o.boden], weg);
   x.restore();
 }
 /** Torbogen zwischen zwei Orten, mit Schild des neuen Ortes */
 function lauf_portal(px, ziel){
-  const farbe = ziel === 'laden' ? ['#B98450', '#6A4220'] : ziel === 'strasse' ? ['#3F6E54', '#24432F'] : ['#C2643A', '#7E3218'];
+  const farbe = ziel === 'laden' ? ['#B98450', '#6A4220'] : ziel === 'strasse' ? ['#3F6E54', '#24432F'] : ziel === 'markt' ? ['#C24A3C', '#7A2218'] : ziel === 'lager' ? ['#4F7FAE', '#28507A'] : ['#C2643A', '#7E3218'];
   const pf = (bx) => { x.fillStyle = linear(bx, 0, bx + 22, 0, [[0, farbe[1]], [.4, farbe[0]], [1, farbe[1]]]); x.fillRect(bx, 176, 22, 216); x.fillStyle = 'rgba(255,255,255,.18)'; x.fillRect(bx + 4, 176, 2, 216); };
   bodenSchatten(px, 394, 80, 6, .35);
   pf(px - 66); pf(px + 44);
@@ -1200,8 +1429,25 @@ const LAUF_ARTEN = {
   backstube: { klein: 'korb', mittel: 'sack', gross: 'wagen', hoch: 'stapel' },
   laden: { klein: 'kundenkorb', mittel: 'brotkiste', gross: 'aufsteller', hoch: 'kistenstapel' },
   strasse: { klein: 'pfuetze', mittel: 'kuebel', gross: 'rad', hoch: 'kisten' },
+  markt: { klein: 'kuerbis', mittel: 'apfelkiste', gross: 'marktkarre', hoch: 'apfelstapel' },
+  lager: { klein: 'eimer', mittel: 'sack', gross: 'sackkarre', hoch: 'stapel' },
 };
-const LAUF_MASSE = { korb: [58, 40], sack: [46, 52], wagen: [74, 72], stapel: [48, 88], kundenkorb: [54, 38], brotkiste: [56, 50], aufsteller: [52, 72], kistenstapel: [52, 88], pfuetze: [72, 14], kuebel: [48, 56], rad: [80, 60], kisten: [50, 88] };
+const LAUF_MASSE = { korb: [58, 40], sack: [46, 52], wagen: [74, 72], stapel: [48, 88], kundenkorb: [54, 38], brotkiste: [56, 50], aufsteller: [52, 72], kistenstapel: [52, 88], pfuetze: [72, 14], kuebel: [48, 56], rad: [80, 60], kisten: [50, 88], kuerbis: [48, 40], apfelkiste: [56, 50], marktkarre: [76, 66], apfelstapel: [52, 88], eimer: [42, 42], sackkarre: [68, 72], rollbrot: [46, 44], haenger: [74, 114] };
+const LAUF_LUECKE = 38;      // Höhe der Lücke unter hängenden Hindernissen
+const LAUF_REGAL = 92;       // Höhe der Regale
+const LAUF_SERIE = [12, 30]; // ab so vielen Körnern hintereinander ×2 und ×3
+const LAUF_DUCKKNOPF = { x: 42, y: 450, r: 23 };
+
+// ── Version 297: kleine Aufträge während des Laufs ──
+const LAUF_AUFTRAEGE = [
+  { stat: 'koerner', n: 25, text: 'Sammle 25 Körner', ab: 0 },
+  { stat: 'rutsch', n: 3, text: 'Rutsche 3-mal drunter durch', ab: 20 },
+  { stat: 'serie', n: 1, text: 'Schaffe eine Körner-Serie ×2', ab: 0 },
+  { stat: 'regal', n: 2, text: 'Spring auf 2 Regale', ab: 28 },
+  { stat: 'rollt', n: 2, text: 'Weich 2 rollenden Sachen aus', ab: 36 },
+  { stat: 'sprung', n: 10, text: 'Spring über 10 Hindernisse', ab: 0 },
+  { stat: 'rausch', n: 1, text: 'Schaffe einen Teigi-Rausch', ab: 15 },
+];
 const lauf_statPlus = (n, v) => { if (typeof statPlus === 'function') statPlus(n, v); };
 const lauf_statMax = (n, v) => { if (typeof statMax === 'function') statMax(n, v); };
 
@@ -1212,12 +1458,29 @@ const LAUF_VERB = {
   magnet: { n: 'Starker Magnet', z: ['Magnet hält', 'doppelt so lange'], max: 1, sym: () => SYM.magnet() },
   korn: { n: 'Goldene Körner', z: ['+2 Punkte', 'pro Korn'], max: 2, sym: () => SYM.korn() },
   glueck: { n: 'Glückspilz', z: ['Extras kommen', 'öfter'], max: 2, sym: () => SYM.blitz() },
+  rausch: { n: 'Rausch-Fan', z: ['Balken füllt', 'sich schneller'], max: 2, sym: () => SYM.stern() },
   ruhig: { n: 'Ruhiger Lauf', z: ['Wird nicht so', 'schnell schneller'], max: 2, sym: () => SYM.uhr() },
 };
 
+const lauf_duckKann = () => { try { return localStorage.getItem('lt_lauf_ducken') === '1'; } catch { return false; } };
+/** Ein Hindernis zeichnen */
+function lauf_hindernis(h, t){
+  const b = LAUF_BODEN;
+  if (h.haengt) return lauf_haenger(h.ort, h.x, b - LAUF_LUECKE, h.w, h.h, t);
+  switch (h.art) {
+    case 'sack': return lauf_sack(h.x, b, h.w, h.h, h.wackel);
+    case 'stapel': lauf_sack(h.x - 2, b, h.w + 4, h.h * .52, h.wackel); return lauf_sack(h.x + 3, b - h.h * .5, h.w - 6, h.h * .5, h.wackel);
+    case 'kistenstapel': lauf_brotkiste(h.x, b, h.w, h.h * .5); return lauf_brotkiste(h.x + 2, b - h.h * .5, h.w - 4, h.h * .44);
+    case 'apfelstapel': lauf_apfelkiste(h.x, b, h.w, h.h * .54); return lauf_apfelkiste(h.x + 2, b - h.h * .46, h.w - 4, h.h * .54);
+    case 'pfuetze': return lauf_pfuetze(h.x, b, h.w, t);
+    case 'rollbrot': return lauf_rollbrot(h.x, b, h.w, h.h, h.dreh || 0);
+    default: return ({ wagen: lauf_wagen, korb: lauf_korb, kundenkorb: lauf_kundenkorb, brotkiste: lauf_brotkiste, aufsteller: lauf_aufsteller, kuebel: lauf_kuebel, rad: lauf_fahrrad, kuerbis: lauf_kuerbis, apfelkiste: lauf_apfelkiste, marktkarre: lauf_marktkarre, eimer: lauf_eimer, sackkarre: lauf_sackkarre }[h.art] || lauf_kisten)(h.x, b, h.w, h.h);
+  }
+}
+
 SPIELE.lauf = {
   key: 'lauf', name: 'Teigi-Lauf', kurz: 'Springen',
-  anleitung: 'Tippen zum Springen, in der Luft nochmal tippen für einen Doppelsprung. Spring über Mehlsäcke, Blechwagen und Brotkörbe und sammle goldene Körner. Am Ofen wartet eine Bonus-Frage.',
+  anleitung: 'Tippen: springen (länger drücken: höher). Nach unten wischen: ducken. Sammle Körner, bis der Balken voll ist, dann kommt der Teigi-Rausch.',
   start(){
     this.zeit = 0; this.schnellerBei = 60; this.weg = 0; this.rollen = 0; this.fertig = false; this.tempo = 215; this.y = 0; this.vy = 0; this.spr = 0; this.amBoden = true; this.kojote = 0; this.puffer = 0;
     this.sx = 1; this.sy = 1; this.dreh = 0; this.schritt = 0; this.staubIn = 0;
@@ -1226,6 +1489,10 @@ SPIELE.lauf = {
     this.k = 0; this.extra = 0; this.ofenIn = 22; this.brezelIn = 16; this.marke = 100; this.schutz = 0; this.tot = -1; this.trefferArt = '';
     this.gem = typeof rundeGemuetlich !== 'undefined' ? rundeGemuetlich : (typeof GEMUETLICH !== 'undefined' && GEMUETLICH);
     this.herz = this.gem ? 3 : 1; this.magnet = 0; this.schild = 0; this.extras = []; this.extraIn = zufall(12, 18); this.extraArt = Math.random() < .5 ? 'magnet' : 'schild'; this.flagge = null; this.verb = {}; this.doppel = 0; this.zeitlupe = 0; this.kartenIn = 0;
+    // Version 297: Ducken, Regale, Körner-Serie, Rausch, Aufträge
+    this.duck = 0; this.duckHalten = false; this.duckTaste = false; this.gehalten = false; this.luft = 0; this.anfang = null; this.stand = 0;
+    this.regale = []; this.serie = 0; this.stufe = 1; this.balken = 0; this.rausch = 0; this.verpasst = {}; this.warHaenger = false;
+    this.st = { koerner: 0, rutsch: 0, serie: 0, regal: 0, rollt: 0, sprung: 0, rausch: 0 }; this.auftrag = null; this.auftragIn = 8; this.auftraege = 0; this.letzterAuftrag = '';
     // Goldkorn (Version 282: Geister-Lauf entfernt, Wunsch des Nutzers)
     this.goldZeit = zufall(15, 40); this.gold = null; this.ortIdx = 0; this.ortBanner = null;
     this.staub = Array.from({ length: 22 }, () => ({ x: zufall(0, W), y: zufall(60, 380), r: zufall(.8, 2.2), v: zufall(.15, .5), p: zufall(0, 6) }));
@@ -1233,19 +1500,39 @@ SPIELE.lauf = {
   meter(){ return Math.floor(this.weg / 32); },
   punkte(){ return this.meter() + this.k * 5 + this.extra; },
   aktuellePunkte(){ return this.punkte(); },
-  medaillen: [250, 900, 2500],
+  medaillen: [250, 1200, 4000],
   springen(){
     if (this.tot >= 0) return;
+    this.duck = 0; this.duckHalten = false; this.gehalten = true; this.luft = 0;
     if (this.amBoden || this.kojote > 0) {
       this.vy = -770; this.amBoden = false; this.kojote = 0; this.spr = 1; this.sx = .78; this.sy = 1.24;
-      mehlWolke(LAUF_TX, LAUF_BODEN - 2, 7);
+      mehlWolke(LAUF_TX, LAUF_BODEN + this.y - 2, 7);
     } else if (this.spr < (this.verb && this.verb.dreifach ? 3 : 2)) {
       this.vy = -650; this.spr++; this.dreh = 0.0001; this.sx = .85; this.sy = 1.16;
       teilchen(LAUF_TX, LAUF_BODEN + this.y - 10, { n: 12, tempo: 120, farben: ['#FFF6E4', '#FFE7A0', '#FFFFFF'], groesse: [2, 4], schwer: 200, leben: [.3, .6] });
     } else this.puffer = .14;
   },
-  runter(){ this.springen(); },
-  taste(k){ if (k === ' ' || k === 'ArrowUp') this.springen(); },
+  /** Ducken: am Boden rutschen, in der Luft schnell nach unten */
+  ducken(){
+    if (this.tot >= 0) return;
+    if (this.duck <= 0) brumm(12);
+    this.duck = this.gem ? .95 : .62; this.gehalten = false; this.puffer = 0;
+    if (!this.amBoden) { this.vy = Math.max(this.vy, 1350); this.dreh = 0; }
+  },
+  stufeRechnen(){ return this.serie >= LAUF_SERIE[1] ? 3 : this.serie >= LAUF_SERIE[0] ? 2 : 1; },
+  runter(p){
+    this.anfang = null;
+    if (p && p.x < 92 && p.y > 418) { this.duckHalten = true; this.ducken(); return; }
+    this.anfang = p || null; this.springen();
+  },
+  zieh(p){
+    if (!this.anfang) return;
+    if (p.y - this.anfang.y > 22) { this.anfang = null; this.duckHalten = true; this.ducken(); }
+    else if (p.y < this.anfang.y) this.anfang = p;
+  },
+  hoch(){ this.gehalten = false; this.duckHalten = false; this.anfang = null; },
+  taste(k, wiederholt){ if (wiederholt) return; if (k === ' ' || k === 'ArrowUp') this.springen(); else if (k === 'ArrowDown') { this.duckTaste = true; this.ducken(); } },
+  tasteHoch(k){ if (k === ' ' || k === 'ArrowUp') this.gehalten = false; else if (k === 'ArrowDown') this.duckTaste = false; },
 
   // Neues Hindernis (Muster wird mit der Zeit schwieriger)
   erzeugen(){
@@ -1254,7 +1541,32 @@ SPIELE.lauf = {
     const p = this.weg + sx - LAUF_TX, oi = lauf_ortIndex(p), bVor = lauf_grenze(oi), bNach = lauf_grenze(oi + 1);
     if (oi > 0 && p - bVor < 170) { this.naechstAb = this.weg + (bVor + 170 - p); return; }
     if (bNach - p < 280) { this.naechstAb = this.weg + (bNach + 170 - p); return; }
-    const ort = LAUF_ORTE[oi % 3];
+    const ort = LAUF_ORTE[oi % LAUF_ORTE.length];
+    const weit = this.gem ? 1.45 : t < 20 ? 1.2 : t < 60 ? 1 : t < 100 ? .88 : .76;
+    // Hängendes Hindernis: drunter durchrutschen (das erste kommt immer nach etwa 13 s)
+    const w1 = Math.random();
+    if (t > 13 && (!this.warHaenger || w1 < .2)) {
+      const px = sx + 30 + this.tempo * .2, m = LAUF_MASSE.haenger; this.warHaenger = true;
+      this.hind.push({ art: 'haenger', ort, x: px, w: m[0], h: m[1], haengt: true, wackel: 0 });
+      this.koernerReihe(px - 18, 5, 18);
+      this.naechstAb = this.weg + (px + m[0] - sx) + zufall(300, 430) * weit + this.tempo * .35; return;
+    }
+    // Regal: oben laufen (viele Körner) oder unten zwischen den Beinen
+    const lang = Math.round(klemm(this.tempo * 1.25, 380, 700));
+    if (t > 24 && w1 < .34 && bNach - p > lang + 420) {
+      const px = sx + 60, a = LAUF_ARTEN[ort].klein, b = LAUF_ARTEN[ort][lang > 480 ? 'mittel' : 'klein'];
+      this.regale.push({ x: px, w: lang, h: LAUF_REGAL, ort });
+      this.hind.push({ art: a, x: px + lang * .4, w: LAUF_MASSE[a][0], h: LAUF_MASSE[a][1], wackel: 0 });
+      if (lang > 460) this.hind.push({ art: b, x: px + lang * .4 + this.tempo * .62 + 90, w: LAUF_MASSE[b][0], h: LAUF_MASSE[b][1], wackel: 0 });
+      const n = Math.floor((lang - 130) / 30); this.koernerReihe(px + 90, n, LAUF_REGAL + 30, true, 30);
+      this.naechstAb = this.weg + 60 + lang + zufall(280, 400) * weit + this.tempo * .3; return;
+    }
+    // Rollender Laib oder fahrender Wagen: kommt Teigi entgegen
+    if (t > 32 && w1 < .48) {
+      const a = Math.random() < .6 || ort === 'strasse' || ort === 'markt' ? 'rollbrot' : 'wagen', m = LAUF_MASSE[a], px = sx + 90;
+      this.hind.push({ art: a, x: px, w: m[0], h: m[1], wackel: 0, rollt: a === 'wagen' ? .16 : .24, neu: 1 });
+      this.naechstAb = this.weg + 90 + m[0] + zufall(260, 400) * weit + this.tempo * .3; return;
+    }
     const groessen = this.gem && t < 60 ? ['klein', 'mittel', 'mittel', 'gross'] : t < 9 ? ['klein', 'mittel'] : t < 22 ? ['klein', 'mittel', 'mittel', 'gross'] : t < 60 ? ['klein', 'mittel', 'gross', 'gross', 'hoch', 'doppel'] : t < 100 ? ['mittel', 'gross', 'hoch', 'hoch', 'doppel', 'dreifach'] : ['gross', 'hoch', 'hoch', 'doppel', 'dreifach', 'dreifach'];
     const gr = groessen[ganz(0, groessen.length - 1)];
     const neu = (g, px) => {
@@ -1280,61 +1592,82 @@ SPIELE.lauf = {
     const g = ++this.korbGruppe, n = 6; this.gruppen[g] = n;
     for (let i = 0; i < n; i++) { const f = i / (n - 1); this.koerner.push({ x: lerp(von, bis, f), y: LAUF_BODEN - 30 - Math.sin(f * Math.PI) * hoch, g, p: i * .5 }); }
   },
-  koernerReihe(von, n){
+  koernerReihe(von, n, hoch = 30, frei = false, schritt = 26){
     const g = ++this.korbGruppe; this.gruppen[g] = n;
-    for (let i = 0; i < n; i++) this.koerner.push({ x: von + i * 26, y: LAUF_BODEN - 30, g, p: i * .5 });
+    for (let i = 0; i < n; i++) this.koerner.push({ x: von + i * schritt, y: LAUF_BODEN - hoch, g, p: i * .5, frei });
   },
 
   tick(dt){
     // Sturz-Animation, danach Ende
     if (this.tot >= 0) {
       this.tot += dt; this.tempo *= Math.pow(.02, dt); this.rollen = (this.rollen || 0) + this.tempo * dt;
-      const v = this.tempo * dt; for (const h of this.hind) h.x -= v; for (const k of this.koerner) k.x -= v; if (this.ofen) this.ofen.x -= v;
+      const v = this.tempo * dt; for (const h of this.hind) h.x -= v; for (const k of this.koerner) k.x -= v; for (const g of this.regale) g.x -= v; if (this.ofen) this.ofen.x -= v;
       this.vy += 2000 * dt; this.y = Math.min(0, this.y + this.vy * dt); if (this.y === 0 && this.vy > 0) this.vy = -this.vy * .3;
       this.dreh -= dt * 4 * Math.max(0, 1 - this.tot);
       this.hud();
-      if (this.tot > .95 && !this.fertig) { this.fertig = true; ende(this.punkte(), `${this.meter()} m gelaufen und ${this.k === 1 ? 'ein goldenes Korn' : `${this.k} goldene Körner`} gesammelt.`); }
+      if (this.tot > .95 && !this.fertig) { this.fertig = true; ende(this.punkte(), `${this.meter()} m gelaufen und ${this.k === 1 ? 'ein goldenes Korn' : `${this.k} goldene Körner`} gesammelt.${this.auftraege ? ` ${this.auftraege === 1 ? 'Ein Auftrag' : `${this.auftraege} Aufträge`} geschafft.` : ''}`); }
       return;
     }
     this.zeit += dt;
     // Version 283: wird immer schneller (vorher ab 55 s gleich schnell), höchstens 760
-    this.tempo = this.gem ? 180 + Math.min(30, this.zeit * .5) : Math.min(760, 215 + (Math.min(230, this.zeit * 4.2) + Math.max(0, this.zeit - 55) * 2.4) * (1 - .15 * ((this.verb && this.verb.ruhig) || 0))) * (this.zeitlupe > 0 ? .65 : 1);
+    this.tempo = this.gem ? 180 + Math.min(30, this.zeit * .5) : Math.min(760, 215 + (Math.min(230, this.zeit * 4.2) + Math.max(0, this.zeit - 55) * 2.4) * (1 - .15 * ((this.verb && this.verb.ruhig) || 0))) * (this.zeitlupe > 0 && this.rausch <= 0 ? .65 : 1);
+    if (this.rausch > 0) this.tempo = Math.min(Math.max(900, this.tempo), this.tempo * 1.45);
     if (!this.gem && this.zeit >= (this.schnellerBei || 60)) { this.schnellerBei = (this.schnellerBei || 60) + 30; if (this.tempo < 760) { schwebText('Schneller!', 200, 150, '#C0392B', 24); brumm(25); } }
     const v = this.tempo * dt; this.weg += v;
     this.schutz = Math.max(0, this.schutz - dt);
 
     // Springen und Landen
     const warAmBoden = this.amBoden;
-    this.vy += 2200 * dt; this.y += this.vy * dt;
-    if (this.y >= 0) {
-      this.y = 0;
-      if (!warAmBoden) { this.amBoden = true; this.spr = 0; this.dreh = 0; this.sx = 1.3; this.sy = .74; mehlWolke(LAUF_TX, LAUF_BODEN - 2, 9); if (this.puffer > 0) { this.puffer = 0; this.springen(); } }
+    // Kurz getippt = kleiner Hüpfer: beim Loslassen wird der erste Sprung abgebremst
+    this.luft += dt; if (!this.gehalten && !this.amBoden && this.spr === 1 && this.luft > .07 && this.luft < .4 && this.vy < -330) this.vy = -330;
+    if (this.duckTaste || (this.duckHalten && zeiger)) this.duck = Math.max(this.duck, .12);
+    const yVor = this.y; this.vy += 2200 * dt; this.y += this.vy * dt;
+    // Worauf Teigi steht: Boden oder ein Regal, auf das er von oben fällt
+    this.stand = 0; let regal = null;
+    for (const g of this.regale) if (g.x - 8 < LAUF_TX && g.x + g.w + 8 > LAUF_TX && yVor <= -g.h + .5) { this.stand = -g.h; regal = g; }
+    if (this.y >= this.stand) {
+      this.y = this.stand;
+      if (regal && !regal.war) { regal.war = true; this.st.regal++; }
+      if (!warAmBoden) { this.amBoden = true; this.spr = 0; this.dreh = 0; this.sx = 1.3; this.sy = .74; mehlWolke(LAUF_TX, LAUF_BODEN + this.y - 2, 9); if (this.puffer > 0) { this.puffer = 0; const halt = this.gehalten; this.springen(); this.gehalten = halt; } }
       this.vy = 0;
     } else if (warAmBoden && this.vy > 0) { this.amBoden = false; this.kojote = .08; }
     this.kojote = Math.max(0, this.kojote - dt); this.puffer = Math.max(0, this.puffer - dt);
     this.sx += (1 - this.sx) * Math.min(1, dt * 11); this.sy += (1 - this.sy) * Math.min(1, dt * 11);
     if (this.dreh) { this.dreh -= dt * Math.PI * 2 / .55; if (this.dreh < -Math.PI * 2) this.dreh = 0; }
+    if (this.amBoden) this.duck = Math.max(0, this.duck - dt);
     this.schritt += dt * this.tempo * .055;
-    if (this.amBoden) { this.staubIn -= dt; if (this.staubIn <= 0) { this.staubIn = .22; teilchen(LAUF_TX - 14, LAUF_BODEN - 3, { n: 2, farben: ['rgba(255,248,232,.8)'], tempo: 40, groesse: [2, 4], schwer: -40, leben: [.3, .5] }); } }
+    if (this.amBoden) { this.staubIn -= dt; if (this.staubIn <= 0) { this.staubIn = this.duck > 0 ? .06 : .22; teilchen(LAUF_TX - 14, LAUF_BODEN + this.y - 3, { n: 2, farben: ['rgba(255,248,232,.8)'], tempo: 40, groesse: [2, 4], schwer: -40, leben: [.3, .5] }); } }
 
     // Welt bewegen
-    for (const h of this.hind) { h.x -= v; h.wackel = Math.max(0, h.wackel - dt * 3); }
-    for (const k of this.koerner) k.x -= v;
+    for (const h of this.hind) {
+      h.wackel = Math.max(0, h.wackel - dt * 3);
+      if (h.flug) { h.flug.vy += 900 * dt; h.flug.x += h.flug.vx * dt; h.flug.y += h.flug.vy * dt; h.flug.rot += h.flug.vr * dt; h.flug.t += dt; continue; }
+      h.x -= v * (1 + (h.rollt || 0)); if (h.rollt) { h.dreh = (h.dreh || 0) - v * (1 + h.rollt) * dt / 22 * .5; h.neu = Math.max(0, h.neu - dt); }
+      if (!h.vorbei && h.x + h.w < LAUF_TX - 16) {
+        h.vorbei = true; if (this.stand === 0 || h.haengt) { if (h.haengt) { this.st.rutsch++; this.duckGelernt(); } else if (h.rollt) this.st.rollt++; if (!h.haengt) this.st.sprung++; }
+      }
+    }
+    for (const g of this.regale) g.x -= v;
+    for (const k of this.koerner) {
+      k.x -= v;
+      // Verpasst: ein Korn je Gruppe ist erlaubt, beim zweiten fällt die Serie eine Stufe
+      if (k.x < LAUF_TX - 46 && !k.weg && !k.raus) { k.raus = true; if (!k.frei && this.rausch <= 0) { const n = this.verpasst[k.g] = (this.verpasst[k.g] || 0) + 1; if (n === 2 && this.serie) { this.serie = this.stufe === 3 ? LAUF_SERIE[0] : 0; const neu = this.stufeRechnen(); if (neu < this.stufe) schwebText(neu === 1 ? 'Serie vorbei' : 'Serie nur noch ×2', 100, 118, '#8A6A3A', 15); this.stufe = neu; } } }
+    }
     for (const b of this.brezeln) b.x -= v;
     if (this.ofen) this.ofen.x -= v;
-    this.hind = this.hind.filter((h) => h.x + h.w > -40);
+    this.hind = this.hind.filter((h) => h.flug ? h.flug.t < .9 : h.x + h.w > -40); this.regale = this.regale.filter((g) => g.x + g.w > -40);
     this.koerner = this.koerner.filter((k) => k.x > -20 && !k.weg);
     this.brezeln = this.brezeln.filter((b) => b.x > -40 && !b.weg);
     for (const s of this.staub) { s.x -= v * s.v * .3; s.y += Math.sin(this.zeit + s.p) * .1; if (s.x < -4) { s.x = W + 4; s.y = zufall(60, 380); } }
 
     // Neuer Ort: kurz einblenden
     const oiJetzt = lauf_ortIndex(this.weg);
-    if (oiJetzt !== this.ortIdx) { if (!this.gem && this.tot < 0 && this.meter() > 150) this.kartenIn = 1.8; this.ortIdx = oiJetzt; this.ortBanner = { name: LAUF_ORT_NAME[LAUF_ORTE[oiJetzt % 3]], t: 0 }; teilchen(180, 118, { n: 16, form: 'stern', tempo: 150, groesse: [2, 4] }); brumm(20); }
+    if (oiJetzt !== this.ortIdx) { if (!this.gem && this.tot < 0 && this.meter() > 150) this.kartenIn = 1.8; this.ortIdx = oiJetzt; this.ortBanner = { name: LAUF_ORT_NAME[LAUF_ORTE[oiJetzt % LAUF_ORTE.length]], t: 0 }; teilchen(180, 118, { n: 16, form: 'stern', tempo: 150, groesse: [2, 4] }); brumm(20); }
     if (this.ortBanner) { this.ortBanner.t += dt; if (this.ortBanner.t > 2.4) this.ortBanner = null; }
     lauf_statMax('meter', this.meter());
     // Goldkorn: schwebt langsam heran, auf und ab, nach ein paar Sekunden ist es weg
     if (!this.gold && this.zeit > this.goldZeit && typeof goldKommt === 'function' && goldKommt()) {
-      const frei = this.hind.every((h) => h.x + h.w < W - 40 || h.x > W + 120);
+      const frei = this.freiBis((h) => h.x + h.w < W - 40 || h.x > W + 120);
       if (frei) { this.gold = { x: W + 24, y: LAUF_BODEN - 120, t: 0 }; goldErschienen(); }
     }
     if (this.gold) {
@@ -1347,28 +1680,30 @@ SPIELE.lauf = {
 
     // Nachschub
     if (this.weg >= this.naechstAb && !this.ofenSperre) this.erzeugen();
+    if (this.rausch > 0) { this.rausch -= dt; this.schutz = Math.max(this.schutz, .05); if (this.rausch <= 0) { this.rausch = 0; this.schutz = 1.5; schwebText('Rausch vorbei', 190, 200, '#8A6A3A', 17); } }
+    this.auftragTick(dt);
     this.ofenIn -= dt; this.brezelIn -= dt;
     if (this.ofenIn <= 0 && !this.ofen) {
       // Ofen erscheint in einer freien Lücke
-      const frei = this.hind.every((h) => h.x + h.w < W - 60);
+      const frei = this.freiBis((h) => h.x + h.w < W - 60);
       const op = this.weg + W + 30 - LAUF_TX, oi = lauf_ortIndex(op);
       const amTor = (oi > 0 && op - lauf_grenze(oi) < 200) || lauf_grenze(oi + 1) - op < 260;
-      if (frei && !amTor) { this.ofen = { x: W + 30, ort: LAUF_ORTE[oi % 3] }; this.naechstAb = Math.max(this.naechstAb, this.weg + 300); this.ofenIn = zufall(30, 40); }
+      if (frei && !amTor) { this.ofen = { x: W + 30, ort: LAUF_ORTE[oi % LAUF_ORTE.length] }; this.naechstAb = Math.max(this.naechstAb, this.weg + 300); this.ofenIn = zufall(30, 40); }
     }
     if (this.brezelIn <= 0) {
-      const frei = this.hind.every((h) => h.x + h.w < W - 30 || h.x > W + 200);
+      const frei = this.freiBis((h) => h.x + h.w < W - 30 || h.x > W + 200);
       if (frei) { this.brezeln.push({ x: W + 60, y: LAUF_BODEN - 205 }); this.brezelIn = zufall(22, 34); this.naechstAb = Math.max(this.naechstAb, this.weg + 240); }
     }
 
     // Einsammeln
-    const ty = LAUF_BODEN + this.y, mitte = ty - 32;
+    const ty = LAUF_BODEN + this.y, mitte = ty - (this.duck > 0 && this.amBoden ? 18 : 32);
     if (this.kartenIn > 0) { this.kartenIn -= dt; if (this.kartenIn <= 0 && this.tot < 0) karten(kartenAuswahl(LAUF_VERB, this.verb), 'Powerup für den Lauf', (k) => { this.verb[k] = (this.verb[k] || 0) + 1; if (k === 'herz') this.herz++; }); }
     this.magnet = Math.max(0, this.magnet - dt); this.schild = Math.max(0, this.schild - dt); this.doppel = Math.max(0, this.doppel - dt); this.zeitlupe = Math.max(0, this.zeitlupe - dt);
-    if (this.magnet > 0) for (const k of this.koerner) { const dx = k.x - LAUF_TX; if (dx < 230 && dx > -30) { const f = Math.min(1, dt * (dx < 120 ? 9 : 4)); k.x += (LAUF_TX - k.x) * f; k.y += (mitte - k.y) * f; } }
+    if (this.magnet > 0 || this.rausch > 0) for (const k of this.koerner) { const dx = k.x - LAUF_TX; if (dx < 230 && dx > -30) { const f = Math.min(1, dt * (dx < 120 ? 9 : 4)); k.x += (LAUF_TX - k.x) * f; k.y += (mitte - k.y) * f; } }
     // Extras: auftauchen, mitlaufen, einsammeln
     this.extraIn -= dt;
-    if (this.extraIn <= 0 && this.magnet <= 0 && this.schild <= 0 && this.doppel <= 0 && this.zeitlupe <= 0 && !this.extras.length) {
-      const frei = this.hind.every((h) => h.x + h.w < W - 40 || h.x > W + 160);
+    if (this.extraIn <= 0 && this.rausch <= 0 && this.magnet <= 0 && this.schild <= 0 && this.doppel <= 0 && this.zeitlupe <= 0 && !this.extras.length) {
+      const frei = this.freiBis((h) => h.x + h.w < W - 40 || h.x > W + 160);
       if (frei) { this.extras.push({ art: this.extraArt, x: W + 40, y: LAUF_BODEN - 92 }); const reihe = ['magnet', 'schild', 'doppel', 'zeitlupe'].filter((a) => a !== this.extraArt); this.extraArt = reihe[ganz(0, reihe.length - 1)]; this.extraIn = zufall(22, 32) * (1 - .25 * (this.verb.glueck || 0)); }
     }
     for (const e of this.extras) {
@@ -1391,7 +1726,7 @@ SPIELE.lauf = {
       this.flagge = { name: ziel.name, weg: this.weg + Math.max(5, (ziel.punkte - this.punkte()) / rate) * 32 };
     }
     for (const k of this.koerner) if (!k.weg && Math.abs(k.x - LAUF_TX) < 26 && Math.abs(k.y - mitte) < 38) {
-      k.weg = true; this.k++; lauf_statPlus('koerner', 1); this.extra += 2 * (this.verb.korn || 0) + (this.doppel > 0 ? 5 + 2 * (this.verb.korn || 0) : 0);
+      k.weg = true; this.k++; this.kornGeholt(); lauf_statPlus('koerner', 1); this.extra += 2 * (this.verb.korn || 0) + (this.doppel > 0 ? 5 + 2 * (this.verb.korn || 0) : 0) + 5 * (this.stufe - 1);
       teilchen(k.x, k.y, { n: 6, tempo: 90, groesse: [1.5, 3], leben: [.25, .45], schwer: 0 });
       if (--this.gruppen[k.g] === 0) { this.extra += 10; brumm(25); schwebText('Alle! +10', k.x + 10, k.y - 22, '#B07A00', 18); }
     }
@@ -1414,12 +1749,20 @@ SPIELE.lauf = {
     }
     if (this.ofen && this.ofen.x < -160) this.ofen = null;
 
+    // Teigi-Rausch: alles fliegt zur Seite
+    if (this.rausch > 0) for (const h of this.hind) if (!h.flug && h.x < LAUF_TX + 34 && h.x + h.w > LAUF_TX - 30 && (this.stand === 0 || h.haengt)) {
+      h.flug = { x: 0, y: 0, vx: zufall(220, 380), vy: -zufall(380, 560), rot: 0, vr: zufall(5, 10), t: 0 }; this.extra += 10; brumm(20); wackeln(3);
+      schwebText('+10', LAUF_TX + 46, LAUF_BODEN - 92, '#B07A00', 18); teilchen(h.x + h.w / 2, LAUF_BODEN - (h.haengt ? 70 : h.h / 2), { n: 16, form: 'stern', tempo: 240, groesse: [2.5, 5], leben: [.4, .8] });
+    }
+
     // Zusammenstoß (großzügige Trefferflächen)
     if (this.schutz <= 0) {
-      const l = LAUF_TX - 14, r = LAUF_TX + 14, oben = ty - 50, unten = ty - 4;
+      const l = LAUF_TX - 14, r = LAUF_TX + 14, oben = ty - (this.duck > 0 ? 28 : 50), unten = ty - 4;
       for (const h of this.hind) {
-        const ein = h.art === 'wagen' || h.art === 'rad' ? 9 : h.art === 'pfuetze' ? 10 : 7;
-        if (r > h.x + ein && l < h.x + h.w - ein && unten > LAUF_BODEN - h.h + 7 && oben < LAUF_BODEN) {
+        const ein = h.art === 'wagen' || h.art === 'rad' ? 9 : h.art === 'pfuetze' || h.art === 'rollbrot' ? 10 : 7;
+        if (h.flug) continue;
+        const hoeheTrifft = h.haengt ? oben < LAUF_BODEN - LAUF_LUECKE - 2 && unten > LAUF_BODEN - LAUF_LUECKE - h.h + 8 : unten > LAUF_BODEN - h.h + 7 && oben < LAUF_BODEN;
+        if (r > h.x + ein && l < h.x + h.w - ein && hoeheTrifft) {
           h.wackel = 1;
           if (this.schild > 0) {
             // Schild fängt den Zusammenstoß ab
@@ -1430,7 +1773,7 @@ SPIELE.lauf = {
           }
           this.herz--; brumm(70);
           if (this.herz > 0) {
-            this.schutz = 1.6; this.vy = -420; this.amBoden = false; this.spr = 2; wackeln(6); blitz(.25, '255,210,190');
+            this.schutz = 1.6; if (!h.haengt) { this.vy = -420; this.amBoden = false; this.spr = 2; } wackeln(6); blitz(.25, '255,210,190');
             schwebText(`Autsch! Noch ${this.herz}`, LAUF_TX + 30, LAUF_BODEN - 100, F.rot, 20);
             mehlWolke(LAUF_TX + 14, LAUF_BODEN - 30, 14);
             break;
@@ -1447,6 +1790,32 @@ SPIELE.lauf = {
     }
     this.hud();
   },
+  /** Prüft Hindernisse und Regale: ist rechts Platz für Ofen, Brezel, Extras? */
+  freiBis(f){ return this.hind.every((h) => h.flug || f(h)) && this.regale.every((g) => g.x + g.w < W - 40 || g.x > W + 260); },
+  kornGeholt(){
+    this.st.koerner++; this.serie++;
+    const neu = this.stufeRechnen();
+    if (neu > this.stufe) { this.stufe = neu; this.st.serie++; brumm(30); schwebText(neu === 3 ? 'Super-Serie ×3!' : 'Körner-Serie ×2!', 190, 170, '#B07A00', 21); teilchen(70, 82, { n: 18, form: 'stern', tempo: 150, groesse: [2, 4.5] }); }
+    if (this.rausch > 0) return;
+    this.balken += (1 + .35 * (this.verb.rausch || 0)) / 55;
+    if (this.balken >= 1) {
+      this.balken = 0; this.rausch = 5; this.st.rausch++; brumm(80); blitz(.45, '255,220,110'); wackeln(5);
+      schwebText('Teigi-Rausch!', 180, 210, '#B07A00', 30); teilchen(LAUF_TX, LAUF_BODEN + this.y - 34, { n: 40, form: 'stern', tempo: 300, groesse: [3, 6], leben: [.6, 1.1] });
+    }
+  },
+  /** Kleine Aufträge: immer einer, danach kommt der nächste */
+  auftragTick(dt){
+    const a = this.auftrag;
+    if (!a) {
+      this.auftragIn -= dt; if (this.auftragIn > 0) return;
+      const wahl = LAUF_AUFTRAEGE.filter((q) => q.ab <= this.zeit && q.stat !== this.letzterAuftrag && !(q.stat === 'serie' && this.stufe > 1));
+      const q = wahl[ganz(0, wahl.length - 1)]; this.auftrag = { ...q, von: this.st[q.stat], lohn: Math.min(120, 40 + this.auftraege * 20), t: 0, fertig: 0 }; this.letzterAuftrag = q.stat; return;
+    }
+    a.t += dt;
+    if (a.fertig) { a.fertig += dt; if (a.fertig > 1.8) { this.auftrag = null; this.auftragIn = 5; } return; }
+    if (this.st[a.stat] - a.von >= a.n) { a.fertig = .001; this.auftraege++; this.extra += a.lohn; brumm(45); schwebText(`Auftrag geschafft! +${a.lohn}`, 180, 150, '#2F9A47', 20); teilchen(240, 82, { n: 24, form: 'stern', farben: ['#7DBE6E', '#FFC72C', '#FFFFFF'], tempo: 190 }); }
+  },
+  duckGelernt(){ if (!lauf_duckKann()) { try { localStorage.setItem('lt_lauf_ducken', '1'); } catch {} } },
   hud(){
     // nur zwei Pillen: in der Mitte sitzt der Pause-Knopf
     const links = { icon: 'flagge', text: `${this.meter()} m<i style="margin-left:8px">${ICON.korn}</i>${this.k}` };
@@ -1458,7 +1827,7 @@ SPIELE.lauf = {
     if (!LAUF_EBENEN.orte || LAUF_EBENEN.breite !== c.width || LAUF_EBENEN.hoehe !== c.height) lauf_backen();
     const weg = (this.weg || 0) + (this.rollen || 0);
     // Orte mit Parallaxe; am Torbogen geteilt
-    const oi = lauf_ortIndex(weg), cur = LAUF_ORTE[oi % 3], vor = LAUF_ORTE[(oi + 2) % 3], nach = LAUF_ORTE[(oi + 1) % 3];
+    const oi = lauf_ortIndex(weg), cur = LAUF_ORTE[oi % LAUF_ORTE.length], vor = LAUF_ORTE[(oi + LAUF_ORTE.length - 1) % LAUF_ORTE.length], nach = LAUF_ORTE[(oi + 1) % LAUF_ORTE.length];
     const pxVor = oi > 0 ? LAUF_TX + lauf_grenze(oi) - weg : -9999, pxNach = LAUF_TX + lauf_grenze(oi + 1) - weg;
     if (pxVor > 0) lauf_ortMalen(vor, weg, 0, Math.min(W, pxVor));
     lauf_ortMalen(cur, weg, Math.max(0, pxVor), Math.min(W, pxNach));
@@ -1471,34 +1840,27 @@ SPIELE.lauf = {
 
     if (this.ofen) { if ((this.ofen.ort || 'backstube') === 'backstube') lauf_ofen(this.ofen.x, LAUF_BODEN + 4, t); else lauf_bonusTafel(this.ofen.x, LAUF_BODEN + 4, t); }
     if (this.flagge && laeuft) { const fx = LAUF_TX + (this.flagge.weg - (this.weg || 0)); if (fx > -20 && fx < W + 20) lauf_zielFahne(fx, t, this.flagge.name); }
+    for (const g of this.regale || []) lauf_regal(g.ort, g.x, g.w, g.h);
     for (const e of this.extras || []) if (e.x < W + 40) lauf_extra(e, t);
     for (const k of this.koerner || []) if (k.x < W + 20) lauf_korn(k.x, k.y, t, k.p);
     for (const b of this.brezeln || []) lauf_brezel(b.x, b.y, t);
     for (const h of this.hind || []) {
-      if (h.x > W + 10) continue;
-      if (h.art === 'sack') lauf_sack(h.x, LAUF_BODEN, h.w, h.h, h.wackel);
-      else if (h.art === 'stapel') { lauf_sack(h.x - 2, LAUF_BODEN, h.w + 4, h.h * .52, h.wackel); lauf_sack(h.x + 3, LAUF_BODEN - h.h * .5, h.w - 6, h.h * .5, h.wackel); }
-      else if (h.art === 'wagen') lauf_wagen(h.x, LAUF_BODEN, h.w, h.h);
-      else if (h.art === 'korb') lauf_korb(h.x, LAUF_BODEN, h.w, h.h);
-      else if (h.art === 'kundenkorb') lauf_kundenkorb(h.x, LAUF_BODEN, h.w, h.h);
-      else if (h.art === 'brotkiste') lauf_brotkiste(h.x, LAUF_BODEN, h.w, h.h);
-      else if (h.art === 'kistenstapel') { lauf_brotkiste(h.x, LAUF_BODEN, h.w, h.h * .5); lauf_brotkiste(h.x + 2, LAUF_BODEN - h.h * .5, h.w - 4, h.h * .44); }
-      else if (h.art === 'aufsteller') lauf_aufsteller(h.x, LAUF_BODEN, h.w, h.h);
-      else if (h.art === 'pfuetze') lauf_pfuetze(h.x, LAUF_BODEN, h.w, t);
-      else if (h.art === 'kuebel') lauf_kuebel(h.x, LAUF_BODEN, h.w, h.h);
-      else if (h.art === 'rad') lauf_fahrrad(h.x, LAUF_BODEN, h.w, h.h);
-      else lauf_kisten(h.x, LAUF_BODEN, h.w, h.h);
+      if (h.rollt && h.neu > 0 && h.x > W) { x.globalAlpha = .55 + Math.sin(t * 18) * .4; x.fillStyle = '#C0392B'; x.beginPath(); x.arc(W - 20, LAUF_BODEN - 34, 13, 0, 7); x.fill(); text('!', W - 20, LAUF_BODEN - 33.5, { gr: 18, farbe: '#FFFFFF', schat: false }); x.globalAlpha = 1; }
+      if (h.x > W + 14) continue;
+      if (h.flug) { const f = h.flug, cx = h.x + h.w / 2, cy = LAUF_BODEN - (h.haengt ? LAUF_LUECKE + 57 : h.h / 2); x.save(); x.globalAlpha = Math.max(0, 1 - f.t / .9); x.translate(cx + f.x, cy + f.y); x.rotate(f.rot); x.scale(.85, .85); x.translate(-cx, -cy); lauf_hindernis(h, t); x.restore(); } else lauf_hindernis(h, t);
     }
     if (this.gold) lauf_goldKorn(this.gold.x, this.gold.y, t);
     // Teigi
-    const y = this.y || 0, hoehe = -y;
-    bodenSchatten(LAUF_TX, LAUF_BODEN, 24 * Math.max(.45, 1 - hoehe / 260), 6 * Math.max(.45, 1 - hoehe / 260), .38 * Math.max(.35, 1 - hoehe / 220));
+    let sockel = 0; for (const g of this.regale || []) if (g.x - 8 < LAUF_TX && g.x + g.w + 8 > LAUF_TX && (this.y || 0) <= -g.h + .5) sockel = -g.h;
+    const y = this.y || 0, hoehe = sockel - y, duckt = this.duck > 0 && this.tot < 0;
+    if (this.rausch > 0) lauf_rauschBild(LAUF_TX, LAUF_BODEN + y - 34, t, Math.min(1, this.rausch * 1.6));
+    bodenSchatten(LAUF_TX, LAUF_BODEN + sockel, 24 * Math.max(.45, 1 - hoehe / 260), 6 * Math.max(.45, 1 - hoehe / 260), .38 * Math.max(.35, 1 - hoehe / 220));
     const lauf = laeuft && this.amBoden && this.tot < 0;
-    const hops = lauf ? 3 + Math.abs(Math.sin(this.schritt)) * 4 : 0;
+    const hops = lauf && !duckt ? 3 + Math.abs(Math.sin(this.schritt)) * 4 : 0;
     const neig = this.tot >= 0 ? this.dreh : lauf ? .08 + Math.sin(this.schritt * 2) * .03 : this.amBoden ? 0 : (this.vy || 0) * .00012 + (this.dreh || 0);
-    const blink = this.schutz > 0 && Math.floor(t * 12) % 2 === 0;
+    const blink = this.schutz > 0 && !(this.rausch > 0) && Math.floor(t * 12) % 2 === 0;
     const atem = !laeuft && this.tot < 0 ? 1 + Math.sin(t * 2.4) * .025 : 1;
-    lauf_figur(LAUF_TX, LAUF_BODEN + y - hops, LAUF_GR, { sx: (this.sx || 1) / atem, sy: (this.sy || 1) * atem, rot: neig, schritt: this.schritt || 0, amBoden: this.amBoden !== false && this.tot < 0, blink, fuss: LAUF_BODEN });
+    lauf_figur(LAUF_TX, LAUF_BODEN + y - hops, LAUF_GR, { sx: (this.sx || 1) / atem * (duckt ? 1.26 : 1), sy: (this.sy || 1) * atem * (duckt && this.amBoden ? .5 : 1), rot: duckt ? -.1 : neig, schritt: this.schritt || 0, amBoden: this.amBoden !== false && this.tot < 0, blink, fuss: LAUF_BODEN + sockel });
 
     // Magnet-Schimmer und Schild-Blase um Teigi
     const fy = LAUF_BODEN + y - hops - 34;
@@ -1517,11 +1879,13 @@ SPIELE.lauf = {
       x.strokeStyle = 'rgba(255,255,255,.7)'; x.lineWidth = 3; x.lineCap = 'round'; x.beginPath(); x.ellipse(LAUF_TX, fy, 34 * p, 40 * p, 0, Math.PI * 1.1, Math.PI * 1.45); x.stroke();
     }
     let uhrX = LAUF_TX - (this.magnet > 0 && this.schild > 0 ? 15 : 0);
-    if (this.magnet > 0) { lauf_restUhr(uhrX, fy - 66, this.magnet / 8, 'magnet'); uhrX += 30; }
+    if (this.magnet > 0) { lauf_restUhr(uhrX, fy - 66, this.magnet / (this.verb.magnet ? 16 : 8), 'magnet'); uhrX += 30; }
     if (this.schild > 0) { lauf_restUhr(uhrX, fy - 66, this.schild / 20, 'schild'); uhrX += 30; }
     if (this.doppel > 0) { lauf_restUhr(uhrX, fy - 66, this.doppel / 10, 'doppel'); uhrX += 30; }
     if (this.zeitlupe > 0) lauf_restUhr(uhrX, fy - 66, this.zeitlupe / 6, 'zeitlupe');
     kartenLeiste(LAUF_VERB, this.verb, 466);
+
+    if (laeuft && this.tot < 0) this.anzeigen(t);
 
     // Vordergrund: Licht und Vignette
     x.fillStyle = linear(0, 0, W, 0, [[0, 'rgba(255,240,200,.10)'], [.5, 'rgba(255,240,200,0)'], [1, 'rgba(60,30,10,.12)']]); x.fillRect(0, 0, W, H);
@@ -1542,15 +1906,40 @@ SPIELE.lauf = {
     }
   },
 
+  /** Balken für den Rausch, Serie, Auftrag und Duck-Knopf */
+  anzeigen(t){
+    const an = this.rausch > 0, teil = an ? this.rausch / 5 : this.balken, voll = !an && this.balken > .85;
+    rr(12, 72, 86, 20, 10); x.fillStyle = 'rgba(43,23,10,.72)'; x.fill();
+    rr(32, 78, 60, 8, 4); x.fillStyle = 'rgba(255,255,255,.22)'; x.fill();
+    if (teil > .02) { rr(32, 78, Math.max(8, 60 * klemm(teil, 0, 1)), 8, 4); x.fillStyle = linear(32, 0, 92, 0, [[0, '#FFE070'], [1, an ? '#FF7A3A' : '#F2A900']]); x.fill(); }
+    x.save(); x.translate(22, 82); x.scale(voll || an ? .46 + Math.sin(t * 12) * .05 : .42, voll || an ? .46 + Math.sin(t * 12) * .05 : .42); SYM.stern(); x.restore();
+    if (this.stufe > 1) { const g = 1 + Math.sin(t * 6) * .04; x.save(); x.translate(113, 82); x.scale(g, g); x.beginPath(); x.arc(0, 0, 13, 0, 7); x.fillStyle = this.stufe === 3 ? '#C0392B' : '#E08A00'; x.fill(); x.strokeStyle = '#FFF1B8'; x.lineWidth = 1.6; x.stroke(); text(`×${this.stufe}`, 0, .8, { gr: 13, farbe: '#FFFFFF', schat: false }); x.restore(); }
+    const a = this.auftrag;
+    if (a) {
+      const stand = a.n > 1 ? `  ${Math.min(a.n, this.st[a.stat] - a.von)}/${a.n}` : '', s = a.fertig ? 'Auftrag geschafft' : a.text + stand;
+      x.font = '700 11.5px "Plus Jakarta Sans", system-ui, sans-serif'; const w = x.measureText(s).width + 18, ein = ease.aus(Math.min(1, a.t * 3));
+      x.globalAlpha = ein; rr(W - 12 - w, 72, w, 20, 10); x.fillStyle = a.fertig ? 'rgba(47,122,58,.92)' : 'rgba(43,23,10,.72)'; x.fill();
+      x.fillStyle = '#FFF6E4'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(s, W - 12 - w / 2, 82.5); x.globalAlpha = 1;
+    }
+    // Duck-Knopf unten links
+    const k = LAUF_DUCKKNOPF, d = this.duck > 0; x.beginPath(); x.arc(k.x, k.y, d ? k.r - 2 : k.r, 0, 7); x.fillStyle = d ? 'rgba(224,138,0,.92)' : 'rgba(43,23,10,.6)'; x.fill(); x.strokeStyle = 'rgba(255,231,160,.8)'; x.lineWidth = 1.6; x.stroke();
+    x.strokeStyle = '#FFE7A0'; x.lineWidth = 3.4; x.lineCap = 'round'; x.lineJoin = 'round'; x.beginPath(); x.moveTo(k.x, k.y - 10); x.lineTo(k.x, k.y + 6); x.moveTo(k.x - 7, k.y); x.lineTo(k.x, k.y + 7); x.lineTo(k.x + 7, k.y); x.moveTo(k.x - 9, k.y + 12); x.lineTo(k.x + 9, k.y + 12); x.stroke();
+    // Hinweis beim ersten hängenden Hindernis, bis es einmal geklappt hat
+    const h = this.hind.find((q) => q.haengt && !q.vorbei && q.x < W + 20);
+    if (h && !lauf_duckKann()) { rr(84, 186, 214, 40, 20); x.fillStyle = 'rgba(43,23,10,.86)'; x.fill(); text('Ducken: nach unten wischen', 191, 200, { gr: 14, farbe: '#FFE7A0', schat: false }); text('oder den Pfeil unten links drücken', 191, 215, { gr: 10.5, farbe: '#FFF6E4', art: '700', schat: false }); }
+  },
+
   // Für das Prüfskript: springen, wenn ein Hindernis passend nah ist
   testZug(){
-    const weg = { x: 180, y: 530, warte: 25 };
+    const weg = { x: 180, y: 530, warte: 25 }, sprung = { x: 180, y: 240, warte: 25 };
     if (this.tot >= 0) return weg;
-    const h = this.hind.find((o) => o.x + o.w > LAUF_TX - 14);
+    const h = this.hind.find((o) => !o.flug && o.x + o.w > LAUF_TX - 14);
     if (!h) return weg;
-    const abst = h.x + h.w / 2 - LAUF_TX;
-    if (this.amBoden && abst < this.tempo * .36 + 10 && abst > 0) return { x: 180, y: 240, warte: 25 };
-    if (!this.amBoden && this.spr === 1 && (LAUF_MASSE[h.art][1] >= 60 || this.hind.length > 1) && this.vy > -150 && abst > -10 && abst < 120) return { x: 180, y: 240, warte: 25 };
+    const abst = h.x + h.w / 2 - LAUF_TX, v = this.tempo * (1 + (h.rollt || 0));
+    if (h.haengt) return abst < v * .28 + 40 && this.duck < .1 ? { x: 42, y: 450, warte: 25 } : weg;
+    if (this.stand < 0) return weg;
+    if (this.amBoden && abst < v * .36 + 10 && abst > 0) return sprung;
+    if (!this.amBoden && this.spr === 1 && (h.h >= 60 || this.hind.length > 1) && this.vy > -150 && abst > -10 && abst < 120) return sprung;
     return weg;
   }
 };
