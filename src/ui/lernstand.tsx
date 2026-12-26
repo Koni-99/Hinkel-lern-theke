@@ -1,6 +1,7 @@
 // ═══ Lernstand: Einarbeitung, App-Woche, Rollen, Abzeichen, IHK-Note ═══
 // Vorher in components/minigameUtils.tsx. Inhalt unverändert übernommen.
 import { osterZeit } from './kalender';
+import { zieleAnzahl } from '../hilfen/abschalten';
 
 // ───────────────────────── Lernstand: Einarbeitung & Abzeichen ─────────────────────────
 
@@ -189,6 +190,8 @@ export function computeBadges(prog: any, masteryPct: number, fachPct: number, al
     { id: 'ab_aufgabe30', icon: '🏝️', title: 'Tiefenentspannt', desc: '30 Tagesaufgaben bei „Zum Abschalten“ geschafft', ok: Object.keys(p._abAufgaben || {}).length >= 30 },
     { id: 'ab_gold1', icon: '✨', title: 'Goldfinder', desc: 'Ein Goldstück in einem Spiel zum Abschalten gefangen', ok: Object.keys(p._abGold || {}).length >= 1 },
     { id: 'ab_gold6', icon: '🏆', title: 'Goldschatz', desc: 'In allen sechs Spielen zum Abschalten das Goldstück gefangen', ok: Object.keys(p._abGold || {}).length >= 6 },
+    { id: 'ab_ziele6', icon: '🎯', title: 'Zielstrebig', desc: '6 Ziele in den Spielen zum Abschalten geschafft', ok: zieleAnzahl(p) >= 6 },
+    { id: 'ab_ziele36', icon: '🌟', title: 'Spiele-Meister', desc: 'Alle 36 Ziele in den Spielen zum Abschalten geschafft', ok: zieleAnzahl(p) >= 36 },
     // Neue Abzeichen
     { id: 'wissen300', icon: '🧠', title: 'Wissensriese', desc: '300 Fragen gemeistert', ok: ok.size >= 300 },
     { id: 'alles', icon: '🏰', title: 'Hinkel-Legende', desc: 'Alle Fragen, alle Produkte und alle Fotos geschafft', ok: masteryPct >= 100 && allProducts && allPhotos },

@@ -5,14 +5,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { TH, cardStyle, PageHead } from '../ui/basis';
 import { dc } from '../daten/data';
-import { ABSCHALTEN_SPIELE, abschaltenSpiel, bestenliste, leichteFragen, meineRekorde, kollegenZiele, MEDAILLEN, medaille, MEDAILLE_NAMEN, goldSchon, heuteKey, herausforderungText, wochenliste, meineGeschlagenen, geschlagenText, GOLD_SACHEN, aufgabenSerie, type Geschlagen } from '../hilfen/abschalten';
+import { ABSCHALTEN_SPIELE, abschaltenSpiel, bestenliste, leichteFragen, meineRekorde, kollegenZiele, MEDAILLEN, medaille, MEDAILLE_NAMEN, goldSchon, heuteKey, herausforderungText, wochenliste, meineGeschlagenen, geschlagenText, GOLD_SACHEN, aufgabenSerie, zieleDa, zieleAnzahl, type Geschlagen } from '../hilfen/abschalten';
 import { HERAUSFORDERN_MAX } from '../hilfen/nachrichten';
 import { TeigiGlas } from '../basis/laden';
 
 const BASIS = (import.meta as any).env?.BASE_URL || '/';
 const MERKER = 'lt_abschalten';
 
-export type AbschaltenAktionen = { onGold: (key: string) => void; onAufgabe: (tag: string, id: string) => void; onHerausfordern: (an: Record<string, string>, text: string, key: string, punkte: number) => void };
+export type AbschaltenAktionen = { onGold: (key: string) => void; onAufgabe: (tag: string, id: string) => void; onZiel: (key: string, nr: number) => void; onHerausfordern: (an: Record<string, string>, text: string, key: string, punkte: number) => void };
 export function AbschaltenSeite({ progress, userKey, fragen, onRekord, onBack, aktionen, wunsch }: { progress: Record<string, any>; userKey: string; fragen: any[]; onRekord: (key: string, punkte: number) => void; onBack: () => void; aktionen?: AbschaltenAktionen; wunsch?: { key: string; n: number } | null }) {
   const teigiRef = useRef<HTMLDivElement | null>(null);
   const meinPr = progress?.[userKey] || {};
@@ -23,7 +23,7 @@ export function AbschaltenSeite({ progress, userKey, fragen, onRekord, onBack, a
   // Version 267: Kollegen-Rekorde als Ziel, Medaillen-Grenzen und Teigi mit Hut und Glas aus dem Laden
   const teigiSvg = () => { const svg = teigiRef.current?.querySelector('svg'); if (!svg) return ''; const k = svg.cloneNode(true) as SVGElement; k.removeAttribute('class'); k.removeAttribute('style'); k.setAttribute('width', '292'); k.setAttribute('height', '292'); k.setAttribute('viewBox', '-13 -22 146 146'); k.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); return k.outerHTML; };
   const daten = useRef<any>({});
-  daten.current = { fragen: frageListe, rekord: meine, ziele: kollegenZiele(progress, userKey), medaillen: MEDAILLEN, goldSchon: goldSchon(meinPr), aufgabeErledigt: meinPr._abAufgaben?.[heuteKey()] ? heuteKey() : '' };
+  daten.current = { wer: userKey, zieleDa: zieleDa(meinPr), fragen: frageListe, rekord: meine, ziele: kollegenZiele(progress, userKey), medaillen: MEDAILLEN, goldSchon: goldSchon(meinPr), aufgabeErledigt: meinPr._abAufgaben?.[heuteKey()] ? heuteKey() : '' };
   const onRekordRef = useRef(onRekord); onRekordRef.current = onRekord;
   const aktionenRef = useRef(aktionen); aktionenRef.current = aktionen;
   // Version 268: Kollegen herausfordern (Auswahl der Kollegen)
@@ -53,6 +53,7 @@ export function AbschaltenSeite({ progress, userKey, fragen, onRekord, onBack, a
       if (d.typ === 'lt-abschalten-ende' && abschaltenSpiel(d.key)) onRekordRef.current(d.key, Number(d.punkte) || 0);
       if (d.typ === 'lt-abschalten-gold' && abschaltenSpiel(d.key)) aktionenRef.current?.onGold(d.key);
       if (d.typ === 'lt-abschalten-aufgabe' && typeof d.tag === 'string' && typeof d.id === 'string') aktionenRef.current?.onAufgabe(d.tag, d.id);
+      if (d.typ === 'lt-abschalten-ziel' && abschaltenSpiel(d.key)) aktionenRef.current?.onZiel(d.key, Number(d.nr));
       // Version 282: während der Runde liegt das Spielfeld groß und mittig über allem (im Spiel kann man die Seite nicht schieben)
       if (d.typ === 'lt-abschalten-start') setGross(true);
       if (d.typ === 'lt-abschalten-stopp') { setGross(false); window.setTimeout(() => rahmen.current?.scrollIntoView({ block: 'center' }), 30); }
@@ -73,6 +74,7 @@ export function AbschaltenSeite({ progress, userKey, fragen, onRekord, onBack, a
 .lt-abschalten-rahmen{display:block;width:min(100%, 420px, calc((100dvh - 150px) * .75));min-width:min(100%, 300px);aspect-ratio:3/4;margin:0 auto;border:none;border-radius:24px;background:#2A1A10;box-shadow:0 24px 50px -24px rgba(31,20,12,.75),0 0 0 4px #3A2010,0 0 0 6px #C98A00}
 @media (min-width:700px){.lt-abschalten-rahmen{width:min(100%, 660px, calc((100dvh - 120px) * .75))}}
 .lt-abschalten-rahmen.gross{position:fixed;z-index:1201;left:50%;top:50%;transform:translate(-50%,-50%);width:min(100vw, calc(100dvh * .75), 760px);min-width:0;margin:0;border-radius:16px;box-shadow:0 0 0 3px #3A2010}
+@media (max-aspect-ratio:3/4){.lt-abschalten-rahmen.gross{aspect-ratio:auto;height:min(100dvh, calc(min(100vw, 760px) * 2.3));border-radius:0;box-shadow:none}}
 .lt-abschalten-dunkel{position:fixed;inset:0;z-index:1200;background:#1A0F08}
 .lt-abschalten-umschalter{display:inline-flex;gap:4px;padding:4px;border-radius:999px;background:rgba(75,42,20,.08);align-self:flex-start}
 .lt-abschalten-umschalter button{min-height:36px;padding:0 14px;border-radius:999px;border:none;background:transparent;font-weight:700;font-size:14px;cursor:pointer;color:inherit}
@@ -134,13 +136,14 @@ export function AbschaltenSeite({ progress, userKey, fragen, onRekord, onBack, a
         ))}
       </section>
       <details className="lt-sammlung" style={{ ...cardStyle, display: 'flex', flexDirection: 'column', gap: '10px' }}>
-        <summary style={{ cursor: 'pointer', fontFamily: TH.serif, fontSize: '22px', lineHeight: 1.2 }}>Meine Sammlung <span style={{ fontFamily: 'inherit', fontSize: '15px', color: TH.muted }}>({Object.keys(GOLD_SACHEN).filter((k) => Number(meinPr._abGold?.[k]) > 0).length} von 6 Goldstücken, {Object.keys(meinPr._abAufgaben || {}).length} Tagesaufgaben)</span></summary>
-        <div style={{ fontSize: '15px', color: TH.muted, marginTop: '8px' }}>Medaillen und Goldstücke je Spiel.{aufgabenSerie(meinPr) > 1 ? ` Tagesaufgaben ${aufgabenSerie(meinPr)} Tage in Folge geschafft.` : ''}</div>
+        <summary style={{ cursor: 'pointer', fontFamily: TH.serif, fontSize: '22px', lineHeight: 1.2 }}>Meine Sammlung <span style={{ fontFamily: 'inherit', fontSize: '15px', color: TH.muted }}>({Object.keys(GOLD_SACHEN).filter((k) => Number(meinPr._abGold?.[k]) > 0).length} von 6 Goldstücken, {zieleAnzahl(meinPr)} von 36 Zielen, {Object.keys(meinPr._abAufgaben || {}).length} Tagesaufgaben)</span></summary>
+        <div style={{ fontSize: '15px', color: TH.muted, marginTop: '8px' }}>Medaillen, Ziele und Goldstücke je Spiel.{aufgabenSerie(meinPr) > 1 ? ` Tagesaufgaben ${aufgabenSerie(meinPr)} Tage in Folge geschafft.` : ''}</div>
         <div className="lt-sammlung-raster" style={{ marginTop: '8px' }}>
           {ABSCHALTEN_SPIELE.map((sp) => { const r = meine[sp.key] || 0, m = medaille(sp.key, r), g = GOLD_SACHEN[sp.key], hat = Number(meinPr._abGold?.[sp.key]) > 0; return (
             <div key={sp.key} className="lt-sammlung-feld" style={{ padding: '10px 12px', borderRadius: '14px', backgroundColor: dc('#FFFBF2'), border: '1.5px solid #EADBC0', display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '14px' }}>
               <strong style={{ fontSize: '15px' }}>{sp.titel}</strong>
               <span style={{ color: m ? '#8A5A0A' : TH.muted, fontWeight: 700 }}>{m ? `${MEDAILLE_NAMEN[m]}-Medaille` : 'Noch keine Medaille'}</span>
+              <span style={{ color: zieleAnzahl(meinPr, sp.key) ? '#8A5A0A' : TH.muted }}>{zieleAnzahl(meinPr, sp.key)} von 6 Zielen</span>
               <span style={{ color: hat ? '#2F7A3A' : TH.muted }}>{hat ? `${g.ding} gefunden: ${g.sache}` : `${g.ding}: noch nicht gefunden`}</span>
             </div>
           ); })}

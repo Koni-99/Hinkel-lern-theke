@@ -156,8 +156,8 @@ function sz_statisch(K){
 // Fertig gemalte Karten merken (Hintergrund und kleine Vorschau)
 let sz_bg = null, sz_bgKarte = null, sz_vorschau = {};
 function sz_hintergrund(K, klein){
-  const alt = SZ_K; SZ_K = K; x.save(); x.setTransform(SKAL, 0, 0, c.height / H, 0, 0); sz_statisch(K); x.restore(); SZ_K = alt;
-  const b = document.createElement('canvas'); b.width = klein ? Math.round(150 * SKAL) : c.width; b.height = klein ? Math.round(128 * SKAL) : c.height;
-  const g = b.getContext('2d'); if (klein) g.drawImage(c, 0, c.height * SZ_OBEN / H, c.width, c.height * 307 / H, 0, 0, b.width, b.height); else g.drawImage(c, 0, 0);
-  return b;
+  const alt = SZ_K; SZ_K = K; x.save(); x.setTransform(SKAL, 0, 0, FELD_PX / H, 0, 0); sz_statisch(K); x.restore(); SZ_K = alt;
+  const b = document.createElement('canvas'); b.width = klein ? Math.round(150 * SKAL) : c.width; b.height = klein ? Math.round(128 * SKAL) : FELD_PX;
+  const g = b.getContext('2d'); if (klein) g.drawImage(c, 0, FELD_PX * SZ_OBEN / H, c.width, FELD_PX * 307 / H, 0, 0, b.width, b.height); else g.drawImage(c, 0, 0);
+  GEBACKEN = true; return b;
 }

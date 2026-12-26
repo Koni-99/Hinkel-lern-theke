@@ -74,7 +74,7 @@ SPIELE.chaos = {
     if (!this.hand) { this.melden('Nimm zuerst einen Teig aus einer Kiste', 2.2); this.glasT[b] = .4; return; }
     if (!CH_SORTEN[this.hand.s].mit.includes(b)) { schwebText('Passt nicht dazu', 180, CH_BANK_Y + 8, '#A5551A', 15); brumm(30); return; }
     if (this.hand.b === b) return;
-    this.hand.b = b; this.hand.t = 0; this.glasT[b] = 1; this.gelernt[b] = true; brumm(14);
+    if (!this.gelernt[b] && !this.zug && this.tag > 2) this.melden('Geht auch: Teig ziehen und kurz übers Glas halten', 4); this.hand.b = b; this.hand.t = 0; this.glasT[b] = 1; this.gelernt[b] = true; brumm(14);
     const z = this.zug && this.zug.bewegt ? this.zug : { x: 53, y: CH_BANK_Y + 24 };
     if (b === 3) teilchen(z.x, z.y - 6, { n: 6, form: 'krume', farben: ['#FFF3D6', '#F0DDB6'], tempo: 70 }); else teilchen(z.x, z.y - 22, { n: 12, farben: b === 1 ? ['#2B2D42', '#5B6078'] : b === 2 ? ['#8FB04A', '#5F7F2A'] : ['#FFFFFF', '#F3E3EE'], tempo: 45, groesse: [1.4, 2.6], schwer: 260, leben: [.3, .6] });
   },
@@ -236,27 +236,31 @@ SPIELE.chaos = {
   bonWeg(){
     if (this.phase !== 'abschluss') return;
     if (this.gem && this.tag >= 7) { this.phase = 'fertig'; ende(this.aktuellePunkte(), `Eine gemütliche Woche gebacken, ${this.serviert} Kunden bedient, ${this.sterne} Sterne geholt.`); return; }
-    this.phase = 'zwischen'; const weiter = () => { this.phase = 'laden'; this.phaseT = 0; FX.texte = []; };
+    this.phase = 'zwischen'; const weiter = () => { this.phase = 'laden'; this.phaseT = 0; FX.texte = []; standSpeichern(); };
     if (this.tag % 2) frage((ok) => { if (ok) { this.punkte += 25; this.kasse += 25; schwebText('+25 Geld', W / 2, 240, F.gruen, 24); teilchen(W / 2, 240, { n: 24, form: 'stern' }); } weiter(); });
     else if (!karten(kartenAuswahl(CH_VERB, this.verb, (k) => !this.gem || !['geduld', 'leben', 'ruhig'].includes(k)), 'Geschenk des Tages', (k) => { this.karteNehmen(k); weiter(); })) weiter();
   },
   karteNehmen(k){ this.verb[k]++; if (k === 'leben') { this.maxLeben++; this.leben++; } },
   /** Lohnt sich als Nächstes: das Günstigste, mit Vorliebe für Öfen */
   kaufTipp(){ const geht = CH_REIHE.filter((k) => this.einr[k] < CH_EINR[k].p.length && this.kasse >= CH_EINR[k].p[this.einr[k]]); return geht.includes('ofen') ? 'ofen' : geht.includes('blech') ? 'blech' : geht.sort((a, b) => CH_EINR[a].p[this.einr[a]] - CH_EINR[b].p[this.einr[b]])[0] || null; },
-  kaufen(k){ const d = CH_EINR[k], st = this.einr[k]; if (st >= d.p.length || this.kasse < d.p[st]) return false; this.kasse -= d.p[st]; this.einr[k]++; this.kaufT = 1; this.kaufK = k; return true; },
+  kaufen(k){ const d = CH_EINR[k], st = this.einr[k]; if (st >= d.p.length || this.kasse < d.p[st]) return false; this.kasse -= d.p[st]; this.einr[k]++; this.kaufT = 1; this.kaufK = k; standSpeichern(); return true; },
   ladenTipp(p){
     if (this.phaseT < .35) return;
     for (let i = 0; i < CH_REIHE.length; i++) { const r = ch_kachel(i); if (this.in(p, r, 1)) { const k = CH_REIHE[i]; if (this.kaufen(k)) { brumm(30); schwebText('Gekauft!', r.x + r.w / 2, r.y + 20, F.gruen, 18); teilchen(r.x + 29, r.y + 30, { n: 22, form: 'stern', tempo: 170 }); } else brumm(12); return; } }
     if (this.in(p, CH_WEITER, 4)) this.naechsterTag();
   },
-  naechsterTag(){ this.tag++; this.leben = Math.min(this.maxLeben, this.leben + 1); this.tagBeginnen(); },
+  naechsterTag(){ this.tag++; this.leben = Math.min(this.maxLeben, this.leben + 1); this.tagBeginnen(); standSpeichern(); },
+  // ── Später weiterspielen (Version 299): Stand vom Einkauf oder vom Beginn des Tages ──
+  sichern(){ const o = {}; for (const k of ['punkte', 'kasse', 'leben', 'maxLeben', 'tag', 'serviert', 'sterne', 'perfekt', 'einr', 'verb', 'phase', 'artGesehen', 'gelernt', 'stamm', 'schwung']) o[k] = this[k]; return o; },
+  standText(){ return `Tag ${this.phase === 'laden' ? this.tag + 1 : this.tag}, ${this.aktuellePunkte().toLocaleString('de-DE')} Punkte`; },
+  laden(d){ const ph = d.phase; Object.assign(this, d); this.tagBeginnen(); if (ph === 'laden') { this.phase = 'laden'; this.phaseT = 0; this.banner = 0; this.kunden = []; this.ablage = []; } },
 
   // ── Malen ──
   hintergrund(){
-    const schl = [c.width, c.height, ch_plaetze, ch_ablN, ch_sortZahl, this.einr.ofen, this.einr.deko, this.einr.umluft, this.einr.glas].join('/');
+    const schl = [c.width, FELD_PX, ch_plaetze, ch_ablN, ch_sortZahl, this.einr.ofen, this.einr.deko, this.einr.umluft, this.einr.glas].join('/');
     if (!ch_bg || ch_bgSchl !== schl) {
-      x.save(); x.setTransform(SKAL, 0, 0, c.height / H, 0, 0); ch_festMalen(this.einr); ch_festTheke(this.einr);
-      ch_bg = document.createElement('canvas'); ch_bg.width = c.width; ch_bg.height = c.height; ch_bg.getContext('2d').drawImage(c, 0, 0); ch_bgSchl = schl; x.restore();
+      x.save(); x.setTransform(SKAL, 0, 0, FELD_PX / H, 0, 0); ch_festMalen(this.einr); ch_festTheke(this.einr);
+      ch_bg = document.createElement('canvas'); ch_bg.width = c.width; ch_bg.height = FELD_PX; ch_bg.getContext('2d').drawImage(c, 0, 0); ch_bgSchl = schl; x.restore(); GEBACKEN = true;
     }
     x.drawImage(ch_bg, 0, 0, W, H);
   },
@@ -289,7 +293,7 @@ SPIELE.chaos = {
     if (this.gold && !this.gold.weg) { const g = this.gold; goldGlanz(g.x, g.y, 22, zeit); x.save(); x.translate(g.x, g.y); x.rotate(Math.sin(zeit * 4) * .25); ch_goldBrezel(.95 + Math.sin(zeit * 6) * .05); x.restore(); }
     if (this.banner > 0 && laeuft && this.phase === 'spiel') this.bannerMalen();
     if (this.phase === 'abschluss' || this.phase === 'fertig') ch_bonMalen(this, zeit);
-    if (this.phase === 'zwischen') { x.fillStyle = 'rgba(38,18,6,.9)'; x.fillRect(0, 0, W, H); }
+    if (this.phase === 'zwischen') { x.fillStyle = 'rgba(38,18,6,.9)'; VOLL(); }
     if (this.phase === 'laden') ch_ladenMalen(this, zeit);
   },
   pfeil(px, py, zeit){ const b = Math.abs(Math.sin(zeit * 5)) * 7; x.save(); x.translate(px, py - b); x.fillStyle = '#FFC72C'; x.strokeStyle = '#4B2A14'; x.lineWidth = 2.5; x.lineJoin = 'round'; x.beginPath(); x.moveTo(0, 14); x.lineTo(-12, 0); x.lineTo(-5, 0); x.lineTo(-5, -13); x.lineTo(5, -13); x.lineTo(5, 0); x.lineTo(12, 0); x.closePath(); x.stroke(); x.fill(); x.restore(); },

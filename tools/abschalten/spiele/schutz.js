@@ -224,11 +224,19 @@ SPIELE.schutz = {
     for (const k of this.koerner) k.t += dt / .6; this.koerner = this.koerner.filter((k) => k.t < 1);
     if (this.vorbei) { this.vorbei += dt; if (this.vorbei > 1.1 && laeuft) ende(this.aktuellePunkte(), `${SZ_K.name}: ${this.fertigBis} ${this.fertigBis === 1 ? 'Welle' : 'Wellen'} geschafft, ${this.besiegt} Schädlinge vertrieben.`); return; }
     if (!this.gold && goldKommt() && this.zeit > this.goldZeit) { const d = zufall(160, SZ_K.laengen[0] - 220), p = sz_punktAuf(d); this.gold = { d, t: 0, dauer: 6, x: p.x, y: p.y, weg: false }; goldErschienen(); }
+    if (this.pause > 0 && this.welle && !this.tiere.length && (this.sichT = (this.sichT || 0) - dt) < 0) { this.sichT = 1; standSpeichern(); }
     if (this.gold) { const g = this.gold; g.t += dt; g.d += 14 * dt; const p = sz_punktAuf(g.d); if (p) { g.x = p.x; g.y = p.y - 6 - Math.abs(Math.sin(g.t * 3)) * 8; } if (g.t > g.dauer) g.weg = true; }
     if (this.frageT > 0 && !this.kartenNr) { this.frageT -= dt; if (this.frageT <= 0) frage((ok) => { if (ok && laeuft) { this.geld += 40; this.punkte += 30; schwebText('+40 Körner', W / 2, 240, '#C98A00', 22); teilchen(W / 2, 240, { n: 20, form: 'stern' }); } }); }
     for (let i = 0; i < this.speed && !this.vorbei; i++) this.schritt(dt);
     if (this.kartenNr > 0 && !kartenOffen && !frageOffen && !this.vorbei) { this.kartenNr--; this.finger = null; karten(kartenAuswahl(SZ_VERB, this.verb), 'Powerup fürs Lager', (k) => { this.verb[k] = (this.verb[k] || 0) + 1; if (k === 'lager') { this.lager += 6; this.lagerMax += 6; } this.rechnen(); }); }
     setHud([{ icon: 'flagge', text: this.welle > SZ_ZIEL ? `Nacht ${this.welle - SZ_ZIEL}` : `Welle ${Math.max(1, this.welle)}/${SZ_ZIEL}` }, { icon: 'korn', text: `${this.geld}<span style="display:inline-flex;align-items:center;gap:3px;margin-left:9px"><i class="herz">${ICON.herz}</i>${Math.max(0, this.lager)}</span>` }]);
+  },
+  // ── Später weiterspielen (Version 299): Stand zwischen zwei Wellen ──
+  sichern(){ const o = { karte: SZ_KARTEN.indexOf(SZ_K), fallen: this.fallen.map((f) => ({ art: f.art, x: f.x, y: f.y, a: f.a, b: f.b, wert: f.wert, wahl: f.wahl, treffer: Math.round(f.treffer) })) }; for (const k of ['geld', 'lager', 'lagerMax', 'welle', 'fertigBis', 'punkte', 'besiegt', 'xp', 'verb', 'kartenNr', 'gerettet', 'spurNr', 'gesagt', 'kraftCd', 'speed']) o[k] = this[k]; return o; },
+  standText(){ return `${SZ_K.name}, nach Welle ${this.fertigBis}`; },
+  laden(d){
+    const { karte, fallen, ...rest } = d; SZ_K = SZ_KARTEN[karte] || SZ_KARTEN[0]; sz_bg = null; this.wahl = null; Object.assign(this, rest); this.spots = null;
+    this.fallen = fallen.map((f) => ({ st: 1, cd: .3, ein: 0, rueck: 0, dreh: 0, timer: 3, ...f })); this.rechnen(); this.pause = this.pauseVon = 30; this.banner = 2; this.bannerText = 'Weiter geht es'; this.bannerSub = `Welle ${this.welle + 1} wartet`;
   },
   schritt(dt){
     this.uhr += dt; this.kraftCd = Math.max(0, this.kraftCd - dt);

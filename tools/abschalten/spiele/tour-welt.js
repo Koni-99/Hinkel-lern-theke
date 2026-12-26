@@ -258,10 +258,10 @@ function tour_alleBilder(){
 // ═══ Szene ═══
 function tour_himmel(hm, b, t){
   const y = tour_P(0, 0, TOUR_CAM.weit)[1] + 1, d = hm.dunkel, m = hm.morgen, n = Math.max(hm.regen, hm.schnee);
-  x.fillStyle = linear(0, 0, 0, y, [[0, '#5FB0EA'], [.6, '#A9DAF4'], [1, '#EAF6F6']]); x.fillRect(0, 0, W, y + 2);
-  if (m > .01) { x.globalAlpha = m; x.fillStyle = linear(0, 0, 0, y, [[0, '#7FA8D8'], [.55, '#FFC9A0'], [1, '#FFE9B8']]); x.fillRect(0, 0, W, y + 2); x.globalAlpha = 1; }
-  if (n > .01) { x.globalAlpha = n * .85; x.fillStyle = linear(0, 0, 0, y, [[0, '#8C9CAC'], [1, '#CBD5DC']]); x.fillRect(0, 0, W, y + 2); x.globalAlpha = 1; }
-  if (d > .01) { x.globalAlpha = d; x.fillStyle = linear(0, 0, 0, y, [[0, '#232B5E'], [.55, '#7A5290'], [1, '#F2A070']]); x.fillRect(0, 0, W, y + 2); x.globalAlpha = 1; }
+  x.fillStyle = linear(0, 0, 0, y, [[0, '#5FB0EA'], [.6, '#A9DAF4'], [1, '#EAF6F6']]); x.fillRect(0, -OBEN, W, y + 2 + OBEN);
+  if (m > .01) { x.globalAlpha = m; x.fillStyle = linear(0, 0, 0, y, [[0, '#7FA8D8'], [.55, '#FFC9A0'], [1, '#FFE9B8']]); x.fillRect(0, -OBEN, W, y + 2 + OBEN); x.globalAlpha = 1; }
+  if (n > .01) { x.globalAlpha = n * .85; x.fillStyle = linear(0, 0, 0, y, [[0, '#8C9CAC'], [1, '#CBD5DC']]); x.fillRect(0, -OBEN, W, y + 2 + OBEN); x.globalAlpha = 1; }
+  if (d > .01) { x.globalAlpha = d; x.fillStyle = linear(0, 0, 0, y, [[0, '#232B5E'], [.55, '#7A5290'], [1, '#F2A070']]); x.fillRect(0, -OBEN, W, y + 2 + OBEN); x.globalAlpha = 1; }
   // Sonne
   if (n < .5) { const sx = 250 - TOUR_CAM.bogen * 2, sy = 54 + d * 50 + m * 30; x.fillStyle = radial(sx, sy, 2, 60, [[0, `rgba(255,250,215,${1 - n})`], [.22, `rgba(255,240,170,${.9 - n * .8})`], [.3, 'rgba(255,235,160,.25)'], [1, 'rgba(255,235,160,0)']]); x.fillRect(sx - 60, sy - 60, 120, 120); }
   x.fillStyle = `rgba(255,255,255,${.75 - d * .4})`;

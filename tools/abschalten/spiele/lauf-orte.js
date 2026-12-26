@@ -216,7 +216,7 @@ function lauf_regal(ort, px, w, h){
 /** Teigi-Rausch: goldener Schein, Nachbilder und Tempostreifen */
 function lauf_rauschBild(px, fy, t, staerke){
   x.save(); x.globalAlpha = staerke;
-  x.fillStyle = linear(0, 0, 0, H, [[0, 'rgba(255,190,30,.30)'], [.5, 'rgba(255,215,90,.08)'], [1, 'rgba(255,190,30,.30)']]); x.fillRect(0, 0, W, H);
+  x.fillStyle = linear(0, 0, 0, H, [[0, 'rgba(255,190,30,.30)'], [.5, 'rgba(255,215,90,.08)'], [1, 'rgba(255,190,30,.30)']]); VOLL();
   x.strokeStyle = 'rgba(255,250,220,.7)'; x.lineCap = 'round';
   for (let i = 0; i < 12; i++) { const l = 40 + zufallFest(i) * 70, sy = 70 + zufallFest(i + 40) * 320, sx = W + 60 - ((t * (700 + zufallFest(i + 9) * 500) + i * 97) % (W + 180)); x.lineWidth = 1 + zufallFest(i + 5) * 2; x.beginPath(); x.moveTo(sx, sy); x.lineTo(sx + l, sy); x.stroke(); }
   for (let i = 4; i > 0; i--) { x.fillStyle = `rgba(255,199,44,${.26 - i * .045})`; x.beginPath(); x.ellipse(px - i * 15, fy + Math.sin(t * 16 + i) * 3, 27 - i * 3, 33 - i * 4, 0, 0, 7); x.fill(); }

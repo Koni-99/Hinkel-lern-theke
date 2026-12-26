@@ -14,7 +14,7 @@ const lauf_ortBei = (weg) => LAUF_ORTE[lauf_ortIndex(weg) % LAUF_ORTE.length];
 
 /** Zieht eine Ebene (Zeilen y0 bis y1) einmal auf die echte Leinwand und kopiert sie in eine eigene, höchstens doppelt aufgelöste Leinwand */
 function lauf_ebene(zeichnen, y0 = 0, y1 = H){
-  const s = Math.min(1, (W * 2) / c.width), ky = c.height / H;
+  const s = Math.min(1, (W * 2) / c.width), ky = FELD_PX / H;
   const l = document.createElement('canvas'); l.width = Math.round(c.width * s); l.height = Math.max(1, Math.round((y1 - y0) * ky * s));
   x.save(); x.setTransform(c.width / W, 0, 0, ky, 0, 0); x.clearRect(0, 0, W, H);
   zeichnen(); ohneSchatten(); x.restore();
@@ -316,7 +316,7 @@ function lauf_backen(){
     markt: { wand: [lauf_ebene(() => lauf_marktWand(0), 0, 396), lauf_ebene(() => lauf_marktWand(1), 0, 396)], mitte: lauf_ebene(lauf_marktMitte, 0, 392), boden: lauf_ebene(lauf_marktBoden, 392, H) },
     lager: { wand: [lauf_ebene(() => lauf_lagerWand(0), 0, 396), lauf_ebene(() => lauf_lagerWand(1), 0, 396)], mitte: lauf_ebene(lauf_lagerMitte, 0, 392), boden: lauf_ebene(lauf_lagerBoden, 392, H) },
   };
-  e.breite = c.width; e.hoehe = c.height;
+  e.breite = c.width; e.hoehe = FELD_PX; GEBACKEN = true;
 }
 /** Hintergrund eines Ortes, beschnitten auf x0 bis x1 */
 function lauf_ortMalen(ort, weg, x0, x1){
@@ -1039,7 +1039,7 @@ SPIELE.lauf = {
   },
 
   malen(t){
-    if (!LAUF_EBENEN.orte || LAUF_EBENEN.breite !== c.width || LAUF_EBENEN.hoehe !== c.height) lauf_backen();
+    if (!LAUF_EBENEN.orte || LAUF_EBENEN.breite !== c.width || LAUF_EBENEN.hoehe !== FELD_PX) lauf_backen();
     const weg = (this.weg || 0) + (this.rollen || 0);
     // Orte mit Parallaxe; am Torbogen geteilt
     const oi = lauf_ortIndex(weg), cur = LAUF_ORTE[oi % LAUF_ORTE.length], vor = LAUF_ORTE[(oi + LAUF_ORTE.length - 1) % LAUF_ORTE.length], nach = LAUF_ORTE[(oi + 1) % LAUF_ORTE.length];
@@ -1103,7 +1103,7 @@ SPIELE.lauf = {
     if (laeuft && this.tot < 0) this.anzeigen(t);
 
     // Vordergrund: Licht und Vignette
-    x.fillStyle = linear(0, 0, W, 0, [[0, 'rgba(255,240,200,.10)'], [.5, 'rgba(255,240,200,0)'], [1, 'rgba(60,30,10,.12)']]); x.fillRect(0, 0, W, H);
+    x.fillStyle = linear(0, 0, W, 0, [[0, 'rgba(255,240,200,.10)'], [.5, 'rgba(255,240,200,0)'], [1, 'rgba(60,30,10,.12)']]); VOLL();
     vignette(.32);
     if (this.ortBanner) {
       const b = this.ortBanner, a = Math.min(1, b.t * 4, (2.4 - b.t) * 2.5), sk = b.t < .3 ? ease.feder(b.t / .3) : 1;

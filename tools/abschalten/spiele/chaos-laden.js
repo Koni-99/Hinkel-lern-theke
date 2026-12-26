@@ -42,7 +42,7 @@ const ch_kachel = (i) => ({ x: 8 + (i % 2) * 174, y: 88 + Math.floor(i / 2) * 78
 const CH_WEITER = { x: 60, y: 420, w: 240, h: 48 };
 function ch_ladenMalen(S, zeit){
   const a = Math.min(1, S.phaseT * 4);
-  x.fillStyle = `rgba(38,18,6,${.95 * a})`; x.fillRect(0, 0, W, H); x.save(); x.globalAlpha = a;
+  x.fillStyle = `rgba(38,18,6,${.95 * a})`; VOLL(); x.save(); x.globalAlpha = a;
   text('Einkaufen', 12, 68, { gr: 23, farbe: '#FFE08A', schrift: 'Fraunces', ausr: 'left' });
   const kt = String(S.kasse); x.font = '800 18px "Plus Jakarta Sans", system-ui, sans-serif'; const kw = x.measureText(kt).width + 44; rr(W - 10 - kw, 54, kw, 28, 14); x.fillStyle = linear(0, 54, 0, 82, [[0, '#FFFBF2'], [1, '#FFE7B8']]); x.fill(); ch_muenze(W - 10 - kw + 16, 68, 9); text(kt, W - 22, 68.5, { gr: 18, farbe: F.braun, ausr: 'right', schat: false });
   const tipp = S.kaufTipp();
@@ -72,7 +72,7 @@ function ch_ladenMalen(S, zeit){
 /** Kassenbon am Feierabend */
 function ch_bonMalen(S, zeit){
   const T = S.phaseT, a = Math.min(1, T * 3), b = S.bon; if (!b) return;
-  x.fillStyle = `rgba(30,15,5,${.7 * a})`; x.fillRect(0, 0, W, H);
+  x.fillStyle = `rgba(30,15,5,${.7 * a})`; VOLL();
   const w = 236, h = 338, raus = ease.aus(klemm(T / .7, 0, 1)), px = W / 2 - w / 2, py = 76;
   // Drucker
   rr(px - 16, py - 20, w + 32, 26, 9); x.fillStyle = linear(0, py - 20, 0, py + 6, [[0, '#5A636D'], [1, '#262B31']]); x.fill(); rr(px - 4, py - 4, w + 8, 6, 3); x.fillStyle = '#0E1013'; x.fill(); x.fillStyle = '#5BE07A'; x.beginPath(); x.arc(px + w + 4, py - 12, 2.6, 0, 7); x.fill();

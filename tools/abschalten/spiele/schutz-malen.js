@@ -9,7 +9,7 @@ function sz_passtText(t, px, py, breite, opt){ x.font = `${opt.art || '800'} ${o
 function sz_preisSchild(px, py, preis, geht, farbe){ const t = String(preis), w = 21 + t.length * 6; rr(px - w / 2, py - 7.5, w, 15, 7.5); x.fillStyle = geht ? farbe || '#4B2A14' : '#8C7F70'; x.fill(); sz_kornIcon(px - w / 2 + 9, py, .62); text(t, px + 6, py + .5, { gr: 11, farbe: geht ? '#FFE9B0' : '#EFE6DA', schat: false }); }
 const SZ_MALEN = {
   malen(zeit){
-    if (!sz_bg || sz_bg.width !== c.width || sz_bg.height !== c.height || sz_bgKarte !== SZ_K) { sz_bg = sz_hintergrund(SZ_K); sz_bgKarte = SZ_K; }
+    if (!sz_bg || sz_bg.width !== c.width || sz_bg.height !== FELD_PX || sz_bgKarte !== SZ_K) { sz_bg = sz_hintergrund(SZ_K); sz_bgKarte = SZ_K; }
     if (this.wahl && laeuft) { this.wahlMalen(zeit); return; }
     x.drawImage(sz_bg, 0, 0, W, H); if (!this.fallen) return;
     if (this.pause > 0) this.pfeileMalen(zeit);

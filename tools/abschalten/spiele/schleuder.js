@@ -135,8 +135,8 @@ SPIELE.schleuder = {
   taste(k){ if (k === ' ' && this.fliegt()) this.tippen(); },
   // ── Teig-Brett unten links ──
   brettListe(){ return this.schlange.slice(this.fliegt() || this.zustand === 'fertig' ? 0 : 1); },
-  brettX(i){ return 24 + i * 25; },
-  brettIndex(px){ const n = Math.min(6, this.brettListe().length); if (!n) return -1; const i = Math.round((px - 24) / 25); return i < 0 || i >= n ? (px < 24 + n * 25 + 6 ? klemm(i, 0, n - 1) + 1 : -1) : i + 1; },
+  brettX(i){ return 25 + i * 31; },
+  brettIndex(px){ const n = Math.min(6, this.brettListe().length); if (!n) return -1; const i = Math.round((px - 25) / 31); return i < 0 || i >= n ? (px < 25 + n * 31 + 6 ? klemm(i, 0, n - 1) + 1 : -1) : i + 1; },
   teigTauschen(i){ const [s] = this.schlange.splice(i, 1); this.schlange.unshift(s); this.laden = 0; brumm(15); this.nameZeigen = { s, z: 1.8 }; },
   // ── Ablauf ──
   tick(dt){
@@ -309,7 +309,7 @@ SPIELE.schleuder = {
   miniForm(){ x.beginPath(); x.moveTo(-10, -5); x.lineTo(10, -5); x.lineTo(8, 6); x.lineTo(-8, 6); x.closePath(); x.fillStyle = linear(-10, 0, 10, 0, [[0, '#6E7782'], [.3, '#D3DAE0'], [1, '#69737D']]); x.fill(); x.strokeStyle = '#414A54'; x.lineWidth = 1; x.stroke(); x.fillStyle = '#EEF2F5'; rr(-12, -7, 24, 4, 2); x.fill(); x.stroke(); },
   malAuswahl(zeit){
     const t = ease.aus(Math.min(1, (this.auswahlZeit || 0) / .3)), seiten = this.auswahlSeiten(), sei = klemm(this.auswahlSeite || 0, 0, seiten - 1), k6 = sei % SCHL_KAPITEL.length;
-    x.fillStyle = `rgba(30,15,5,${.55 * t})`; x.fillRect(0, 0, W, H);
+    x.fillStyle = `rgba(30,15,5,${.55 * t})`; VOLL();
     x.save(); x.translate(0, (1 - t) * 30); x.globalAlpha = t;
     schatten(18, 8); x.fillStyle = linear(0, 76, 0, 470, [[0, '#FFFBF2'], [1, '#FFEFD0']]); rr(18, 78, 324, 390, 24); x.fill(); ohneSchatten(); x.strokeStyle = F.gold; x.lineWidth = 3; x.stroke();
     text(schl_kapitelName(sei), 180, 105, { gr: 19, farbe: F.braun, schrift: 'Fraunces' });
@@ -382,7 +382,7 @@ SPIELE.schleuder = {
   },
   kartenMalen(zeit){
     const a = Math.min(1, this.kartenT * 4);
-    x.fillStyle = `rgba(30,15,5,${.6 * a})`; x.fillRect(0, 0, W, H);
+    x.fillStyle = `rgba(30,15,5,${.6 * a})`; VOLL();
     x.globalAlpha = a;
     text('Powerup für die Runde', W / 2, 128, { gr: 22, farbe: '#FFE08A', schrift: 'Fraunces' });
     text('Wähle eine Karte, sie gilt bis zum Ende', W / 2, 152, { gr: 11.5, farbe: '#F5E6C8', art: '700' });
@@ -686,7 +686,7 @@ SPIELE.schleuder = {
     s.forEach((p, i) => { if (p[2]) { x.strokeStyle = `rgba(255,214,90,${a})`; x.lineWidth = 2.4; x.beginPath(); x.arc(p[0], p[1], 6, 0, 7); x.stroke(); return; } if (i % 2) return; x.fillStyle = `rgba(75,42,20,${a * .5})`; x.beginPath(); x.arc(p[0], p[1], 2.9, 0, 7); x.fill(); x.fillStyle = `rgba(255,252,244,${a})`; x.beginPath(); x.arc(p[0], p[1], 2, 0, 7); x.fill(); });
   },
   malBrett(zeit){
-    const l = this.brettListe(), n = Math.min(6, l.length), w = Math.max(60, n * 25 + 18);
+    const l = this.brettListe(), n = Math.min(6, l.length), w = Math.max(60, n * 31 + 18);
     x.fillStyle = 'rgba(30,15,5,.3)'; rr(8, 451, w + 2, 26, 9); x.fill(); holz(6, 447, w, 27, 8, '#D6A264', '#9A6634'); x.strokeStyle = 'rgba(70,38,12,.55)'; x.lineWidth = 1.2; rr(6, 447, w, 27, 8); x.stroke();
     if (!n) { text('leer', 6 + w / 2, 461, { gr: 11, farbe: '#5E381A', schat: false }); return; }
     for (let i = 0; i < n; i++) { const px = this.brettX(i), hu = Math.max(0, Math.sin(zeit * 2.4 - i * .7)) * 1.2; x.fillStyle = 'rgba(60,30,8,.3)'; x.beginPath(); x.ellipse(px, 469, 9, 2.4, 0, 0, 7); x.fill(); schl_teigMalen(l[i], px, 460 - hu, { r: l[i] === 'b' ? 8 : 9.5, wach: Math.sin(zeit * 1.3 + i * 2) > .97 ? .15 : 1 }); }

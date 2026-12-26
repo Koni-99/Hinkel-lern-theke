@@ -20,6 +20,8 @@ addEventListener('message', (e) => {
   if (d.ziele && typeof d.ziele === 'object') ZIELE = d.ziele;
   if (d.medaillen && typeof d.medaillen === 'object') MEDAILLEN = d.medaillen;
   if (d.teigiSvg) setTeigiSvg(d.teigiSvg, d.teigiSkala);
+  if (typeof d.wer === 'string') WER = d.wer;
+  zieleHolen(d.zieleDa);
   let neu = false;
   Object.entries(d.rekord || {}).forEach(([k, v]) => { if (Number(v) > rekordLesen(k)) { rekordSetzen(k, Number(v)); neu = true; } });
   if (!laeuft && !pausiert && !ueber.hidden && ueber.classList.contains('start')) zeigeStart();

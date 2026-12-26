@@ -1261,8 +1261,50 @@ async function offlineTests() {
     await click(h.page.getByRole('button', { name: 'Menü' }).first());
     await click(h.page.getByRole('menuitem', { name: 'So funktioniert die Lern-Theke' }).first()); await settle(h.page);
     const hilfe = await h.page.locator('main').evaluate((m) => m.textContent || '').catch(() => '');
-    ok('Hilfe erklärt Klebefalle, Katze, neue Lager und großes Spielfeld', /Klebefalle/.test(hilfe) && /zwei Wege/.test(hilfe) && /Mehlwolke/.test(hilfe) && /Stoßzeit/.test(hilfe) && /Goldene Serie/.test(hilfe) && /Rampen/.test(hilfe) && /Bäckerei-Katze/.test(hilfe) && /groß und mittig/.test(hilfe) && /immer schneller/.test(hilfe) && /Dreifach-Teig/.test(hilfe) && /Auffangnetz/.test(hilfe) && /Winterreifen/.test(hilfe) && /Dreifachsprung/.test(hilfe) && /Teigi-Rausch/.test(hilfe) && /Körner-Serie/.test(hilfe) && /Wochenmarkt/.test(hilfe) && /Kornspeicher/.test(hilfe) && /bis 18 Uhr/.test(hilfe) && /die neuesten oben/.test(hilfe) && /Wird aktualisiert/.test(hilfe) && !/Geister-Lauf/.test(hilfe));
+    ok('Hilfe erklärt Klebefalle, Katze, neue Lager und großes Spielfeld', /Weiterspielen/.test(hilfe) && /ganzen Bildschirm/.test(hilfe) && /sechs feste Ziele/.test(hilfe) && /Klebefalle/.test(hilfe) && /zwei Wege/.test(hilfe) && /Mehlwolke/.test(hilfe) && /Stoßzeit/.test(hilfe) && /Goldene Serie/.test(hilfe) && /Rampen/.test(hilfe) && /Bäckerei-Katze/.test(hilfe) && /groß und mittig/.test(hilfe) && /immer schneller/.test(hilfe) && /Dreifach-Teig/.test(hilfe) && /Auffangnetz/.test(hilfe) && /Winterreifen/.test(hilfe) && /Dreifachsprung/.test(hilfe) && /Teigi-Rausch/.test(hilfe) && /Körner-Serie/.test(hilfe) && /Wochenmarkt/.test(hilfe) && /Kornspeicher/.test(hilfe) && /bis 18 Uhr/.test(hilfe) && /die neuesten oben/.test(hilfe) && /Wird aktualisiert/.test(hilfe) && !/Geister-Lauf/.test(hilfe));
     await h.ctx.close();
+  }]);
+  // Version 299: Vollbild am Handy, später weiterspielen, Ziele, Texte nicht übereinander, Himmel im Stapler früher
+  teile.push(['Version 299: Vollbild, Weiterspielen, Ziele', async () => {
+    const d = await device({ user: 'Anna', viewport: { width: 390, height: 844 } });
+    await clearPopups(d.page);
+    await click(nav(d.page).nth(2)); await settle(d.page, 600);
+    const bereich = d.page.locator('.lt-spiele-abschalten');
+    for (let w = 0; w < 40 && !(await bereich.count()); w++) await sleep(100);
+    await click(bereich.locator('button', { hasText: 'Backstuben-Chaos' }).first()); await settle(d.page, 800);
+    const rahmen = d.page.frameLocator('iframe.lt-abschalten-rahmen');
+    let los = 0;
+    for (let w = 0; w < 80 && !los; w++) { los = await rahmen.locator('.ueber .los').count().catch(() => 0); if (!los) await sleep(100); }
+    ok('Startkarte zeigt das nächste Ziel', /Ziele 0 von 6:.*Verkaufe 30/s.test(await rahmen.locator('.ueber').innerText().catch(() => '')));
+    await rahmen.locator('.ueber .los').click();
+    const fr = d.page.frames().find((f) => /abschalten/.test(f.url()));
+    let box = null; for (let w = 0; w < 40; w++) { box = await d.page.locator('iframe.lt-abschalten-rahmen').boundingBox(); if (box && box.height > 800) break; await sleep(100); }
+    ok('Handy: Spiel füllt den ganzen Bildschirm', !!box && box.height >= 840 && box.width >= 388, JSON.stringify(box));
+    let rand = null; for (let w = 0; w < 40; w++) { rand = await fr.evaluate(() => { const p = (y) => [...x.getImageData(c.width / 2, y, 1, 1).data].slice(0, 3).reduce((a, b) => a + b, 0); return { oben: OBEN, unten: UNTEN, hell: p(20) > 0 && p(c.height - 20) > 0 }; }); if (rand.oben > 50) break; await sleep(100); }
+    ok('Vollbild: oben und unten geht die Welt weiter', rand.oben > 50 && rand.unten > 50 && rand.hell, JSON.stringify(rand));
+    // Tag 3 fertig, beim Einkauf aufhören
+    await fr.evaluate(() => { const s = spiel; s.tag = 3; s.punkte = 432; s.kasse = 500; s.phase = 'laden'; s.phaseT = 1; s.kaufen('ofen'); RUNDE_STAT.verkauft = 31; });
+    let zd = false; for (let w = 0; w < 40 && !zd; w++) { zd = await fr.evaluate(() => zielZahl('chaos') === 1); if (!zd) await sleep(100); }
+    ok('Ziel „Verkaufe 30 Backwaren“ geschafft', zd);
+    await fr.evaluate(() => { standSpeichern(); waehle('chaos'); });
+    const karte = await rahmen.locator('.ueber').innerText();
+    ok('Startkarte bietet „Weiterspielen“ mit Tag und Punkten an', /Weiterspielen/.test(karte) && /Tag 4, 432 Punkte/.test(karte) && /Neue Runde anfangen/.test(karte) && /Ziele 1 von 6/.test(karte), karte.slice(0, 200));
+    await rahmen.locator('.ueber .los').click();
+    const w1 = await fr.evaluate(() => ({ tag: spiel.tag, ofen: spiel.einr.ofen, phase: spiel.phase, punkte: spiel.punkte, laeuft, stat: RUNDE_STAT.verkauft }));
+    ok('Chaos geht beim Einkauf weiter, der gekaufte Ofen ist da', w1.tag === 3 && w1.ofen === 1 && w1.phase === 'laden' && w1.punkte === 432 && w1.laeuft && w1.stat >= 31, JSON.stringify(w1));
+    const r = await fr.evaluate(() => { const aus = {}; laeuft = false;
+      waehle('schutz'); starten(); const s = spiel; s.kartenWahl(1); s.geld = 900; const pl = []; for (let py = 100; py < 340 && pl.length < 2; py += 12) for (let px = 40; px < 320 && pl.length < 2; px += 12) if (s.passt(px, py)) { const f = s.aufstellen(['kleb', 'nudel', 'werfer', 'leucht', ...SZ_REIHE].find((a) => SZ_ARTEN[a] && s.frei(a) && s.geld >= s.preis(SZ_ARTEN[a].preis) && !s.voll(a)), px, py); if (f) pl.push(f); }
+      s.ausbauen(s.fallen.find((f) => SZ_ARTEN[f.art].wege), 0); s.welle = s.fertigBis = 6; s.lager = 13; s.pause = 9; s.tiere = []; standSpeichern(); const n = s.fallen.length, g = s.geld, st = s.fallen.map((f) => f.art + f.a).join();
+      waehle('schutz'); aus.stand = /nach Welle 6/.test(ueber.innerText); fortsetzen(); laeuft = false; aus.weiter = spiel.fallen.length === n && n === 2 && spiel.geld === g && spiel.lager === 13 && spiel.welle === 6 && !spiel.wahl && SZ_K === SZ_KARTEN[1] && spiel.fallen.map((f) => f.art + f.a).join() === st && spiel.fallen.every((f) => f.s);
+      laeuft = true; ende(100, 'x'); aus.weg = standLesen('schutz') === null;
+      waehle('stapler'); FX.texte = []; for (let i = 0; i < 5; i++) schwebText('Perfekt! +10', 180, 200); const ys = FX.texte.map((q) => q.y).sort((a, b) => a - b); aus.texte = ys.every((v, i) => !i || v - ys[i - 1] >= 16);
+      aus.himmel = stap_weltHoehe(100) === 100 && stap_weltHoehe(600) > 850 && stap_weltHoehe(1240) > 1700;
+      // jedes Ziel lässt sich in jedem Spiel ausrechnen; gemütlich zählt nicht
+      aus.ziele = Object.keys(SPIELE).every((k) => { waehle(k); SPIELE[k].start(); return ZIEL_LISTE[k].length === 6 && ZIEL_LISTE[k].every(([t, f]) => { const v = f(SPIELE[k], {}); return t.length < 40 && (v === undefined || Number.isFinite(Number(v))); }); });
+      waehle('lauf'); starten(); rundeGemuetlich = true; RUNDE_STAT.koerner = 99; zielePruefen(); aus.gemuetlich = zielZahl('lauf') === 0; rundeGemuetlich = false; laeuft = false; return aus; });
+    ok('Schädlinge gehen nach der Welle weiter; Rundenende löscht den Stand; Texte, Himmel und Ziele', Object.keys(r).length === 7 && Object.values(r).every((v) => v === true), JSON.stringify(r));
+    ok('Version 299: keine Fehler', d.errors.length === 0, d.errors[0]);
+    await d.ctx.close();
   }]);
   // Version 298: die anderen fünf Spiele neu (Chaos, Tour, Schädlinge, Schleuder, Stapler)
   teile.push(['Version 298: Abschalt-Spiele neu', async () => {

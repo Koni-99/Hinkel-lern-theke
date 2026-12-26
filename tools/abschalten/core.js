@@ -4,7 +4,33 @@ const W = 360, H = 480;
 const c = document.getElementById('c'), x = c.getContext('2d');
 const feld = document.getElementById('feld'), hud = document.getElementById('hud'), ueber = document.getElementById('ueber');
 let SKAL = 1;
-function groesse(){ const dpr = Math.min(2.5, devicePixelRatio || 1); c.width = Math.round(feld.clientWidth * dpr); c.height = Math.round(feld.clientHeight * dpr); SKAL = c.width / W; x.setTransform(SKAL, 0, 0, c.height / H, 0, 0); x.imageSmoothingQuality = 'high'; }
+// Version 299, Vollbild: Am Handy ist das Feld höher als 360 × 480. Das Spielfeld bleibt 0 bis H, darüber sind OBEN und darunter
+// UNTEN Einheiten zusätzlich sichtbar (y von -OBEN bis H + UNTEN). Jedes Spiel malt dort mit rand() seine Welt weiter.
+let OBEN = 0, UNTEN = 0, FELD_PX = 1;
+/** Ganze sichtbare Fläche füllen (auch die Ränder oben und unten) */
+const VOLL = () => x.fillRect(-12, -OBEN - 12, W + 24, H + OBEN + UNTEN + 24);
+/** Schärfe: ruckelt es auf einem älteren Handy, wird das Bild etwas gröber und dafür flüssig (Version 299) */
+let FEIN = 1; const bildZeit = { n: 0, summe: 0 };
+function flussPruefen(ms){
+  if (ms > 200) return; bildZeit.n++; bildZeit.summe += ms; if (bildZeit.n < 90) return;
+  const m = bildZeit.summe / bildZeit.n; bildZeit.n = bildZeit.summe = 0; if (m < 27 || FEIN < .6 || c.width / feld.clientWidth < 1.05) return; FEIN = FEIN > .9 ? .75 : .55; groesse();
+}
+function groesse(){ const dpr = Math.min(2.5, devicePixelRatio || 1) * FEIN; c.width = Math.round(feld.clientWidth * dpr); c.height = Math.round(feld.clientHeight * dpr); SKAL = c.width / W;
+  FELD_PX = Math.min(c.height, Math.round(H * SKAL)); const mehr = Math.max(0, c.height - FELD_PX) / SKAL; OBEN = mehr < 3 ? 0 : Math.round(mehr * .46); UNTEN = mehr < 3 ? 0 : mehr - OBEN;
+  x.setTransform(SKAL, 0, 0, FELD_PX / H, 0, OBEN * SKAL); x.imageSmoothingQuality = 'high'; RAND_BILD = {};
+  feld.style.setProperty('--oben', `${OBEN * feld.clientWidth / W}px`); feld.style.setProperty('--unten', `${UNTEN * feld.clientWidth / W}px`); }
+/** Einmal gemaltes Bild für den Rand, y0 bis y1 (sichtbare Einheiten); wird bei neuer Größe neu gemalt */
+let RAND_BILD = {}, GEBACKEN = false;
+function randBild(key, y0, y1, malen){
+  if (y1 - y0 < 1) return; let b = RAND_BILD[key];
+  if (!b) { // einmal auf die echte Leinwand malen (dann gehen alle Zeichen-Hilfen) und ausschneiden
+    const py = Math.max(0, Math.round((y0 + OBEN) * SKAL)), ph = Math.min(c.height, Math.ceil((y1 + OBEN) * SKAL)) - py;
+    x.save(); x.resetTransform(); x.beginPath(); x.rect(0, py, c.width, ph); x.setTransform(SKAL, 0, 0, SKAL, 0, OBEN * SKAL); malen(y0, y1); ohneSchatten(); x.restore();
+    b = document.createElement('canvas'); b.width = c.width; b.height = ph; b.getContext('2d').drawImage(c, 0, py, c.width, ph, 0, 0, c.width, ph); b.y0 = py / SKAL - OBEN; b.hh = ph / SKAL; RAND_BILD[key] = b;
+  }
+  x.drawImage(b, 0, b.y0, W, b.hh);
+}
+
 addEventListener('resize', groesse);
 const ohneBewegung = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -44,7 +70,7 @@ function holz(px, py, w, h, r = 6, hell = F.holz, dunkel = F.holzDunkel){
   x.fillStyle = 'rgba(255,255,255,.18)'; x.fillRect(px, py, w, 2); x.restore();
 }
 /** Weiche Vignette über das ganze Bild */
-function vignette(a = .28){ x.fillStyle = radial(W / 2, H / 2, H * .35, H * .8, [[0, 'rgba(30,15,5,0)'], [1, `rgba(30,15,5,${a})`]]); x.fillRect(0, 0, W, H); }
+function vignette(a = .28){ x.fillStyle = radial(W / 2, H / 2, H * .35, H * .8 + OBEN * .7, [[0, 'rgba(30,15,5,0)'], [1, `rgba(30,15,5,${a})`]]); VOLL(); }
 /** Lichtkegel von oben (Backstuben-Lampe) */
 function lampe(px, py, breite, a = .22){ x.fillStyle = linear(0, py, 0, py + 260, [[0, `rgba(255,236,180,${a})`], [1, 'rgba(255,236,180,0)']]); x.beginPath(); x.moveTo(px - 14, py); x.lineTo(px + 14, py); x.lineTo(px + breite, py + 260); x.lineTo(px - breite, py + 260); x.closePath(); x.fill(); }
 
@@ -118,7 +144,12 @@ function teilchen(px, py, { n = 14, farben = ['#FFC72C', '#FFF1B8', '#E0A526'], 
   for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, v = tempo * zufall(.3, 1); FX.teile.push({ x: px, y: py, vx: Math.cos(a) * v, vy: Math.sin(a) * v - oben, g: schwer, r: zufall(groesse[0], groesse[1]), f: farben[i % farben.length], t: 0, l: zufall(leben[0], leben[1]), rot: Math.random() * 6, vr: zufall(-8, 8), form }); }
 }
 function mehlWolke(px, py, n = 10){ teilchen(px, py, { n, farben: ['rgba(255,250,240,.9)', 'rgba(255,245,225,.7)'], tempo: 60, groesse: [4, 10], schwer: -30, leben: [.5, 1.1] }); }
-function schwebText(t, px, py, farbe = F.gruen, gr = 20){ FX.texte.push({ t, x: px, y: py, f: farbe, gr, z: 0 }); }
+function schwebText(t, px, py, farbe = F.gruen, gr = 20){
+  // nicht aufeinander: neuer Text rückt über (oder unter) frische Texte in der Nähe (Version 299)
+  const breit = (q, g) => q.length * g * .29, hoch = (s) => s.y - ease.aus(s.z) * 40, frei = (y) => !FX.texte.some((s) => s.z < .6 && Math.abs(s.x - px) < breit(s.t, s.gr) + breit(t, gr) && Math.abs(hoch(s) - y) < (s.gr + gr) * .56);
+  if (!frei(py)) for (let d = 8; d <= 130; d += 8) { if (py - d > 60 && frei(py - d)) { py -= d; break; } if (py + d < 400 && frei(py + d)) { py += d; break; } }
+  if (FX.texte.length > 6) FX.texte.shift();
+  FX.texte.push({ t, x: px, y: py, f: farbe, gr, z: 0 }); }
 function wackeln(m = 6){ if (!ohneBewegung) FX.wackel = Math.max(FX.wackel, m); }
 function blitz(a = .5, farbe = '255,255,255'){ FX.blitz = a; FX.blitzFarbe = farbe; }
 function fxTick(dt){
@@ -131,7 +162,7 @@ function fxMalen(){
   for (const p of FX.teile) { const a = 1 - p.t / p.l; x.globalAlpha = a; x.fillStyle = p.f; if (p.form === 'stern') { x.save(); x.translate(p.x, p.y); x.rotate(p.rot); x.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? p.r * .45 : p.r; x.lineTo(Math.cos(i * Math.PI / 5) * r, Math.sin(i * Math.PI / 5) * r); } x.fill(); x.restore(); } else if (p.form === 'krume') { x.save(); x.translate(p.x, p.y); x.rotate(p.rot); x.fillRect(-p.r / 2, -p.r / 3, p.r, p.r * .66); x.restore(); } else { x.beginPath(); x.arc(p.x, p.y, p.r * (.5 + a * .5), 0, 7); x.fill(); } }
   x.globalAlpha = 1;
   for (const s of FX.texte) { const t = s.z, sk = t < .15 ? ease.feder(t / .15) : 1; x.save(); x.globalAlpha = t > .7 ? (1 - t) / .3 : 1; x.translate(s.x, s.y - ease.aus(t) * 40); x.scale(sk, sk); x.font = `800 ${s.gr}px "Plus Jakarta Sans", system-ui, sans-serif`; /* nie über den Rand */ const hb = x.measureText(s.t).width / 2 + 6; if (hb < W / 2) x.translate((Math.min(W - hb, Math.max(hb, s.x)) - s.x) / Math.max(.1, sk), 0); x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 4; x.strokeStyle = 'rgba(255,251,242,.95)'; x.strokeText(s.t, 0, 0); x.fillStyle = s.f; x.fillText(s.t, 0, 0); x.restore(); }
-  if (FX.blitz > 0) { x.fillStyle = `rgba(${FX.blitzFarbe},${FX.blitz})`; x.fillRect(0, 0, W, H); }
+  if (FX.blitz > 0) { x.fillStyle = `rgba(${FX.blitzFarbe},${FX.blitz})`; VOLL(); }
 }
 
 // ── Leichte Fragen (in der App: zufällig aus den leichten Quizfragen) ──
@@ -164,7 +195,7 @@ function kartenAuswahl(defs, verb, erlaubt = () => true){
 function kartenMalen(zeit){
   const K = kartenOffen; if (!K) return;
   const a = Math.min(1, K.t * 4);
-  x.save(); x.fillStyle = `rgba(30,15,5,${.6 * a})`; x.fillRect(0, 0, W, H);
+  x.save(); x.fillStyle = `rgba(30,15,5,${.6 * a})`; VOLL();
   x.globalAlpha = a; text(K.titel, W / 2, 128, { gr: 22, farbe: '#FFE08A', schrift: 'Fraunces' }); text('Wähle eine Karte, sie gilt bis zum Ende', W / 2, 152, { gr: 11.5, farbe: '#F5E6C8', art: '700' }); x.globalAlpha = 1;
   K.liste.forEach((d, j) => {
     const r = kartenRect(j), t = klemm((K.t - j * .12) * 3, 0, 1), s = ease.feder(t), gew = K.gew === d, weg = K.gew && !gew;
@@ -260,7 +291,7 @@ function zielTick(p){
 function zielMalen(){
   if (!laeuft || rundeGemuetlich || !spiel.aktuellePunkte) return;
   const z = naechstesZiel(spiel.aktuellePunkte()); if (!z) return;
-  const t = `Nächstes Ziel: ${z.name} ${z.punkte.toLocaleString('de-DE')}`;
+  const t = `Als Nächstes: ${z.name} ${z.punkte.toLocaleString('de-DE')}`;
   x.font = '700 11.5px "Plus Jakarta Sans", system-ui, sans-serif'; const w = x.measureText(t).width + 18;
   x.globalAlpha = .9; rr(W / 2 - w / 2, 46, w, 20, 10); x.fillStyle = 'rgba(43,23,10,.62)'; x.fill(); x.globalAlpha = 1;
   x.fillStyle = '#FFE9B0'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, W / 2, 56.5);
@@ -270,12 +301,12 @@ function zielMalen(){
 const SPIELE = {};
 let spiel = null, laeuft = false, last = 0, startZeit = 0, runde = 0, pausiert = false, spielZeit = 0;
 function schleife(t){
-  const dt = Math.min(0.04, (t - last) / 1000 || 0); last = t;
+  const dt = Math.min(0.04, (t - last) / 1000 || 0); if (laeuft && !pausiert) flussPruefen(t - last); last = t;
   if (kartenOffen && !pausiert) kartenTick(dt);
-  if (laeuft && !frageOffen && !pausiert && !kartenOffen) { spielZeit += dt; spiel.tick(dt * sanftFaktor()); if (laeuft && spiel.aktuellePunkte) zielTick(spiel.aktuellePunkte()); }
+  if (laeuft && !frageOffen && !pausiert && !kartenOffen) { spielZeit += dt; spiel.tick(dt * sanftFaktor()); if (laeuft) zieleTick(dt); if (laeuft && spiel.aktuellePunkte) zielTick(spiel.aktuellePunkte()); }
   if (!frageOffen && !pausiert) fxTick(dt);
   x.save(); if (FX.wackel > 0 && !pausiert) x.translate(zufall(-FX.wackel, FX.wackel), zufall(-FX.wackel, FX.wackel));
-  spiel.malen(t / 1000); fxMalen(); zielMalen(); x.restore(); if (kartenOffen) kartenMalen(t / 1000);
+  GEBACKEN = false; if (OBEN) spiel.rand?.(t / 1000); spiel.malen(t / 1000); if (GEBACKEN && OBEN) { RAND_BILD = {}; spiel.rand?.(t / 1000); spiel.malen(t / 1000); } fxMalen(); zielMalen(); x.restore(); if (kartenOffen) kartenMalen(t / 1000);
   pauseKnopf.hidden = !laeuft || frageOffen || pausiert;
   requestAnimationFrame(schleife);
 }
@@ -297,7 +328,7 @@ pauseKnopf.className = 'pause-knopf'; pauseKnopf.type = 'button'; pauseKnopf.set
 pauseKnopf.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1.2" fill="currentColor"/></svg>';
 feld.appendChild(pauseKnopf);
 const pauseStil = document.createElement('style');
-pauseStil.textContent = '.pause-knopf{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:3;width:36px;height:36px;border-radius:50%;border:none;display:flex;align-items:center;justify-content:center;background:rgba(43,23,10,.55);color:#FFE9B0;cursor:pointer;box-shadow:0 4px 10px -4px rgba(0,0,0,.5)}.pause-knopf:active{transform:translateX(-50%) scale(.92)}'
+pauseStil.textContent = '.pause-knopf{position:absolute;left:50%;top:calc(10px + var(--oben,0px));transform:translateX(-50%);z-index:3;width:36px;height:36px;border-radius:50%;border:none;display:flex;align-items:center;justify-content:center;background:rgba(43,23,10,.55);color:#FFE9B0;cursor:pointer;box-shadow:0 4px 10px -4px rgba(0,0,0,.5)}.pause-knopf:active{transform:translateX(-50%) scale(.92)}'
   + '.schalter{display:flex;align-items:center;gap:10px;width:100%;padding:5px 12px;border-radius:12px;border:2px solid #EADBC0;background:#FFFFFF;cursor:pointer;text-align:left;font:700 14px var(--text);color:#2B170A}.schalter .spur{flex:0 0 42px;height:24px;border-radius:999px;background:#D9CBB2;position:relative;transition:background .2s}.schalter .spur::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .2s}.schalter[aria-pressed="true"] .spur{background:#2F9A47}.schalter[aria-pressed="true"] .spur::after{left:21px}.schalter small{display:block;font-weight:600;font-size:12px;color:#8A6A3A}'
   + '.medaillen{display:flex;gap:10px;justify-content:center;align-items:flex-end}.medaillen span{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:800;color:#8A6A3A}.medaillen span.weg{opacity:.35;filter:grayscale(1)}'
   + '.ueber .zeile{font-size:13.5px;font-weight:700;color:#8A6A3A}';
@@ -320,14 +351,17 @@ function zeigeStart(){
   runde++; laeuft = false; pausiert = false; ueber.hidden = false; ueber.className = 'ueber start';
   const r = rekordLesen(spiel.key);
   const ziel = naechstesZiel(r);
-  ueber.innerHTML = `<div class="karte"><h2>${spiel.name}</h2><p>${spiel.anleitung}</p>${medaillenHtml(spiel.key, r)}${r ? `<span class="rekord">${ICON.punkte}Dein Rekord: ${r.toLocaleString('de-DE')}</span>` : ''}${ziel ? `<span class="zeile">Nächstes Ziel: ${ziel.name} mit ${ziel.punkte.toLocaleString('de-DE')}</span>` : ''}${aufgabeHtml()}<button class="schalter" type="button" aria-pressed="${GEMUETLICH}"><span class="spur"></span><span>Gemütlich spielen<small>Zählt nicht für den Rekord.</small></span></button><button class="los">Los geht's</button></div>`;
+  const da = standLesen();
+  ueber.innerHTML = `<div class="karte"><h2>${spiel.name}</h2>${da ? `<p>Deine Runde wartet: ${da.text}.</p>` : `<p>${spiel.anleitung}</p>`}${medaillenHtml(spiel.key, r)}${r ? `<span class="rekord">${ICON.punkte}Dein Rekord: ${r.toLocaleString('de-DE')}</span>` : ''}${ziel && !da ? `<span class="zeile">Als Nächstes überholen: ${ziel.name} mit ${ziel.punkte.toLocaleString('de-DE')}</span>` : ''}${zieleHtml()}${aufgabeHtml()}<button class="schalter" type="button" aria-pressed="${GEMUETLICH}"><span class="spur"></span><span>Gemütlich spielen<small>Zählt nicht für den Rekord.</small></span></button>${da ? '<button class="los">Weiterspielen</button><button class="neu-an" type="button">Neue Runde anfangen</button>' : `<button class="los">Los geht's</button>`}</div>`;
   const sch = ueber.querySelector('.schalter');
   sch.addEventListener('click', () => { GEMUETLICH = !GEMUETLICH; sch.setAttribute('aria-pressed', String(GEMUETLICH)); try { localStorage.setItem('lt_abschalten_gemuetlich', GEMUETLICH ? '1' : '0'); } catch {} });
-  ueber.querySelector('.los').addEventListener('click', starten);
+  ueber.querySelector('.los').addEventListener('click', () => (da ? fortsetzen() : starten()));
+  ueber.querySelector('.neu-an')?.addEventListener('click', () => starten());
   aufgabeKnopf();
 }
-function starten(){ runde++; pausiert = false; kartenOffen = null; rundeGemuetlich = GEMUETLICH; zielStand = { schon: new Set(), start: rekordLesen(spiel.key) }; ueber.hidden = true; FX.teile = []; FX.texte = []; rundeVorbereiten(); spiel.start(); laeuft = true; nachAussen({ typ: 'lt-abschalten-start' }); startZeit = performance.now(); spielZeit = 0; if (rundeSanft) setTimeout(() => { if (laeuft) schwebText('Sanfter Start', W / 2, 150, '#2F7A3A', 20); }, 300); }
+function starten(weiter){ if (weiter !== true) standWeg(); zielNeu = []; runde++; pausiert = false; kartenOffen = null; rundeGemuetlich = GEMUETLICH; zielStand = { schon: new Set(), start: rekordLesen(spiel.key) }; ueber.hidden = true; FX.teile = []; FX.texte = []; rundeVorbereiten(); spiel.start(); laeuft = true; nachAussen({ typ: 'lt-abschalten-start' }); startZeit = performance.now(); spielZeit = 0; if (rundeSanft) setTimeout(() => { if (laeuft) schwebText('Sanfter Start', W / 2, 150, '#2F7A3A', 20); }, 300); }
 function ende(punkte, zeile){
+  zielePruefen(); standWeg();
   laeuft = false; pausiert = false; brumm(rundeGemuetlich ? 30 : 80); nachAussen({ typ: 'lt-abschalten-stopp' });
   sanftMerken(spielZeit);
   const alt = rekordLesen(spiel.key);
@@ -343,7 +377,7 @@ function ende(punkte, zeile){
     ueber.hidden = false; ueber.className = 'ueber ende';
     const medZeile = medNeu > medAlt ? `<span class="marke gold" style="display:inline-flex;align-items:center;gap:6px">${medailleSvg(medNeu, 20)}${MEDAILLE_NAME[medNeu]} geschafft!</span>` : '';
     const nochZeile = !rundeGemuetlich && naechste ? `<span class="zeile">Noch ${(naechste - Math.max(alt, punkte)).toLocaleString('de-DE')} bis ${MEDAILLE_NAME[m.indexOf(naechste) + 1]}</span>` : '';
-    ueber.innerHTML = `<div class="karte">${rundeGemuetlich ? '<span class="marke">Gemütliche Runde</span>' : neu ? '<span class="marke gold">Neuer Rekord</span>' : '<span class="marke">Runde vorbei</span>'}${medZeile}<div class="zahl">${punkte.toLocaleString('de-DE')}</div><p>${zeile}</p>${rundeGemuetlich ? '<span class="zeile">Gemütlich zählt nicht für den Rekord.</span>' : `<span class="rekord">${ICON.punkte}Rekord: ${Math.max(alt, punkte).toLocaleString('de-DE')}</span>`}${nochZeile}${goldZeile}<button class="los">Nochmal</button>${!rundeGemuetlich && punkte > 0 && imRahmen ? '<button class="fordern" type="button">Kollegen herausfordern</button>' : ''}</div>`;
+    ueber.innerHTML = `<div class="karte">${rundeGemuetlich ? '<span class="marke">Gemütliche Runde</span>' : neu ? '<span class="marke gold">Neuer Rekord</span>' : '<span class="marke">Runde vorbei</span>'}${medZeile}<div class="zahl">${punkte.toLocaleString('de-DE')}</div><p>${zeile}</p>${rundeGemuetlich ? '<span class="zeile">Gemütlich zählt nicht für den Rekord.</span>' : `<span class="rekord">${ICON.punkte}Rekord: ${Math.max(alt, punkte).toLocaleString('de-DE')}</span>`}${nochZeile}${zielEndZeile()}${goldZeile}<button class="los">Nochmal</button>${!rundeGemuetlich && punkte > 0 && imRahmen ? '<button class="fordern" type="button">Kollegen herausfordern</button>' : ''}</div>`;
     ueber.querySelector('.los').addEventListener('click', starten);
     ueber.querySelector('.fordern')?.addEventListener('click', () => nachAussen({ typ: 'lt-abschalten-herausfordern', key: meinSpiel.key, punkte }));
     if (neu || medNeu > medAlt) { brumm(60); for (let i = 0; i < 4; i++) setTimeout(() => teilchen(zufall(60, 300), zufall(80, 200), { n: 26, farben: ['#FFC72C', '#FFF1B8', '#E8534F', '#7DBE6E', '#FFFFFF'], tempo: 260, form: 'stern', groesse: [3, 6], leben: [.8, 1.4] }), i * 180); }
@@ -352,7 +386,7 @@ function ende(punkte, zeile){
 
 // ── Eingabe ──
 let zeiger = null;
-const pos = (e) => { const r = c.getBoundingClientRect(); return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height }; };
+const pos = (e) => { const r = c.getBoundingClientRect(); return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * c.height / r.height / SKAL - OBEN }; };
 c.addEventListener('pointerdown', (e) => { if (kartenOffen && laeuft && !pausiert) { e.preventDefault(); const q = pos(e); kartenOffen.liste.forEach((_, j) => { const r = kartenRect(j); if (q.x > r.x - 4 && q.x < r.x + r.w + 4 && q.y > r.y - 4 && q.y < r.y + r.h + 4) kartenTippen(j); }); return; } if (!laeuft || frageOffen || pausiert) return; e.preventDefault(); c.setPointerCapture?.(e.pointerId); zeiger = pos(e); spiel.runter?.(zeiger); });
 c.addEventListener('pointermove', (e) => { if (!zeiger || !laeuft) return; spiel.zieh?.(pos(e)); });
 const loslassen = (e) => { if (!zeiger) return; const p = pos(e); const s = zeiger; zeiger = null; if (laeuft) spiel.hoch?.(p, s); };

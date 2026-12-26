@@ -2,7 +2,9 @@
 // Alles Feste wird einmal auf eigene Leinwände gemalt; g = Stift der jeweiligen Leinwand.
 const STAP_WELT = { sk: 0, breite: 0, haus: null, stadt: null, wolken: null, sterne: null, mond: null };
 /** Orte auf dem Weg nach oben: ab wie vielen Broten sie anfangen */
-const STAP_ORTE = [[0, 'Backstube'], [10, 'Über den Dächern'], [20, 'In den Wolken'], [30, 'Am Abendhimmel'], [40, 'Unter den Sternen'], [60, 'Beim Mond'], [80, 'Hinter dem Mond']];
+const STAP_ORTE = [[0, 'Backstube'], [10, 'Über den Dächern'], [20, 'Am Abendhimmel'], [30, 'Unter den Sternen'], [40, 'Beim Mond'], [60, 'Hinter dem Mond']];
+/** Der Himmel zieht oberhalb der Dächer schneller vorbei, damit mehr Spieler Abend und Sterne sehen (Version 299) */
+const stap_weltHoehe = (kam) => kam < 330 ? kam : kam < 600 ? 330 + (kam - 330) * 2.1 : 897 + (kam - 600) * 1.3;
 /** Höhenvergleich am Ende: Meter, „höher als …“, „bis …“, Bild */
 const STAP_VERGLEICH = [
   [1, 'die Theke', 'zur Theke', 'theke'], [2, 'die Ladentür', 'zur Ladentür', 'tuer'], [4, 'der Lieferwagen', 'zum Lieferwagen', 'wagen'], [8, 'eine Laterne', 'zur Laterne', 'laterne'],
@@ -240,22 +242,23 @@ function stap_wolke(px, py, gr, f, kam, a = 1){
 function stap_himmel(kam, t){
   if (STAP_WELT.breite !== c.width) stap_weltBacken();
   const [o, u] = stap_himmelFarben(kam), nacht = stap_stufe(kam, 1080, 1420), abend = stap_stufe(kam, 720, 960) * (1 - stap_stufe(kam, 1200, 1420));
-  x.fillStyle = linear(0, 0, 0, H, [[0, o], [1, u]]); x.fillRect(0, 0, W, H);
+  x.fillStyle = linear(0, 0, 0, H, [[0, o], [1, u]]); VOLL();
   if (nacht > 0) {
-    x.globalAlpha = nacht; const sy = ((kam - 1080) * .07) % H; x.drawImage(STAP_WELT.sterne, 0, sy, W, H); x.drawImage(STAP_WELT.sterne, 0, sy - H, W, H);
+    x.globalAlpha = nacht; const sy = ((kam - 1080) * .07) % H; x.drawImage(STAP_WELT.sterne, 0, sy, W, H); x.drawImage(STAP_WELT.sterne, 0, sy - H, W, H); if (OBEN) { x.drawImage(STAP_WELT.sterne, 0, sy - H * 2, W, H); x.drawImage(STAP_WELT.sterne, 0, sy + H, W, H); }
     x.fillStyle = '#FFFFFF'; for (let i = 0; i < 12; i++) { x.globalAlpha = nacht * Math.max(0, Math.sin(t * 1.7 + i * 2.1)); const u2 = zufallFest(i + 700) * W, v = (zufallFest(i + 730) * H + sy) % H, r = 1.4 + (i % 3) * .5; x.fillRect(u2 - r * 2.4, v - .4, r * 4.8, .8); x.fillRect(u2 - .4, v - r * 2.4, .8, r * 4.8); } x.globalAlpha = 1;
     const mk = Math.max(0, kam - 1300), mg = 1 + stap_stufe(kam, 1500, 2100) * .9, my = 250 + Math.min(110, mk * .1) - (1 - nacht) * 120; x.globalAlpha = nacht; x.drawImage(STAP_WELT.mond, 296 - 75 * mg, my - 75 * mg, 150 * mg, 150 * mg); x.globalAlpha = 1;
   }
-  if (abend > 0) { const sy = 300 + (kam - 900) * .28; x.fillStyle = radial(76, sy, 0, 230, [[0, `rgba(255,232,170,${.95 * abend})`], [.13, `rgba(255,214,130,${.9 * abend})`], [.16, `rgba(255,190,110,${.45 * abend})`], [1, 'rgba(255,150,90,0)']]); x.fillRect(0, 0, W, H); }
-  else if (kam < 800) { const a = 1 - stap_stufe(kam, 640, 800); x.fillStyle = radial(320, 90 + kam * .05, 0, 190, [[0, `rgba(255,253,230,${.9 * a})`], [.1, `rgba(255,250,214,${.75 * a})`], [.14, `rgba(255,248,206,${.32 * a})`], [1, 'rgba(255,248,206,0)']]); x.fillRect(0, 0, W, H); }
+  if (abend > 0) { const sy = 300 + (kam - 900) * .28; x.fillStyle = radial(76, sy, 0, 230, [[0, `rgba(255,232,170,${.95 * abend})`], [.13, `rgba(255,214,130,${.9 * abend})`], [.16, `rgba(255,190,110,${.45 * abend})`], [1, 'rgba(255,150,90,0)']]); VOLL(); }
+  else if (kam < 800) { const a = 1 - stap_stufe(kam, 640, 800); x.fillStyle = radial(320, 90 + kam * .05, 0, 190, [[0, `rgba(255,253,230,${.9 * a})`], [.1, `rgba(255,250,214,${.75 * a})`], [.14, `rgba(255,248,206,${.32 * a})`], [1, 'rgba(255,248,206,0)']]); VOLL(); }
   // Stadt sinkt langsam weg
-  const st = -64 + kam * .54; if (st < H) { x.drawImage(STAP_WELT.stadt, 0, st, W, STAP_STADT_H); if (st + STAP_STADT_H < H) { x.fillStyle = '#EFE3CC'; x.fillRect(0, st + STAP_STADT_H - 1, W, H); } }
-  for (const w of STAP_WOLKE) { const y = 60 + (kam - w.ki) * w.p * .9; if (y < -90 || y > H + 10 || kam < 180) continue; const px = ((w.px + t * w.v) % 540) - 180; stap_wolke(px, y, w.gr, w.f, kam, .92); }
+  const st = -64 + kam * .54; if (st < H + UNTEN) { x.drawImage(STAP_WELT.stadt, 0, st, W, STAP_STADT_H); if (st + STAP_STADT_H < H + UNTEN) { x.fillStyle = '#EFE3CC'; x.fillRect(0, st + STAP_STADT_H - 1, W, H + UNTEN); } }
+  for (const w of STAP_WOLKE) { const y = 60 + (kam - w.ki) * w.p * .9; if (y < -90 - OBEN || y > H + UNTEN + 10 || kam < 180) continue; const px = ((w.px + t * w.v) % 540) - 180; stap_wolke(px, y, w.gr, w.f, kam, .92); }
   // Wolkendecke, durch die der Turm stößt
-  const wy = 200 + (kam - 600); if (wy > -120 && wy < H + 60) for (let i = 0; i < 5; i++) stap_wolke(-60 + i * 82 + Math.sin(t * .3 + i) * 6, wy - (i % 2) * 22, 1.15, i % 3, kam, .95);
+  const wy = 200 + (kam - 600); if (wy > -120 - OBEN && wy < H + UNTEN + 60) for (let i = 0; i < 5; i++) stap_wolke(-60 + i * 82 + Math.sin(t * .3 + i) * 6, wy - (i % 2) * 22, 1.15, i % 3, kam, .95);
 }
 function stap_haus(kam, t){
-  if (STAP_HAUS_OBEN + kam > H) return;
+  if (STAP_HAUS_OBEN + kam > H + UNTEN) return;
+  if (UNTEN && 476 + kam < H + UNTEN) { x.save(); x.translate(0, kam); randBild('pu', 476, H + UNTEN + 12, (a, d) => rd_schrank(a, d, '#5E3819', '#2E180A')); x.restore(); }
   x.drawImage(STAP_WELT.haus, 0, STAP_HAUS_OBEN + kam, W, STAP_HAUS_H);
   // Rauch
   for (let i = 0; i < 5; i++) { const q = (t * .22 + i / 5) % 1; x.globalAlpha = (1 - q) * .5; x.fillStyle = '#FFFFFF'; x.beginPath(); x.arc(332 + Math.sin(q * 5 + i) * 5 + q * 12, -112 + kam - q * 70, 4 + q * 12, 0, 7); x.fill(); } x.globalAlpha = 1;
@@ -265,10 +268,10 @@ function stap_haus(kam, t){
 /** Vor dem Turm: ein paar Wolkenfetzen am Rand, Abendlicht, Nachtblau */
 function stap_vorne(kam, t, ly){
   for (let i = 0; i < 7; i++) { const y = -60 + (kam - (560 + i * 95)) * 1.25; if (y > 150 && y < H + 40) stap_wolke(i % 2 ? W - 74 + Math.sin(t * .4 + i) * 6 : -102 + Math.sin(t * .4 + i) * 6, y, 1.05, i % 3, kam, .8 * stap_stufe(y, 150, 260)); }
-  const nebel = stap_stufe(kam, 460, 600) * (1 - stap_stufe(kam, 640, 780)); if (nebel > .01) { x.fillStyle = `rgba(255,255,255,${.2 * nebel})`; x.fillRect(0, 0, W, H); }
+  const nebel = stap_stufe(kam, 460, 600) * (1 - stap_stufe(kam, 640, 780)); if (nebel > .01) { x.fillStyle = `rgba(255,255,255,${.2 * nebel})`; VOLL(); }
   const abend = stap_stufe(kam, 760, 960) * (1 - stap_stufe(kam, 1200, 1400)), nacht = stap_stufe(kam, 1100, 1400);
-  if (abend > .01) { x.fillStyle = linear(0, 0, W, 0, [[0, `rgba(255,170,80,${.24 * abend})`], [1, `rgba(120,50,120,${.22 * abend})`]]); x.fillRect(0, 0, W, H); }
-  if (nacht > .01) { x.fillStyle = `rgba(18,20,78,${.3 * nacht})`; x.fillRect(0, 0, W, H); x.save(); x.globalCompositeOperation = 'lighter'; x.fillStyle = radial(W / 2, ly, 10, 210, [[0, `rgba(255,190,90,${.3 * nacht})`], [1, 'rgba(255,170,70,0)']]); x.fillRect(0, 0, W, H); x.restore(); }
+  if (abend > .01) { x.fillStyle = linear(0, 0, W, 0, [[0, `rgba(255,170,80,${.24 * abend})`], [1, `rgba(120,50,120,${.22 * abend})`]]); VOLL(); }
+  if (nacht > .01) { x.fillStyle = `rgba(18,20,78,${.3 * nacht})`; VOLL(); x.save(); x.globalCompositeOperation = 'lighter'; x.fillStyle = radial(W / 2, ly, 10, 210, [[0, `rgba(255,190,90,${.3 * nacht})`], [1, 'rgba(255,170,70,0)']]); VOLL(); x.restore(); }
 }
 
 // ── Dinge, die vorbeiziehen ──

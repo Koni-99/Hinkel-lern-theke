@@ -108,6 +108,18 @@ export function aufgabeMerken(pr: any, tag: string, id: string): boolean {
   return true;
 }
 export const aufgabenAnzahl = (pr: any) => Object.keys(pr?._abAufgaben || {}).length;
+/** Version 299: feste Ziele je Spiel (Texte in tools/abschalten/runde.js), _abZiele { lauf: { z0: 1, … } } im eigenen Fortschritt */
+export const ZIELE_JE_SPIEL = 6;
+export function zielMerken(pr: any, key: string, nr: number): boolean {
+  if (!abschaltenSpiel(key) || !Number.isInteger(nr) || nr < 0 || nr >= ZIELE_JE_SPIEL || pr._abZiele?.[key]?.[`z${nr}`]) return false;
+  pr._abZiele = { ...(pr._abZiele || {}), [key]: { ...(pr._abZiele?.[key] || {}), [`z${nr}`]: 1 } };
+  return true;
+}
+/** Für das Spiel: { lauf: { 0: true } } */
+export function zieleDa(pr: any): Record<string, Record<number, boolean>> {
+  return Object.fromEntries(ABSCHALTEN_SPIELE.map((s) => [s.key, Object.fromEntries(Array.from({ length: ZIELE_JE_SPIEL }, (_, i) => i).filter((i) => pr?._abZiele?.[s.key]?.[`z${i}`]).map((i) => [i, true]))]));
+}
+export const zieleAnzahl = (pr: any, key?: string) => Object.entries(zieleDa(pr)).reduce((n, [k, z]) => n + (!key || k === key ? Object.keys(z).length : 0), 0);
 export const heuteKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 /** Text der Herausforderung (fester Text, darum darf jeder sie schicken) */

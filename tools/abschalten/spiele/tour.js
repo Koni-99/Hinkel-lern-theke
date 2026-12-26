@@ -363,7 +363,7 @@ SPIELE.tour = {
   /** Abendlicht, Regen und Schnee über der Szene */
   lichter(hm, t){
     if (hm.dunkel > .01) {
-      const d = hm.dunkel, weg = this.weg; x.fillStyle = `rgba(18,20,58,${.42 * d})`; x.fillRect(0, 0, W, H); x.save(); x.globalCompositeOperation = 'lighter';
+      const d = hm.dunkel, weg = this.weg; x.fillStyle = `rgba(18,20,58,${.42 * d})`; VOLL(); x.save(); x.globalCompositeOperation = 'lighter';
       const glut = (px, py, r, f, a) => { x.fillStyle = radial(px, py, 0, r, [[0, `rgba(${f},${a * d})`], [1, `rgba(${f},0)`]]); x.fillRect(px - r, py - r, r * 2, r * 2); };
       const [hx, hy] = tour_P(this.xs, this.y, 0); for (const s of [-30, 30]) glut(hx + s, hy - 24 * (this.duckBild || 1), 16, '255,60,40', .6);
       for (let k = Math.floor(weg / 250); k * 250 < weg + 1500; k++) for (const s of [-1, 1]) if ((k + (s > 0 ? 1 : 0)) % 2 === 0) { const z = k * 250 + 40 + tour_zf(k * 13 + (s > 0 ? 5 : 1)) * 60 - weg, [px, py, m] = tour_P(s * 172, 166, z); if (m > .13) { glut(px, py, 70 * m, '255,215,130', .75); const [gx, gy] = tour_P(s * 130, 0, z); x.fillStyle = radial(gx, gy, 0, 90 * m, [[0, `rgba(255,205,120,${.22 * d})`], [1, 'rgba(255,205,120,0)']]); x.beginPath(); x.ellipse(gx, gy, 90 * m, 24 * m, 0, 0, 7); x.fill(); } }
@@ -378,7 +378,7 @@ SPIELE.tour = {
   anzeigen(t){
     vignette(.16);
     // Weg zur nächsten Filiale
-    const an = klemm((this.weg - this.abschnittStart) / Math.max(1, this.ziel - this.abschnittStart), 0, 1), y0 = H - 21;
+    const an = klemm((this.weg - this.abschnittStart) / Math.max(1, this.ziel - this.abschnittStart), 0, 1), y0 = H - 21 + UNTEN * .6;
     x.fillStyle = 'rgba(43,23,10,.72)'; rr(12, y0 - 13, 336, 26, 13); x.fill(); text(`Filiale ${this.filialen + 1}`, 24, y0 + .5, { gr: 11.5, farbe: '#FFE9B0', ausr: 'left', schat: false });
     x.fillStyle = 'rgba(255,255,255,.22)'; rr(86, y0 - 3, 156, 6, 3); x.fill(); x.fillStyle = linear(86, 0, 242, 0, [[0, '#FFD95A'], [1, '#F2A900']]); rr(86, y0 - 3, Math.max(6, 156 * an), 6, 3); x.fill(); x.fillStyle = '#FFC72C'; x.strokeStyle = '#4B2A14'; x.lineWidth = 1.4; rr(86 + 146 * an - 3, y0 - 7, 17, 12, 3); x.fill(); x.stroke();
     // Buchstaben B R O T

@@ -104,7 +104,7 @@ SPIELE.stapler = {
   bewegungWaehlen(n){
     if (n < 8) return 'schiene';
     if (this.bewRest > 0) { this.bewRest--; return this.bew; }
-    const topf = ['kran', 'pendel']; if (n < 40) topf.push('schiene'); if (n >= 20 && !this.gem) topf.push('fall'); if (n >= 40) topf.push('schweb');
+    const topf = ['kran', 'pendel']; if (n < 36) topf.push('schiene'); if (n >= 20 && !this.gem) topf.push('fall'); if (n >= 32) topf.push('schweb');
     const neu = topf.find((b) => !this.bewSchon[b]), rest = topf.filter((b) => b !== this.bew);
     this.bew = neu || rest[ganz(0, rest.length - 1)]; this.bewRest = ganz(2, 3);
     if (!this.bewSchon[this.bew]) { this.bewSchon[this.bew] = 1; this.zeigeHinweis(this.bew); }
@@ -261,7 +261,7 @@ SPIELE.stapler = {
       for (let i = 0; i < Math.min(3, P); i++) this.wellen.push({ x: tm + S, y: cy, w: neu.r - neu.l, h: a.h, t: -i * .11, f: gold ? '255,214,70' : P >= 3 ? '255,170,80' : '255,246,214' });
       teilchen(tm + S, sy, { n: 16 + Math.min(16, P * 3), form: 'stern', tempo: 170 + Math.min(120, P * 15), groesse: [2.5, 5.5], leben: [.5, .9], schwer: 260 });
       schwebText(P > 1 ? `Perfekt ×${P}  +${10 + bon}` : `Perfekt! +${10 + bon}`, W / 2, sy - 56, '#B07A00', Math.min(27, 21 + P));
-      if (P === 5) { this.zeigeHinweis('serie'); this.spaeter(.35, () => schwebText('Goldene Serie!', W / 2, 236, '#B8860B', 25)); }
+      if (P === 5) { this.zeigeHinweis('serie'); this.spaeter(.35, () => schwebText('Goldene Serie!', W / 2, 168, '#B8860B', 25)); }
       if (P % (this.verb.hefe ? 2 : 3) === 0) {
         // Brot geht auf: wird breiter
         const nw = Math.min(STAP_MAX, a.w + 16);
@@ -341,7 +341,7 @@ SPIELE.stapler = {
     // Dinge am Himmel
     for (const o of this.vorbei) { o.px += o.v * dt; o.t += dt; if (o.kam !== undefined) o.py += (this.kamera - o.kam) * .6; o.kam = this.kamera; }
     this.vorbei = this.vorbei.filter((o) => o.px > -170 && o.px < W + 170 && o.py < H + 80 && o.py > -120);
-    if ((this.vorbeiIn -= dt) <= 0) { this.vorbeiIn = zufall(3, 6); if (this.vorbei.length < 2) { const o = stap_vorbeiNeu(this.kamera, this.vorbeiAlt); if (o) { this.vorbeiAlt = o.art; this.vorbei.push(o); } } }
+    if ((this.vorbeiIn -= dt) <= 0) { this.vorbeiIn = zufall(3, 6); if (this.vorbei.length < 2) { const o = stap_vorbeiNeu(stap_weltHoehe(this.kamera), this.vorbeiAlt); if (o) { this.vorbeiAlt = o.art; this.vorbei.push(o); } } }
 
     if (this.tot >= 0) {
       this.tot += dt;
@@ -411,7 +411,7 @@ SPIELE.stapler = {
   // ── Malen ──
   malen(t){
     const kam = this.kamera || 0, st = this.stapel || [], n = st.length - 1, S = this.schwank ? this.schwank() : 0;
-    stap_himmel(kam, t);
+    const wk = stap_weltHoehe(kam); stap_himmel(wk, t);
     for (const o of this.vorbei) stap_vorbeiMalen(o, t);
     stap_haus(kam, t);
     if (this.wind && this.tot < 0) this.windMalen(t);
@@ -423,7 +423,7 @@ SPIELE.stapler = {
     }
     // Höhenmarken links
     for (let i = 5; i < st.length; i += 5) {
-      const sy = st[i].y - st[i].h / 2; if (sy + kam < 110 || sy + kam > H + 20) continue;
+      const sy = st[i].y - st[i].h / 2; if (sy + kam < 110 || sy + kam > H + UNTEN + 20) continue;
       x.strokeStyle = 'rgba(255,255,255,.75)'; x.setLineDash([4, 5]); x.lineWidth = 1.4; x.beginPath(); x.moveTo(38, sy); x.lineTo(70, sy); x.stroke(); x.setLineDash([]);
       rr(8, sy - 10, 30, 20, 10); x.fillStyle = i % 10 ? 'rgba(43,23,10,.74)' : '#C7502A'; x.fill(); text(String(i), 23, sy + .5, { gr: 11.5, farbe: '#FFF1CF', schat: false });
     }
@@ -435,7 +435,7 @@ SPIELE.stapler = {
     for (const w of this.wellen) if (w.t > 0) { const q = ease.aus(w.t / .6), g = q * 44; x.strokeStyle = `rgba(${w.f},${(1 - q) * .95})`; x.lineWidth = 5 * (1 - q) + 1; rr(w.x - w.w / 2 - g, w.y - w.h / 2 - g * .55, w.w + g * 2, w.h + g * 1.1, 16 + g * .5); x.stroke(); }
     x.restore();
     if (this.akt && this.tot < 0 && !this.wahl) { x.save(); x.translate(0, kam); this.kranMalen(t, S); x.restore(); }
-    stap_vorne(kam, t, 330); vignette(.16);
+    stap_vorne(wk, t, 330); vignette(.16);
     this.anzeigen(t, kam);
   },
   /** Bestmarke, bester Versuch (blasses Schild), Ziel eines Kollegen */
@@ -468,7 +468,7 @@ SPIELE.stapler = {
   },
   /** Turm: biegt sich beim Schwanken, federt beim Landen von oben nach unten durch */
   turmMalen(kam, st, n, S, t){
-    let i0 = 1; while (i0 < st.length && st[i0].y + kam > H + 60) { st[i0].bild = st[i0].sig = null; i0++; }
+    let i0 = 1; while (i0 < st.length && st[i0].y + kam > H + UNTEN + 60) { st[i0].bild = st[i0].sig = null; i0++; }
     let sink = 0;
     for (let i = i0; i < st.length; i++) {
       const s = st[i]; if (s.y + kam < -60) { s.bild = s.sig = null; continue; }
@@ -583,7 +583,7 @@ SPIELE.stapler = {
     x.restore();
   },
   wahlMalen(t){
-    const w = this.wahl, a = Math.min(1, w.t * 4); x.save(); x.fillStyle = `rgba(30,15,5,${.58 * a})`; x.fillRect(0, 0, W, H); x.globalAlpha = a;
+    const w = this.wahl, a = Math.min(1, w.t * 4); x.save(); x.fillStyle = `rgba(30,15,5,${.58 * a})`; VOLL(); x.globalAlpha = a;
     text('Sicher oder riskant?', W / 2, 136, { gr: 23, farbe: '#FFE08A', schrift: 'Fraunces' }); text('Tippe eine Seite an', W / 2, 160, { gr: 12, farbe: '#F5E6C8', art: '700' }); x.globalAlpha = 1;
     w.l.forEach((d, j) => {
       const z = klemm((w.t - j * .1) * 3.2, 0, 1), s = ease.feder(z) * (w.gew === j ? 1.05 : 1), rot = j === 1; x.save(); x.translate(j ? 268 : 92, 262 + (1 - z) * 50); x.scale(s, s); x.globalAlpha = w.gew >= 0 && w.gew !== j ? .3 : z;

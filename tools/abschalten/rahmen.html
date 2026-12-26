@@ -31,7 +31,7 @@ h1{font-family:var(--display);font-size:32px;line-height:1.05;margin:0;text-wrap
 button:focus-visible{outline:3px solid #7B2FF7;outline-offset:2px}
 .feld{position:relative;width:100%;height:100%;overflow:hidden;background:#2A1A10;touch-action:none;user-select:none;-webkit-user-select:none}
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
-.hud{position:absolute;left:10px;right:10px;top:10px;display:flex;justify-content:space-between;align-items:center;gap:6px;pointer-events:none;z-index:2}
+.hud{position:absolute;left:10px;right:10px;top:calc(10px + var(--oben,0px));display:flex;justify-content:space-between;align-items:center;gap:6px;pointer-events:none;z-index:2}
 .pille{display:inline-flex;align-items:center;gap:5px;padding:5px 11px 5px 8px;border-radius:999px;background:linear-gradient(180deg,rgba(255,252,244,.94),rgba(255,243,220,.9));color:#2B170A;font:800 14px/1 var(--text);font-variant-numeric:tabular-nums;box-shadow:0 4px 10px -4px rgba(31,20,12,.45),inset 0 1px 0 #fff;white-space:nowrap}
 .pille i{display:inline-flex;width:17px;height:17px}.pille i svg{width:100%;height:100%}
 .pille i.herz{width:15px;height:15px;margin-right:-2px}
@@ -45,7 +45,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
 .ueber .rekord{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:700;color:#8A6A3A}.ueber .rekord svg{width:16px;height:16px}
 .ueber .los{margin-top:4px;min-height:54px;min-width:200px;border:none;border-radius:16px;padding:0 24px;font:800 18px var(--text);cursor:pointer;color:#2B170A;background:linear-gradient(180deg,#FFD95A,#F2B400);box-shadow:0 6px 0 #B98200,0 12px 22px -8px rgba(185,130,0,.8);transition:transform .1s,box-shadow .1s}
 .ueber .los:active{transform:translateY(4px);box-shadow:0 2px 0 #B98200}
-.frage{position:absolute;left:12px;right:12px;bottom:12px;z-index:3;background:linear-gradient(180deg,#FFFBF2,#FFF1D6);color:#2B170A;border-radius:20px;padding:14px;display:flex;flex-direction:column;gap:8px;box-shadow:0 20px 40px -10px rgba(0,0,0,.55);animation:hoch .4s cubic-bezier(.2,1.4,.4,1)}
+.frage{position:absolute;left:12px;right:12px;bottom:calc(12px + var(--unten,0px) * .6);z-index:3;background:linear-gradient(180deg,#FFFBF2,#FFF1D6);color:#2B170A;border-radius:20px;padding:14px;display:flex;flex-direction:column;gap:8px;box-shadow:0 20px 40px -10px rgba(0,0,0,.55);animation:hoch .4s cubic-bezier(.2,1.4,.4,1)}
 .frage.raus{animation:runter .22s ease forwards}
 .frage-kopf{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .frage-marke{font-size:11.5px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;background:#4B2A14;color:#FFD86B;padding:4px 10px;border-radius:999px}

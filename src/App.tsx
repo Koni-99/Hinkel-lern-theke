@@ -7,7 +7,7 @@ import { CATS, questions as rawQuestions, examQuestions } from './daten/question
 import { SHOP_PRODUCTS } from './daten/shopProducts';
 import { merkeFalsch, gewaehlterText } from './hilfen/falscheAntworten';
 // Versionsnummer, unten in der App sichtbar. So sieht man sofort, ob alle Dateien neu eingefügt wurden.
-const APP_VERSION: number = 298;
+const APP_VERSION: number = 299;
 /** Version 271: Seiten, auf denen Teigi mitkommt (dort reagiert er auf Antworten oder spricht beim Vorlesen mit) */
 const TEIGI_SEITEN = ['theke', 'telefon', 'ofen', 'rechnen', 'kassenblitz', 'tueten', 'ansturm', 'preisduell', 'bilderquiz', 'schneiden', 'allergene', 'alternativen', 'battle', 'advent', 'hoeren'];
 // Diese Bereiche werden erst geladen, wenn man sie öffnet (schnellerer Start)
@@ -61,7 +61,7 @@ const StatistikView = lazy(() => import('./ui/statistik').then((m) => ({ default
 const EinarbeitungSeite = lazy(() => import('./screens/EinarbeitungSeite').then((m) => ({ default: m.EinarbeitungSeite })));
 import { BilderQuizView, buildPhotoBattleQuestions, buildBilderPool } from './games/BilderQuiz';
 import { AdventView, AdventDone } from './games/Advent';
-import { rekordMerken, goldGutschreiben, aufgabeMerken, GOLD_SACHEN, wocheMerken, geschlageneMerken, meineGeschlagenen, geschlagenText } from './hilfen/abschalten';
+import { rekordMerken, goldGutschreiben, aufgabeMerken, zielMerken, GOLD_SACHEN, wocheMerken, geschlageneMerken, meineGeschlagenen, geschlagenText } from './hilfen/abschalten';
 import { ADVENT_PUNKTE, ADVENT_FINALE, adventBelohnung, belohnungGutschreiben, finaleGutschreiben, type AdventBelohnung } from './hilfen/advent';
 import { LEARN_PATTERNS, LearnItem, LearnKind, KnownMap } from './games/spielBasis';
 import { productImageKey, TH, cardStyle, btnPrimary, btnSecondary, PageHead, ProductImages, ConfettiOverlay } from './ui/basis';
@@ -2809,6 +2809,7 @@ export default function App() {
         {activeTab === 'abschalten' && <AbschaltenSeite progress={cloudData.progress || {}} userKey={userKeyLower} fragen={questions} onBack={() => setActiveTab('spielen')} onRekord={(key, punkte) => { if (!username || isAdmin) return; const k = username.toLowerCase(); const namen = geschlageneMerken(cloudData.progress, k, { ...(cloudData.progress?.[k] || {}) }, key, punkte); mutateCloudData((curr) => { const pr = curr.progress[k] || (curr.progress[k] = { _displayName: username }); rekordMerken(pr, key, punkte); wocheMerken(pr, key, punkte); geschlageneMerken(curr.progress, k, pr, key, punkte); return curr; }); if (namen.length) window.setTimeout(() => setToast(`Herausforderung von ${namen.join(' und ')} geschlagen! ${namen.length === 1 ? 'Sie oder er bekommt' : 'Sie bekommen'} Bescheid.`), 1200); }} wunsch={abschaltenWunsch} aktionen={{
           onGold: (key) => { if (!username || isAdmin) return; const k = username.toLowerCase(); const neu = !(Array.isArray(cloudData.progress?.[k]?._shopOwned) && cloudData.progress[k]._shopOwned.includes(GOLD_SACHEN[key]?.id)); mutateCloudData((curr) => { const pr = curr.progress[k] || (curr.progress[k] = { _displayName: username }); goldGutschreiben(pr, key); return curr; }); if (neu && GOLD_SACHEN[key]) window.setTimeout(() => setToast(`${GOLD_SACHEN[key].ding} gefangen! Neu für Teigi: ${GOLD_SACHEN[key].sache}. Anziehen im Laden unter „Teigi“.`), 900); },
           onAufgabe: (tag, id) => { if (!username || isAdmin) return; const k = username.toLowerCase(); mutateCloudData((curr) => { const pr = curr.progress[k] || (curr.progress[k] = { _displayName: username }); aufgabeMerken(pr, tag, id); return curr; }); window.setTimeout(() => setToast('Tagesaufgabe geschafft! Sie zählt für deine Sticker im Stickerheft.'), 700); },
+          onZiel: (key, nr) => { if (!username || isAdmin) return; const k = username.toLowerCase(); mutateCloudData((curr) => { const pr = curr.progress[k] || (curr.progress[k] = { _displayName: username }); zielMerken(pr, key, nr); return curr; }); },
           onHerausfordern: (an, text, key, punkte) => { if (!username || isAdmin) return; mutateCloudData(herausforderungSchicken(username.toLowerCase(), username, an, text, key, punkte)); const namen = Object.values(an); setToast(`Herausforderung an ${namen.length === 1 ? namen[0] : `${namen.length} Kollegen`} geschickt.`); },
         }} />}
         {activeTab === 'ofen' && <OfenKetteView images={productImages} scores={cloudData.scores || []} userKey={userKeyLower} onSaveScore={saveScoreToLeaderboard} />}
