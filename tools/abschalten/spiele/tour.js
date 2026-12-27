@@ -26,6 +26,8 @@ const TOUR_AUFTRAEGE = [
 const tour_wx = (s) => (s - 1) * TOUR_BAHN;
 
 SPIELE.tour = {
+  textKlein: .72, // Texte über der Bahn klein halten, damit man sieht, was kommt (Version 304)
+  zielY: 58,
   key: 'tour', name: 'Lieferwagen-Tour', kurz: 'Fahren', medaillen: [800, 2000, 4000],
   anleitung: 'Wische zur Seite für die Spur, nach oben zum Springen, nach unten zum Ducken. Sammle Körner und Brot-Kisten und beliefere die Filialen.',
   bilder(){
@@ -229,7 +231,7 @@ SPIELE.tour = {
     if (d.art === 'korn') { d.weg = true; this.koerner++; this.st.koerner++; this.plus(this.faktor / 2); if (this.koerner % 3 === 0) teilchen(wx, wy - 34, { n: 3, farben: ['#FFC72C', '#FFF1B8'], tempo: 120, groesse: [2, 3.5], leben: [.2, .4] }); if (this.koerner % 50 === 0) schwebText(`${this.koerner} Körner`, wx, wy - 90, F.goldDunkel, 18); return; }
     if (d.art === 'buch') {
       d.weg = true; this.buchstabeDa = false; this.buchstabe++; brumm(25); teilchen(wx, wy - 40, { n: 16, form: 'stern' });
-      if (this.buchstabe >= 4) { this.buchstabe = 0; const p = this.plus(120); schwebText(`BROT komplett! +${p}`, 180, 190, F.goldDunkel, 22); teilchen(180, 200, { n: 40, form: 'stern', tempo: 260, oben: 100 }); } else schwebText('BROT'.slice(0, this.buchstabe), wx, wy - 92, F.goldDunkel, 22); return;
+      if (this.buchstabe >= 4) { this.buchstabe = 0; const p = this.plus(120); schwebText(`BROT komplett! +${p}`, 180, 122, F.goldDunkel, 22); teilchen(180, 110, { n: 12, form: 'stern', tempo: 260, oben: 100 }); } else schwebText('BROT'.slice(0, this.buchstabe), wx, wy - 92, F.goldDunkel, 22); return;
     }
     if (d.art === 'power') {
       d.weg = true; brumm(30); blitz(.15, '255,240,200'); teilchen(wx, wy - 40, { n: 24, form: 'stern', tempo: 200, farben: ['#FFC72C', '#FFF1B8', '#FFFFFF'] });
@@ -267,7 +269,7 @@ SPIELE.tour = {
   /** Durchs Tor gefahren: Ware fliegt in die Filiale, der Wagen fährt weiter */
   liefern(){
     this.filialen++; this.szene = 0; this.zielAlt = this.ziel; statPlus('filialen'); this.folge = this.abschnittUnfall ? 0 : this.folge + 1; this.abschnittUnfall = false; statMax('ohneUnfall', this.folge); brumm(40);
-    teilchen(240, 230, { n: 36, farben: ['#FFC72C', '#FFF1B8', '#E8534F', '#7DBE6E', '#FFFFFF'], form: 'stern', tempo: 260, oben: 140, leben: [.8, 1.3] });
+    teilchen(180, 90, { n: 10, farben: ['#FFC72C', '#FFF1B8', '#E8534F', '#7DBE6E', '#FFFFFF'], form: 'stern', tempo: 260, oben: 140, leben: [.8, 1.3] });
     for (let i = 0; i < 4; i++) this.fliegen.push({ t: -i * .1, art: ['laib', 'baguette', 'brezel', 'krusti'][i] });
     this.abschnittStart = this.ziel; this.ziel += 7600 + Math.min(this.filialen, 7) * 1300;
     this.orte.push({ ab: this.ziel + 250, ort: TOUR_ORTE[(this.filialen + 1) % 4] }); if (this.orte.length > 4) this.orte.splice(1, 1);
@@ -282,7 +284,7 @@ SPIELE.tour = {
     const a = this.auftrag;
     if (!a) { this.auftragIn -= dt; if (this.auftragIn > 0 || this.faktor >= 5) return; const w = TOUR_AUFTRAEGE.filter((q) => q.ab <= this.fahrzeit && q.stat !== this.letzterAuftrag), q = w[ganz(0, w.length - 1)]; this.auftrag = { ...q, von: this.st[q.stat], fertig: 0 }; this.letzterAuftrag = q.stat; return; }
     if (a.fertig) { a.fertig += dt; if (a.fertig > 1.8) { this.auftrag = null; this.auftragIn = 4; } return; }
-    if (this.st[a.stat] - a.von >= a.n) { a.fertig = .001; this.faktor = Math.min(5, this.faktor + 1); const p = this.plus(40); brumm(45); schwebText(`Auftrag geschafft! +${p}`, 180, 150, '#2F7A47', 20); teilchen(180, 90, { n: 24, form: 'stern', farben: ['#7DBE6E', '#FFC72C', '#FFFFFF'] }); }
+    if (this.st[a.stat] - a.von >= a.n) { a.fertig = .001; this.faktor = Math.min(5, this.faktor + 1); const p = this.plus(40); brumm(45); schwebText(`+${p}`, 300, 72, '#2F7A47', 20); teilchen(300, 44, { n: 8, form: 'stern', farben: ['#7DBE6E', '#FFC72C', '#FFFFFF'] }); }
   },
   goldTick(dt){ // Goldpaket: schwebt an einem Ballon langsam heran und wechselt ab und zu die Spur
     if (goldKommt() && this.modus === 'fahrt' && this.fahrzeit > this.goldZeit && this.flug <= 0) { const s = ganz(0, 2); this.goldPaket = { s, x: tour_wx(s), z: 1500, wechsel: 1.2, weg: 0 }; goldErschienen(); }
@@ -384,18 +386,16 @@ SPIELE.tour = {
     // Buchstaben B R O T
     for (let i = 0; i < 4; i++) { const da = i < this.buchstabe; x.fillStyle = da ? '#FFC72C' : 'rgba(255,255,255,.14)'; rr(254 + i * 22, y0 - 9, 19, 18, 5); x.fill(); text('BROT'[i], 263.5 + i * 22, y0 + .8, { gr: 12, farbe: da ? '#4B2A14' : 'rgba(255,255,255,.55)', schat: false }); }
     // Faktor und Körner links, laufende Powerups darunter
-    x.fillStyle = 'rgba(43,23,10,.72)'; rr(10, 52, 86, 24, 12); x.fill(); x.drawImage(this.bilder().korn, 17, 55, 14, 18); text(String(this.koerner), 35, 64.5, { gr: 12.5, farbe: '#FFF1C2', ausr: 'left', schat: false }); text(`x${this.faktor * (this.doppel > 0 ? 2 : 1)}`, 86, 64.5, { gr: 13.5, farbe: '#FFC72C', ausr: 'right', schat: false });
-    let py = 98; for (const k of ['flug', 'feder', 'magnet', 'schild', 'zeitlupe', 'doppel']) if (this[k] > 0) { const q = this[k] / (this.powerMax[k] || this[k]); x.save(); x.translate(27, py); x.fillStyle = 'rgba(43,23,10,.82)'; x.beginPath(); x.arc(0, 0, 16, 0, 7); x.fill(); x.strokeStyle = TOUR_POWER[k].farbe; x.lineWidth = 3.4; x.lineCap = 'round'; x.beginPath(); x.arc(0, 0, 16, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * q); x.stroke(); x.scale(.56, .56); x.lineJoin = 'round'; TOUR_POWER[k].sym(); x.restore(); py += 39; }
+    x.fillStyle = 'rgba(43,23,10,.72)'; rr(8, 32, 80, 20, 10); x.fill(); x.drawImage(this.bilder().korn, 15, 34, 12, 16); text(String(this.koerner), 31, 42.5, { gr: 11.5, farbe: '#FFF1C2', ausr: 'left', schat: false }); text(`x${this.faktor * (this.doppel > 0 ? 2 : 1)}`, 79, 42.5, { gr: 12, farbe: '#FFC72C', ausr: 'right', schat: false });
+    let py = 76; for (const k of ['flug', 'feder', 'magnet', 'schild', 'zeitlupe', 'doppel']) if (this[k] > 0) { const q = this[k] / (this.powerMax[k] || this[k]); x.save(); x.translate(27, py); x.fillStyle = 'rgba(43,23,10,.82)'; x.beginPath(); x.arc(0, 0, 16, 0, 7); x.fill(); x.strokeStyle = TOUR_POWER[k].farbe; x.lineWidth = 3.4; x.lineCap = 'round'; x.beginPath(); x.arc(0, 0, 16, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * q); x.stroke(); x.scale(.56, .56); x.lineJoin = 'round'; TOUR_POWER[k].sym(); x.restore(); py += 39; }
     kartenLeiste(TOUR_VERB, this.verb, 428);
     // Auftrag
-    const a = this.auftrag; if (a) { const s = a.fertig ? `Geschafft! Körner jetzt x${this.faktor}` : `${a.text}  ${Math.min(a.n, this.st[a.stat] - a.von)}/${a.n}`; x.font = '800 11.5px "Plus Jakarta Sans", system-ui, sans-serif'; const w = x.measureText(s).width + 22; x.fillStyle = a.fertig ? 'rgba(47,122,71,.92)' : 'rgba(43,23,10,.72)'; rr(350 - w, 70, w, 24, 12); x.fill(); text(s, 350 - w / 2, 82.5, { gr: 11.5, farbe: '#FFF1C2', schat: false }); }
-    // geliefert
-    if (this.szene < 1.6 && this.filialen > 0) { const q = this.szene, sk = q < .35 ? ease.feder(q / .35) : 1; x.save(); x.globalAlpha = q > 1.3 ? Math.max(0, (1.6 - q) / .3) : 1; x.translate(180, 176); x.scale(sk, sk); x.fillStyle = 'rgba(60,30,8,.3)'; rr(-116, -27, 232, 64, 22); x.fill(); x.fillStyle = linear(0, -32, 0, 32, [[0, '#FFFBF2'], [1, '#FFEBC0']]); rr(-116, -32, 232, 64, 22); x.fill(); x.strokeStyle = F.gold; x.lineWidth = 3; x.stroke(); text('Geliefert!', 0, -7, { gr: 27, farbe: F.braun, schrift: 'Fraunces' }); text(`Filiale ${this.filialen}  ·  +150`, 0, 18, { gr: 13.5, farbe: F.goldDunkel, schat: false }); x.restore(); }
-    else if (this.wetterHinweis && this.wetterHinweis.z > 0 && laeuft) { const q = this.wetterHinweis; x.globalAlpha = klemm(Math.min(q.z / .4, (2.5 - q.z) / .3), 0, 1); const z2 = q.s; x.fillStyle = 'rgba(43,23,10,.78)'; rr(70, 112, 220, z2 ? 46 : 30, 15); x.fill(); text(q.t, 180, 127.5, { gr: 14, farbe: '#FFF1C2', schat: false }); if (z2) text(z2, 180, 146, { gr: 11.5, farbe: '#FFE08A', schat: false }); x.globalAlpha = 1; }
-    // Hinweis zur Bedienung mit Wisch-Finger
-    const h = this.hinweis; if (h && this.modus === 'fahrt' && laeuft) {
-      x.globalAlpha = Math.min(1, h.z / .35); x.font = '800 15.5px "Plus Jakarta Sans", system-ui, sans-serif'; const w = x.measureText(h.t).width + 34; x.fillStyle = 'rgba(43,23,10,.86)'; rr(180 - w / 2, 214, w, 34, 17); x.fill(); x.strokeStyle = '#FFC72C'; x.lineWidth = 1.6; x.stroke(); text(h.t, 180, 231.5, { gr: 15.5, farbe: '#FFE9B0', schat: false });
-      if (h.art) { const u = (t * 1.2) % 1, e = ease.aus(Math.min(1, u * 1.4)), dx = h.art === 'quer' ? (Math.floor(t * 1.2) % 2 ? 1 : -1) * (e * 90 - 45) : 0, dy = h.art === 'hoch' ? 30 - e * 60 : h.art === 'runter' ? e * 60 - 30 : 0, cx = 180 + dx, cy = 296 + dy; x.globalAlpha *= u > .8 ? (1 - u) / .2 : 1; x.strokeStyle = 'rgba(255,255,255,.7)'; x.lineWidth = 9; x.lineCap = 'round'; x.beginPath(); x.moveTo(180 - (h.art === 'quer' ? Math.sign(dx || 1) * 40 : 0), 296 - (h.art === 'hoch' ? -30 : h.art === 'runter' ? 30 : 0)); x.lineTo(cx, cy); x.stroke(); x.fillStyle = '#FFFFFF'; x.strokeStyle = '#4B2A14'; x.lineWidth = 2; x.beginPath(); x.arc(cx, cy, 13, 0, 7); x.fill(); x.stroke(); } x.globalAlpha = 1;
-    }
+    const a = this.auftrag; if (a) { const s = a.fertig ? `Geschafft! Körner jetzt x${this.faktor}` : `${a.text}  ${Math.min(a.n, this.st[a.stat] - a.von)}/${a.n}`; x.font = '800 10.5px "Plus Jakarta Sans", system-ui, sans-serif'; const w = x.measureText(s).width + 18; x.fillStyle = a.fertig ? 'rgba(47,122,71,.92)' : 'rgba(43,23,10,.72)'; rr(352 - w, 32, w, 20, 10); x.fill(); text(s, 352 - w / 2, 42.5, { gr: 10.5, farbe: '#FFF1C2', schat: false }); }
+    // Meldungen: eine kleine Zeile im Himmel, nie über der Straße (Version 304)
+    const zeile = (s, al, f = 'rgba(43,23,10,.74)', tf = '#FFF1C2', art = '') => { x.save(); x.globalAlpha = klemm(al, 0, 1); x.font = '800 12px "Plus Jakarta Sans", system-ui, sans-serif'; const pf = art ? 20 : 0, w = Math.min(336, x.measureText(s).width + 24 + pf); rr(180 - w / 2, 84, w, 24, 12); x.fillStyle = f; x.fill(); if (art) { x.strokeStyle = '#FFC72C'; x.lineWidth = 1.4; x.stroke(); const u = Math.sin(t * 7) * 2.4; x.translate(180 - w / 2 + 17, 96); x.rotate({ hoch: -Math.PI / 2, runter: Math.PI / 2, quer: Math.floor(t * 1.6) % 2 ? Math.PI : 0 }[art]); x.translate(u, 0); x.strokeStyle = '#FFC72C'; x.lineWidth = 2.6; x.lineCap = x.lineJoin = 'round'; x.beginPath(); x.moveTo(-6, 0); x.lineTo(5, 0); x.moveTo(1, -4); x.lineTo(5, 0); x.lineTo(1, 4); x.stroke(); x.restore(); x.save(); x.globalAlpha = klemm(al, 0, 1); } text(s, 180 + pf / 2, 96.5, { gr: 12, farbe: tf, schat: false }); x.restore(); };
+    const h = this.hinweis, wh = this.wetterHinweis;
+    if (h && this.modus === 'fahrt' && laeuft) zeile(h.t, h.z / .35, 'rgba(43,23,10,.86)', '#FFE9B0', h.art);
+    else if (this.szene < 1.6 && this.filialen > 0) zeile(`Geliefert! Filiale ${this.filialen}  +150`, (1.6 - this.szene) / .3, 'rgba(47,122,71,.92)', '#FFFFFF');
+    else if (wh && wh.z > 0 && laeuft) zeile(wh.s ? `${wh.t} · ${wh.s}` : wh.t, Math.min(wh.z / .4, (2.5 - wh.z) / .3));
   },
 };

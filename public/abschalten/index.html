@@ -29,6 +29,9 @@ h1{font-family:var(--display);font-size:32px;line-height:1.05;margin:0;text-wrap
 .wahl small{display:block;font-weight:600;font-size:11.5px;opacity:.75;margin-top:2px}
 .wahl .rek{display:block;font-size:11px;font-weight:700;color:#C98A00;margin-top:2px}
 button:focus-visible{outline:3px solid #7B2FF7;outline-offset:2px}
+#umfeld{display:none}
+.breit #umfeld{display:block;position:fixed;left:-6%;top:-6%;width:112%;height:112%;filter:blur(16px) brightness(.55) saturate(1.1)}
+.breit .feld{position:absolute;inset:0;margin:auto;width:min(75vh,760px);height:min(100vh,1013px);box-shadow:0 0 0 2px rgba(58,32,16,.9),0 0 60px rgba(0,0,0,.55)}
 .feld{position:relative;width:100%;height:100%;overflow:hidden;background:#2A1A10;touch-action:none;user-select:none;-webkit-user-select:none}
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}#g3{pointer-events:none}
 .hud{position:absolute;left:10px;right:10px;top:calc(10px + var(--oben,0px));display:flex;justify-content:space-between;align-items:center;gap:6px;pointer-events:none;z-index:2}
@@ -67,6 +70,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
 </style>
 </head>
 <body>
+<canvas id="umfeld" width="36" height="48" aria-hidden="true"></canvas>
 <div class="feld" id="feld">
   <canvas id="c" aria-label="Spielfeld"></canvas>
   <div class="hud" id="hud"></div>
@@ -95,7 +99,10 @@ function flussPruefen(ms){
   if (m < 27 || gleichmaessig) return; // gleichmäßig 30 Bilder: das Handy spart Strom, es ruckelt nicht (Version 301)
   if (D3.an) { d3_langsamer(); return; } if (FEIN < .6 || c.width / feld.clientWidth < 1.05) return; FEIN = FEIN > .9 ? .75 : .55; groesse();
 }
-function groesse(){ const dpr = Math.min(2.5, devicePixelRatio || 1) * FEIN; c.width = Math.round(feld.clientWidth * dpr); c.height = Math.round(feld.clientHeight * dpr); SKAL = c.width / W;
+/** Breite Bildschirme (Tablet quer, Computer): links und rechts das Spielbild groß und verschwommen statt schwarz (Version 304) */
+const umfeld = document.getElementById('umfeld'), umfeldX = umfeld.getContext('2d'); let umfeldN = 0;
+function umfeldBild(q){ if (!document.body.classList.contains('breit') || !q.width || umfeldN++ % 8) return; umfeldX.globalAlpha = umfeldN < 9 ? 1 : .35; umfeldX.drawImage(q, 0, 0, umfeld.width, umfeld.height); }
+function groesse(){ const breit = innerWidth > innerHeight * .8; if (breit !== document.body.classList.contains('breit')) { document.body.classList.toggle('breit', breit); umfeldN = 0; } const dpr = Math.min(2.5, devicePixelRatio || 1) * FEIN; c.width = Math.round(feld.clientWidth * dpr); c.height = Math.round(feld.clientHeight * dpr); SKAL = c.width / W;
   FELD_PX = Math.min(c.height, Math.round(H * SKAL)); const mehr = Math.max(0, c.height - FELD_PX) / SKAL; OBEN = mehr < 3 ? 0 : Math.round(mehr * .46); UNTEN = mehr < 3 ? 0 : mehr - OBEN;
   x.setTransform(SKAL, 0, 0, FELD_PX / H, 0, OBEN * SKAL); x.imageSmoothingQuality = 'high'; RAND_BILD = {}; d3_groesse();
   feld.style.setProperty('--oben', `${OBEN * feld.clientWidth / W}px`); feld.style.setProperty('--unten', `${UNTEN * feld.clientWidth / W}px`); }
@@ -225,6 +232,7 @@ function teilchen(px, py, { n = 14, farben = ['#FFC72C', '#FFF1B8', '#E0A526'], 
 }
 function mehlWolke(px, py, n = 10){ teilchen(px, py, { n, farben: ['rgba(255,250,240,.9)', 'rgba(255,245,225,.7)'], tempo: 60, groesse: [4, 10], schwer: -30, leben: [.5, 1.1] }); }
 function schwebText(t, px, py, farbe = F.gruen, gr = 20){
+  gr *= (spiel && spiel.textKlein) || 1;
   // nicht aufeinander: neuer Text rückt über (oder unter) frische Texte in der Nähe (Version 299)
   const breit = (q, g) => q.length * g * .29, hoch = (s) => s.y - ease.aus(s.z) * 40, frei = (y) => !FX.texte.some((s) => s.z < .6 && Math.abs(s.x - px) < breit(s.t, s.gr) + breit(t, gr) && Math.abs(hoch(s) - y) < (s.gr + gr) * .56);
   if (!frei(py)) for (let d = 8; d <= 130; d += 8) { if (py - d > 60 && frei(py - d)) { py -= d; break; } if (py + d < 400 && frei(py + d)) { py += d; break; } }
@@ -372,13 +380,16 @@ function zielTick(p){
     }
   }
 }
+let zielSicht = { name: '', ab: 0 };
 function zielMalen(){
-  if (!laeuft || rundeGemuetlich || !spiel.aktuellePunkte) return;
-  const z = naechstesZiel(spiel.aktuellePunkte()); if (!z) return;
+  if (!laeuft || rundeGemuetlich || !spiel.aktuellePunkte || spiel.banner > 0) return;
+  const p = spiel.aktuellePunkte(), z = naechstesZiel(p); if (!z) return;
+  // Version 304: nur kurz zeigen, und wieder, wenn es knapp wird
+  if (zielSicht.name !== z.name || spielZeit < zielSicht.ab) zielSicht = { name: z.name, ab: spielZeit }; const da = spielZeit - zielSicht.ab, sicht = p > z.punkte * .85 ? 1 : klemm((4 - da) * 2, 0, 1); if (!sicht) return;
   const t = `Als Nächstes: ${z.name} ${z.punkte.toLocaleString('de-DE')}`;
   x.font = '700 11.5px "Plus Jakarta Sans", system-ui, sans-serif'; const w = x.measureText(t).width + 18;
-  x.globalAlpha = .9; rr(W / 2 - w / 2, 46, w, 20, 10); x.fillStyle = 'rgba(43,23,10,.62)'; x.fill(); x.globalAlpha = 1;
-  x.fillStyle = '#FFE9B0'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, W / 2, 56.5);
+  const zy = spiel.zielY || 46; x.globalAlpha = .9 * sicht; rr(W / 2 - w / 2, zy, w, 20, 10); x.fillStyle = 'rgba(43,23,10,.62)'; x.fill(); x.globalAlpha = sicht;
+  x.fillStyle = '#FFE9B0'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, W / 2, zy + 10.5); x.globalAlpha = 1;
 }
 
 // ── Schleife, Start, Ende ──
@@ -394,7 +405,7 @@ function schleife(t){
   if (laeuft && !frageOffen && !pausiert && !kartenOffen) { spielZeit += dt; spiel.tick(dt * sanftFaktor()); if (laeuft) zieleTick(dt); if (laeuft && spiel.aktuellePunkte) zielTick(spiel.aktuellePunkte()); }
   if (!frageOffen && !pausiert) fxTick(dt);
   x.save(); if (FX.wackel > 0 && !pausiert) x.translate(zufall(-FX.wackel, FX.wackel), zufall(-FX.wackel, FX.wackel));
-  GEBACKEN = false; if (d3_malen(t / 1000, dt)) { /* Version 300: echtes 3D, darüber nur Anzeigen */ } else { if (OBEN) spiel.rand?.(t / 1000); spiel.malen(t / 1000); } if (GEBACKEN && OBEN) { RAND_BILD = {}; spiel.rand?.(t / 1000); spiel.malen(t / 1000); } fxMalen(); zielMalen(); x.restore(); if (kartenOffen) kartenMalen(t / 1000);
+  GEBACKEN = false; if (d3_malen(t / 1000, dt)) { /* Version 300: echtes 3D, darüber nur Anzeigen */ } else { if (OBEN) spiel.rand?.(t / 1000); spiel.malen(t / 1000); umfeldBild(c); } if (GEBACKEN && OBEN) { RAND_BILD = {}; spiel.rand?.(t / 1000); spiel.malen(t / 1000); } fxMalen(); zielMalen(); x.restore(); if (kartenOffen) kartenMalen(t / 1000);
   pauseKnopf.hidden = !laeuft || frageOffen || pausiert; pauseBild = pausiert ? c.width * 10000 + c.height : 0;
   requestAnimationFrame(schleife);
 }
@@ -663,7 +674,8 @@ const D3_MAT = {};
 function d3_biegsam(m){ m.onBeforeCompile = (s) => { s.uniforms.biegen = D3.biegen; s.uniforms.biegD = D3.tiefe; s.vertexShader = 'uniform vec2 biegen; uniform float biegD;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n{ float bz = -mvPosition.z, bq = max(0., bz - biegD); bq = bq * bq / 1e6 * bz / biegD; mvPosition.x += biegen.x * bq; mvPosition.y -= biegen.y * bq; gl_Position = projectionMatrix * mvPosition; }'); }; m.customProgramCacheKey = () => 'biegsam'; return m; }
 function d3_mat(art, biegsam){
   const key = art + (biegsam ? '_b' : ''); if (D3_MAT[key]) return D3_MAT[key];
-  const o = { matt: { roughness: .78 }, glanz: { roughness: .28 }, metall: { roughness: .3, metalness: .75 }, gold: { roughness: .24, metalness: .42, emissive: '#7A4A00', emissiveIntensity: .35 }, licht: { roughness: .25, emissive: '#FFD27A', emissiveIntensity: 0 }, glut: { roughness: .6, emissive: '#FF6A08', emissiveIntensity: .75 }, glas: { roughness: .06, metalness: .1, transparent: true, opacity: .38 } }[art];
+  if (art === 'glut') { const m = new THREE.MeshBasicMaterial({ vertexColors: true }); m.toneMapped = false; return D3_MAT[key] = biegsam ? d3_biegsam(m) : m; } // Version 304: kräftig leuchtend, nicht blassrosa
+  const o = { matt: { roughness: .78 }, glanz: { roughness: .28 }, metall: { roughness: .3, metalness: .75 }, gold: { roughness: .24, metalness: .42, emissive: '#7A4A00', emissiveIntensity: .35 }, licht: { roughness: .25, emissive: '#FFD27A', emissiveIntensity: 0 }, glas: { roughness: .06, metalness: .1, transparent: true, opacity: .38 } }[art];
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, ...o }); return D3_MAT[key] = biegsam ? d3_biegsam(m) : m;
 }
 /** Eigenes Material mit Bild */
@@ -730,7 +742,7 @@ function d3_malen(t, dt){
   try {
     if (!s.w) { x.save(); s.bauen(); x.restore(); }
     if (s.bild(spiel, t, dt) === false) return false;
-    d3_zeigen(s.w);
+    d3_zeigen(s.w); umfeldBild(D3.cv);
   } catch (e) { console.warn('3D aus:', e.message, e.stack); D3.an = false; D3.cv.style.display = 'none'; return false; }
   x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, c.width, c.height); x.restore(); s.ueber(spiel, t); return true;
 }
@@ -780,12 +792,25 @@ function m3_brot(art, o = {}){
 const M3_BROTE = { laib: [44, 32, 36], krusti: [44, 28, 30], baguette: [58, 16, 17], stuten: [48, 28, 26], broetchen: [30, 20, 24], brezel: [40, 28, 6], kasten: [48, 28, 26] };
 function m3_brotNormal(art, zusatz = {}){ const [w, h, d] = M3_BROTE[art] || M3_BROTE.krusti; return m3_brot(art, { w, h, d, ...zusatz }); }
 
+/** Tiefster Punkt eines Modells (für die Drehung rx), damit es wirklich aufliegt und nicht schwebt (Version 304) */
+const M3_UNTEN = {};
+function m3_unten(key, obj, rx = 0, ry = 0){ const k = `${key}_${rx}_${ry}`; if (M3_UNTEN[k] === undefined) { const o = obj.clone(); o.position.set(0, 0, 0); o.scale.setScalar(1); o.rotation.set(rx, ry, 0); o.updateMatrixWorld(true); M3_UNTEN[k] = new THREE.Box3().setFromObject(o, true).min.y; } return M3_UNTEN[k]; }
+/** Glühendes Ofenloch mit Flammen und Broten, w × h; rund = Kreis (Version 304) */
+function m3_feuer(w, h, rund, brote = true){
+  const m = d3_schild(w, h, (g, a, b) => {
+    g.beginPath(); if (rund) g.arc(a / 2, b / 2, a / 2, 0, 7); else tour_rr(g, 0, 0, a, b, 4); g.clip();
+    let v = g.createRadialGradient(a / 2, b * .95, b * .05, a / 2, b * .8, a * .72); v.addColorStop(0, '#FFE48A'); v.addColorStop(.28, '#FFA02E'); v.addColorStop(.6, '#C8480E'); v.addColorStop(1, '#3A1206'); g.fillStyle = v; g.fillRect(0, 0, a, b);
+    const n = Math.max(4, Math.round(a / 13)); for (const [f, hoch, ver] of [['rgba(226,82,14,.85)', .62, 0], ['rgba(255,150,30,.9)', .46, .5], ['rgba(255,226,120,.95)', .27, .2]]) { g.fillStyle = f; for (let i = -1; i <= n; i++) { const fw = a / n, px = (i + ver) * fw, fh = b * hoch * (.7 + m3_rausch(i, n, hoch) * .5); g.beginPath(); g.moveTo(px, b); g.quadraticCurveTo(px + fw * .02, b - fh * .5, px + fw * .55, b - fh); g.quadraticCurveTo(px + fw * 1.05, b - fh * .45, px + fw, b); g.fill(); } }
+    if (brote) { const y = b * .8, k = Math.max(2, Math.round(a / 34)), bw = a * .74 / k; g.fillStyle = '#3A1C0C'; g.fillRect(0, y, a, b * .035); for (let i = 0; i < k; i++) { const px = a * .13 + (i + .5) * bw, r = bw * .42; const q = g.createLinearGradient(0, y - r, 0, y); q.addColorStop(0, '#B8702A'); q.addColorStop(1, '#4E230B'); g.fillStyle = q; g.beginPath(); g.ellipse(px, y, r, r * .72, 0, Math.PI, 0); g.fill(); g.strokeStyle = 'rgba(255,232,180,.85)'; g.lineWidth = Math.max(.6, r * .09); for (const s of [-.35, .05, .45]) { g.beginPath(); g.moveTo(px + s * r - r * .1, y - r * .2); g.lineTo(px + s * r + r * .12, y - r * .52); g.stroke(); } } }
+    v = g.createLinearGradient(0, 0, 0, b * .4); v.addColorStop(0, 'rgba(25,8,2,.75)'); v.addColorStop(1, 'rgba(25,8,2,0)'); g.fillStyle = v; g.fillRect(0, 0, a, b * .4);
+  }, { hell: true, durch: !!rund, k: 5 }); return m;
+}
 /** Teigi: das Bild aus dem Laden (mit Hut und Glas) auf eine gewölbte Fläche, dadurch rundes Glas mit Licht. Höhe gr, Füße im Nullpunkt */
 const M3_TEIGI = { mat: null, geo: null, quelle: '' };
 function m3_teigiStoff(){
   if (M3_TEIGI.mat && (M3_TEIGI.quelle === TEIGI_BILD.src || !teigiBereit)) return M3_TEIGI.mat;
   const t = d3_textur(512, 512, (g) => { if (teigiBereit) g.drawImage(TEIGI_BILD, 0, 0, 512, 512); }); if (teigiBereit) M3_TEIGI.quelle = TEIGI_BILD.src;
-  if (!M3_TEIGI.mat) M3_TEIGI.mat = new THREE.MeshStandardMaterial({ map: t, transparent: false, alphaTest: .45, roughness: .22, side: THREE.DoubleSide, emissive: '#FFFFFF', emissiveMap: t, emissiveIntensity: .18 }); else { M3_TEIGI.mat.map = t; M3_TEIGI.mat.emissiveMap = t; M3_TEIGI.mat.needsUpdate = true; }
+  if (!M3_TEIGI.mat) M3_TEIGI.mat = new THREE.MeshStandardMaterial({ map: t, transparent: false, alphaTest: .45, alphaToCoverage: true, roughness: .22, side: THREE.DoubleSide, emissive: '#FFFFFF', emissiveMap: t, emissiveIntensity: .18 }); else { M3_TEIGI.mat.map = t; M3_TEIGI.mat.emissiveMap = t; M3_TEIGI.mat.needsUpdate = true; }
   return M3_TEIGI.mat;
 }
 function m3_teigi(gr = 60){
@@ -1742,6 +1767,7 @@ function lauf_hindernis(h, t){
 }
 
 SPIELE.lauf = {
+  textKlein: .78, // Texte über der Bahn klein halten, damit man sieht, was kommt (Version 304)
   key: 'lauf', name: 'Teigi-Lauf', kurz: 'Springen',
   anleitung: 'Tippen: springen (länger drücken: höher). Nach unten wischen: ducken. Sammle Körner, bis der Balken voll ist, dann kommt der Teigi-Rausch.',
   start(){
@@ -2168,8 +2194,8 @@ SPIELE.lauf = {
     // Vor dem Start: Hinweis
     if (laeuft && this.tot < 0 && this.zeit < 3.5) {
       const a = Math.min(1, (3.5 - this.zeit) * 2) * (.8 + Math.sin(t * 5) * .2);
-      x.globalAlpha = a; rr(118, 300, 160, 34, 17); x.fillStyle = 'rgba(43,23,10,.72)'; x.fill();
-      text('Tippen = Springen', 198, 317, { gr: 14, farbe: '#FFE7A0', art: '800', schat: false }); x.globalAlpha = 1;
+      x.globalAlpha = a; rr(110, 138, 140, 26, 13); x.fillStyle = 'rgba(43,23,10,.72)'; x.fill();
+      text('Tippen = Springen', 180, 151.5, { gr: 12.5, farbe: '#FFE7A0', art: '800', schat: false }); x.globalAlpha = 1;
     }
   },
 
@@ -2193,7 +2219,7 @@ SPIELE.lauf = {
     x.strokeStyle = '#FFE7A0'; x.lineWidth = 3.4; x.lineCap = 'round'; x.lineJoin = 'round'; x.beginPath(); x.moveTo(k.x, k.y - 10); x.lineTo(k.x, k.y + 6); x.moveTo(k.x - 7, k.y); x.lineTo(k.x, k.y + 7); x.lineTo(k.x + 7, k.y); x.moveTo(k.x - 9, k.y + 12); x.lineTo(k.x + 9, k.y + 12); x.stroke();
     // Hinweis beim ersten hängenden Hindernis, bis es einmal geklappt hat
     const h = this.hind.find((q) => q.haengt && !q.vorbei && q.x < W + 20);
-    if (h && !lauf_duckKann()) { rr(84, 186, 214, 40, 20); x.fillStyle = 'rgba(43,23,10,.86)'; x.fill(); text('Ducken: nach unten wischen', 191, 200, { gr: 14, farbe: '#FFE7A0', schat: false }); text('oder den Pfeil unten links drücken', 191, 215, { gr: 10.5, farbe: '#FFF6E4', art: '700', schat: false }); }
+    if (h && !lauf_duckKann()) { rr(86, 136, 188, 32, 14); x.fillStyle = 'rgba(43,23,10,.8)'; x.fill(); text('Ducken: nach unten wischen', 180, 147, { gr: 12, farbe: '#FFE7A0', schat: false }); text('oder den Pfeil unten links drücken', 180, 160, { gr: 9.5, farbe: '#FFF6E4', art: '700', schat: false }); }
   },
 
   // Für das Prüfskript: springen, wenn ein Hindernis passend nah ist
@@ -2840,7 +2866,7 @@ SPIELE.chaos = {
       const o = this.oefen[i]; if (!o || (this.kaputt && this.kaputt.i === i)) continue;
       o.t += dt * v * (this.gem && o.t > o.f[2] - .2 ? .25 : 1); o.ein = Math.min(1, o.ein + dt * 4);
       const r = this.ofenRect(i), gut = o.t >= o.f[0], weg = o.t > o.f[3];
-      if (gut && this.dampf.length < (ohneBewegung ? 8 : 34) && Math.random() < dt * (weg ? 12 : 6)) this.dampf.push({ x: r.x + r.w / 2 + zufall(-22, 22), y: r.y + 20, t: 0, l: zufall(.9, 1.5), v: zufall(20, 34), r: zufall(5, 10), w: Math.random() * 6, f: weg ? '70,64,60' : '255,250,240' });
+      if (gut && this.dampf.length < (ohneBewegung ? 8 : 34) && Math.random() < dt * (weg ? 12 : 6)) this.dampf.push({ x: r.x + r.w / 2 + zufall(-22, 22), y: r.y - 5, t: 0, l: zufall(.9, 1.5), v: zufall(20, 34), r: zufall(5, 10), w: Math.random() * 6, f: weg ? '70,64,60' : '255,250,240' });
       if (this.helfer > 0 && o.t >= (o.f[1] + o.f[2]) / 2 && !weg) { this.helferZu = i; this.raus(i); }
       else if (this.helfer > 0 && weg) this.raus(i);
     }
@@ -2981,11 +3007,11 @@ SPIELE.chaos = {
     if (this.kombo > 1) { const a = klemm(this.komboT / this.komboLang(), 0, 1); rr(300, 447, 46, 24, 12); x.fillStyle = '#C24A1E'; x.fill(); x.save(); rr(300, 447, 46, 24, 12); x.clip(); x.fillStyle = '#F2A516'; x.fillRect(300, 447, 46 * a, 24); x.restore(); text('× ' + this.kombo, 323, 459.5, { gr: 14, farbe: '#FFFFFF' }); }
   },
   bannerMalen(){
-    const n = this.neu, t = this.bannerN - this.banner, a = Math.min(1, this.banner * 3, t * 5), s = ease.feder(Math.min(1, t * 3)), h = n ? 92 : 58;
-    x.save(); x.globalAlpha = Math.max(0, a); x.translate(W / 2, 254); x.scale(s, s); const w = n ? 268 : 206;
+    const n = this.neu, t = this.bannerN - this.banner, a = Math.min(1, this.banner * 3, t * 5), s = ease.feder(Math.min(1, t * 3)), h = n ? 92 : 36;
+    x.save(); x.globalAlpha = Math.max(0, a); x.translate(W / 2, n ? 254 : 174); x.scale(s, s); const w = n ? 268 : 206;
     x.fillStyle = 'rgba(0,0,0,.35)'; rr(-w / 2, -h / 2 + 4, w, h, 18); x.fill(); rr(-w / 2, -h / 2, w, h, 18); x.fillStyle = linear(0, -h / 2, 0, h / 2, [[0, '#5E3B22'], [1, '#371E0E']]); x.fill(); x.strokeStyle = '#FFC72C'; x.lineWidth = 2; x.stroke();
     if (n) { const s0 = n.s ?? { 1: 1, 3: 0, 2: 2, 4: 3 }[n.b]; x.fillStyle = 'rgba(255,225,150,.16)'; x.beginPath(); x.arc(-w / 2 + 46, -14, 31, 0, 7); x.fill(); ch_ware(s0, n.b || 0, -w / 2 + 46, -14, .86, 1, { schat: false }); text(`Tag ${this.tag}`, 34, -29, { gr: 13, farbe: '#FFE9C8', art: '700', schat: false }); text(n.titel, 34, -9, { gr: n.titel.length > 13 ? 17 : 20, farbe: '#FFE08A', schrift: 'Fraunces' }); n.z.forEach((q, i) => text(q, 0, 18 + i * 15, { gr: 11.5, farbe: '#F9EBD0', art: '700', schat: false })); }
-    else { text(`Tag ${this.tag}`, 0, -8, { gr: 23, farbe: '#FFE08A', schrift: 'Fraunces' }); text(this.tag === 1 ? 'Gleich kommt der erste Kunde' : 'Heute kommen noch mehr Kunden', 0, 15, { gr: 11.5, farbe: '#F9EBD0', art: '700', schat: false }); }
+    else { text(`Tag ${this.tag}`, 0, -6, { gr: 16, farbe: '#FFE08A', schrift: 'Fraunces' }); text(this.tag === 1 ? 'Gleich kommt der erste Kunde' : 'Heute kommen noch mehr Kunden', 0, 10, { gr: 10.5, farbe: '#F9EBD0', art: '700', schat: false }); }
     x.restore();
   },
   ofenMalen(i, o, zeit, L){
@@ -3032,8 +3058,8 @@ SPIELE.chaos = {
     if (this.kaputt && !this.gelernt.kaputt) { this.pfeil(mitte(this.kaputt.i), CH_OFEN_Y + 38, zeit); this.tippText = 'Der Ofen spinnt: 3-mal draufklopfen'; return; }
     if (this.tag === 1 && this.serviert < 3) {
       const fertig = this.oefen.findIndex((o) => o && o.t >= o.f[0]), frei = this.oefen.findIndex((o) => !o), d = L.erste;
-      if (fertig >= 0) { const o = this.oefen[fertig]; this.tippText = o.t < o.f[1] ? 'Grün ist gut, Gelb ist perfekt!' : 'Jetzt den Ofen antippen'; this.pfeil(mitte(fertig), CH_OFEN_Y + 46, zeit); }
-      else if (this.hand && frei >= 0) { this.tippText = 'Jetzt einen freien Ofen antippen'; this.pfeil(mitte(frei), CH_OFEN_Y + 46, zeit); }
+      if (fertig >= 0) { const o = this.oefen[fertig]; this.tippText = o.t < o.f[1] ? 'Grün ist gut, Gelb ist perfekt!' : 'Jetzt den Ofen antippen'; this.pfeil(mitte(fertig), CH_OFEN_Y - 17, zeit); }
+      else if (this.hand && frei >= 0) { this.tippText = 'Jetzt einen freien Ofen antippen'; this.pfeil(mitte(frei), CH_OFEN_Y - 17, zeit); }
       else if (d && frei >= 0) { this.tippText = `Tippe die Kiste „${CH_SORTEN[d.s].n}“ an`; this.pfeil(ch_kisteX(d.s) + ch_kisteW() / 2, CH_KISTE_Y - 8, zeit); }
       else if (this.oefen.some(Boolean)) this.tippText = 'Warte, bis der Zeiger im Gelben ist';
       return;
@@ -3460,6 +3486,8 @@ const TOUR_AUFTRAEGE = [
 const tour_wx = (s) => (s - 1) * TOUR_BAHN;
 
 SPIELE.tour = {
+  textKlein: .72, // Texte über der Bahn klein halten, damit man sieht, was kommt (Version 304)
+  zielY: 58,
   key: 'tour', name: 'Lieferwagen-Tour', kurz: 'Fahren', medaillen: [800, 2000, 4000],
   anleitung: 'Wische zur Seite für die Spur, nach oben zum Springen, nach unten zum Ducken. Sammle Körner und Brot-Kisten und beliefere die Filialen.',
   bilder(){
@@ -3663,7 +3691,7 @@ SPIELE.tour = {
     if (d.art === 'korn') { d.weg = true; this.koerner++; this.st.koerner++; this.plus(this.faktor / 2); if (this.koerner % 3 === 0) teilchen(wx, wy - 34, { n: 3, farben: ['#FFC72C', '#FFF1B8'], tempo: 120, groesse: [2, 3.5], leben: [.2, .4] }); if (this.koerner % 50 === 0) schwebText(`${this.koerner} Körner`, wx, wy - 90, F.goldDunkel, 18); return; }
     if (d.art === 'buch') {
       d.weg = true; this.buchstabeDa = false; this.buchstabe++; brumm(25); teilchen(wx, wy - 40, { n: 16, form: 'stern' });
-      if (this.buchstabe >= 4) { this.buchstabe = 0; const p = this.plus(120); schwebText(`BROT komplett! +${p}`, 180, 190, F.goldDunkel, 22); teilchen(180, 200, { n: 40, form: 'stern', tempo: 260, oben: 100 }); } else schwebText('BROT'.slice(0, this.buchstabe), wx, wy - 92, F.goldDunkel, 22); return;
+      if (this.buchstabe >= 4) { this.buchstabe = 0; const p = this.plus(120); schwebText(`BROT komplett! +${p}`, 180, 122, F.goldDunkel, 22); teilchen(180, 110, { n: 12, form: 'stern', tempo: 260, oben: 100 }); } else schwebText('BROT'.slice(0, this.buchstabe), wx, wy - 92, F.goldDunkel, 22); return;
     }
     if (d.art === 'power') {
       d.weg = true; brumm(30); blitz(.15, '255,240,200'); teilchen(wx, wy - 40, { n: 24, form: 'stern', tempo: 200, farben: ['#FFC72C', '#FFF1B8', '#FFFFFF'] });
@@ -3701,7 +3729,7 @@ SPIELE.tour = {
   /** Durchs Tor gefahren: Ware fliegt in die Filiale, der Wagen fährt weiter */
   liefern(){
     this.filialen++; this.szene = 0; this.zielAlt = this.ziel; statPlus('filialen'); this.folge = this.abschnittUnfall ? 0 : this.folge + 1; this.abschnittUnfall = false; statMax('ohneUnfall', this.folge); brumm(40);
-    teilchen(240, 230, { n: 36, farben: ['#FFC72C', '#FFF1B8', '#E8534F', '#7DBE6E', '#FFFFFF'], form: 'stern', tempo: 260, oben: 140, leben: [.8, 1.3] });
+    teilchen(180, 90, { n: 10, farben: ['#FFC72C', '#FFF1B8', '#E8534F', '#7DBE6E', '#FFFFFF'], form: 'stern', tempo: 260, oben: 140, leben: [.8, 1.3] });
     for (let i = 0; i < 4; i++) this.fliegen.push({ t: -i * .1, art: ['laib', 'baguette', 'brezel', 'krusti'][i] });
     this.abschnittStart = this.ziel; this.ziel += 7600 + Math.min(this.filialen, 7) * 1300;
     this.orte.push({ ab: this.ziel + 250, ort: TOUR_ORTE[(this.filialen + 1) % 4] }); if (this.orte.length > 4) this.orte.splice(1, 1);
@@ -3716,7 +3744,7 @@ SPIELE.tour = {
     const a = this.auftrag;
     if (!a) { this.auftragIn -= dt; if (this.auftragIn > 0 || this.faktor >= 5) return; const w = TOUR_AUFTRAEGE.filter((q) => q.ab <= this.fahrzeit && q.stat !== this.letzterAuftrag), q = w[ganz(0, w.length - 1)]; this.auftrag = { ...q, von: this.st[q.stat], fertig: 0 }; this.letzterAuftrag = q.stat; return; }
     if (a.fertig) { a.fertig += dt; if (a.fertig > 1.8) { this.auftrag = null; this.auftragIn = 4; } return; }
-    if (this.st[a.stat] - a.von >= a.n) { a.fertig = .001; this.faktor = Math.min(5, this.faktor + 1); const p = this.plus(40); brumm(45); schwebText(`Auftrag geschafft! +${p}`, 180, 150, '#2F7A47', 20); teilchen(180, 90, { n: 24, form: 'stern', farben: ['#7DBE6E', '#FFC72C', '#FFFFFF'] }); }
+    if (this.st[a.stat] - a.von >= a.n) { a.fertig = .001; this.faktor = Math.min(5, this.faktor + 1); const p = this.plus(40); brumm(45); schwebText(`+${p}`, 300, 72, '#2F7A47', 20); teilchen(300, 44, { n: 8, form: 'stern', farben: ['#7DBE6E', '#FFC72C', '#FFFFFF'] }); }
   },
   goldTick(dt){ // Goldpaket: schwebt an einem Ballon langsam heran und wechselt ab und zu die Spur
     if (goldKommt() && this.modus === 'fahrt' && this.fahrzeit > this.goldZeit && this.flug <= 0) { const s = ganz(0, 2); this.goldPaket = { s, x: tour_wx(s), z: 1500, wechsel: 1.2, weg: 0 }; goldErschienen(); }
@@ -3818,19 +3846,17 @@ SPIELE.tour = {
     // Buchstaben B R O T
     for (let i = 0; i < 4; i++) { const da = i < this.buchstabe; x.fillStyle = da ? '#FFC72C' : 'rgba(255,255,255,.14)'; rr(254 + i * 22, y0 - 9, 19, 18, 5); x.fill(); text('BROT'[i], 263.5 + i * 22, y0 + .8, { gr: 12, farbe: da ? '#4B2A14' : 'rgba(255,255,255,.55)', schat: false }); }
     // Faktor und Körner links, laufende Powerups darunter
-    x.fillStyle = 'rgba(43,23,10,.72)'; rr(10, 52, 86, 24, 12); x.fill(); x.drawImage(this.bilder().korn, 17, 55, 14, 18); text(String(this.koerner), 35, 64.5, { gr: 12.5, farbe: '#FFF1C2', ausr: 'left', schat: false }); text(`x${this.faktor * (this.doppel > 0 ? 2 : 1)}`, 86, 64.5, { gr: 13.5, farbe: '#FFC72C', ausr: 'right', schat: false });
-    let py = 98; for (const k of ['flug', 'feder', 'magnet', 'schild', 'zeitlupe', 'doppel']) if (this[k] > 0) { const q = this[k] / (this.powerMax[k] || this[k]); x.save(); x.translate(27, py); x.fillStyle = 'rgba(43,23,10,.82)'; x.beginPath(); x.arc(0, 0, 16, 0, 7); x.fill(); x.strokeStyle = TOUR_POWER[k].farbe; x.lineWidth = 3.4; x.lineCap = 'round'; x.beginPath(); x.arc(0, 0, 16, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * q); x.stroke(); x.scale(.56, .56); x.lineJoin = 'round'; TOUR_POWER[k].sym(); x.restore(); py += 39; }
+    x.fillStyle = 'rgba(43,23,10,.72)'; rr(8, 32, 80, 20, 10); x.fill(); x.drawImage(this.bilder().korn, 15, 34, 12, 16); text(String(this.koerner), 31, 42.5, { gr: 11.5, farbe: '#FFF1C2', ausr: 'left', schat: false }); text(`x${this.faktor * (this.doppel > 0 ? 2 : 1)}`, 79, 42.5, { gr: 12, farbe: '#FFC72C', ausr: 'right', schat: false });
+    let py = 76; for (const k of ['flug', 'feder', 'magnet', 'schild', 'zeitlupe', 'doppel']) if (this[k] > 0) { const q = this[k] / (this.powerMax[k] || this[k]); x.save(); x.translate(27, py); x.fillStyle = 'rgba(43,23,10,.82)'; x.beginPath(); x.arc(0, 0, 16, 0, 7); x.fill(); x.strokeStyle = TOUR_POWER[k].farbe; x.lineWidth = 3.4; x.lineCap = 'round'; x.beginPath(); x.arc(0, 0, 16, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * q); x.stroke(); x.scale(.56, .56); x.lineJoin = 'round'; TOUR_POWER[k].sym(); x.restore(); py += 39; }
     kartenLeiste(TOUR_VERB, this.verb, 428);
     // Auftrag
-    const a = this.auftrag; if (a) { const s = a.fertig ? `Geschafft! Körner jetzt x${this.faktor}` : `${a.text}  ${Math.min(a.n, this.st[a.stat] - a.von)}/${a.n}`; x.font = '800 11.5px "Plus Jakarta Sans", system-ui, sans-serif'; const w = x.measureText(s).width + 22; x.fillStyle = a.fertig ? 'rgba(47,122,71,.92)' : 'rgba(43,23,10,.72)'; rr(350 - w, 70, w, 24, 12); x.fill(); text(s, 350 - w / 2, 82.5, { gr: 11.5, farbe: '#FFF1C2', schat: false }); }
-    // geliefert
-    if (this.szene < 1.6 && this.filialen > 0) { const q = this.szene, sk = q < .35 ? ease.feder(q / .35) : 1; x.save(); x.globalAlpha = q > 1.3 ? Math.max(0, (1.6 - q) / .3) : 1; x.translate(180, 176); x.scale(sk, sk); x.fillStyle = 'rgba(60,30,8,.3)'; rr(-116, -27, 232, 64, 22); x.fill(); x.fillStyle = linear(0, -32, 0, 32, [[0, '#FFFBF2'], [1, '#FFEBC0']]); rr(-116, -32, 232, 64, 22); x.fill(); x.strokeStyle = F.gold; x.lineWidth = 3; x.stroke(); text('Geliefert!', 0, -7, { gr: 27, farbe: F.braun, schrift: 'Fraunces' }); text(`Filiale ${this.filialen}  ·  +150`, 0, 18, { gr: 13.5, farbe: F.goldDunkel, schat: false }); x.restore(); }
-    else if (this.wetterHinweis && this.wetterHinweis.z > 0 && laeuft) { const q = this.wetterHinweis; x.globalAlpha = klemm(Math.min(q.z / .4, (2.5 - q.z) / .3), 0, 1); const z2 = q.s; x.fillStyle = 'rgba(43,23,10,.78)'; rr(70, 112, 220, z2 ? 46 : 30, 15); x.fill(); text(q.t, 180, 127.5, { gr: 14, farbe: '#FFF1C2', schat: false }); if (z2) text(z2, 180, 146, { gr: 11.5, farbe: '#FFE08A', schat: false }); x.globalAlpha = 1; }
-    // Hinweis zur Bedienung mit Wisch-Finger
-    const h = this.hinweis; if (h && this.modus === 'fahrt' && laeuft) {
-      x.globalAlpha = Math.min(1, h.z / .35); x.font = '800 15.5px "Plus Jakarta Sans", system-ui, sans-serif'; const w = x.measureText(h.t).width + 34; x.fillStyle = 'rgba(43,23,10,.86)'; rr(180 - w / 2, 214, w, 34, 17); x.fill(); x.strokeStyle = '#FFC72C'; x.lineWidth = 1.6; x.stroke(); text(h.t, 180, 231.5, { gr: 15.5, farbe: '#FFE9B0', schat: false });
-      if (h.art) { const u = (t * 1.2) % 1, e = ease.aus(Math.min(1, u * 1.4)), dx = h.art === 'quer' ? (Math.floor(t * 1.2) % 2 ? 1 : -1) * (e * 90 - 45) : 0, dy = h.art === 'hoch' ? 30 - e * 60 : h.art === 'runter' ? e * 60 - 30 : 0, cx = 180 + dx, cy = 296 + dy; x.globalAlpha *= u > .8 ? (1 - u) / .2 : 1; x.strokeStyle = 'rgba(255,255,255,.7)'; x.lineWidth = 9; x.lineCap = 'round'; x.beginPath(); x.moveTo(180 - (h.art === 'quer' ? Math.sign(dx || 1) * 40 : 0), 296 - (h.art === 'hoch' ? -30 : h.art === 'runter' ? 30 : 0)); x.lineTo(cx, cy); x.stroke(); x.fillStyle = '#FFFFFF'; x.strokeStyle = '#4B2A14'; x.lineWidth = 2; x.beginPath(); x.arc(cx, cy, 13, 0, 7); x.fill(); x.stroke(); } x.globalAlpha = 1;
-    }
+    const a = this.auftrag; if (a) { const s = a.fertig ? `Geschafft! Körner jetzt x${this.faktor}` : `${a.text}  ${Math.min(a.n, this.st[a.stat] - a.von)}/${a.n}`; x.font = '800 10.5px "Plus Jakarta Sans", system-ui, sans-serif'; const w = x.measureText(s).width + 18; x.fillStyle = a.fertig ? 'rgba(47,122,71,.92)' : 'rgba(43,23,10,.72)'; rr(352 - w, 32, w, 20, 10); x.fill(); text(s, 352 - w / 2, 42.5, { gr: 10.5, farbe: '#FFF1C2', schat: false }); }
+    // Meldungen: eine kleine Zeile im Himmel, nie über der Straße (Version 304)
+    const zeile = (s, al, f = 'rgba(43,23,10,.74)', tf = '#FFF1C2', art = '') => { x.save(); x.globalAlpha = klemm(al, 0, 1); x.font = '800 12px "Plus Jakarta Sans", system-ui, sans-serif'; const pf = art ? 20 : 0, w = Math.min(336, x.measureText(s).width + 24 + pf); rr(180 - w / 2, 84, w, 24, 12); x.fillStyle = f; x.fill(); if (art) { x.strokeStyle = '#FFC72C'; x.lineWidth = 1.4; x.stroke(); const u = Math.sin(t * 7) * 2.4; x.translate(180 - w / 2 + 17, 96); x.rotate({ hoch: -Math.PI / 2, runter: Math.PI / 2, quer: Math.floor(t * 1.6) % 2 ? Math.PI : 0 }[art]); x.translate(u, 0); x.strokeStyle = '#FFC72C'; x.lineWidth = 2.6; x.lineCap = x.lineJoin = 'round'; x.beginPath(); x.moveTo(-6, 0); x.lineTo(5, 0); x.moveTo(1, -4); x.lineTo(5, 0); x.lineTo(1, 4); x.stroke(); x.restore(); x.save(); x.globalAlpha = klemm(al, 0, 1); } text(s, 180 + pf / 2, 96.5, { gr: 12, farbe: tf, schat: false }); x.restore(); };
+    const h = this.hinweis, wh = this.wetterHinweis;
+    if (h && this.modus === 'fahrt' && laeuft) zeile(h.t, h.z / .35, 'rgba(43,23,10,.86)', '#FFE9B0', h.art);
+    else if (this.szene < 1.6 && this.filialen > 0) zeile(`Geliefert! Filiale ${this.filialen}  +150`, (1.6 - this.szene) / .3, 'rgba(47,122,71,.92)', '#FFFFFF');
+    else if (wh && wh.z > 0 && laeuft) zeile(wh.s ? `${wh.t} · ${wh.s}` : wh.t, Math.min(wh.z / .4, (2.5 - wh.z) / .3));
   },
 };
 
@@ -4060,13 +4086,13 @@ const SZ_OBEN = 66, SZ_UNTEN = 372, SZ_WEGBREIT = 15, SZ_RADIUS = 14;
 const SZ_KARTEN = [
   { key: 'mehl', name: 'Mehllager', schwer: 1, faktor: 1, wort: 'Leicht', stil: 'fliesen', boden: ['#F3E3C2', '#E9D3A9'], wand: ['#A87448', '#74482A'], pfad: ['#B98F58', '#FFF9EA', '#FFFFFF'],
     wege: [[[-26, 100], [120, 100], [262, 100], [300, 122], [300, 158], [262, 178], [98, 178], [60, 198], [60, 232], [98, 254], [262, 254], [300, 272], [292, 308], [240, 322], [196, 322], [180, 336], [180, 346]]], tor: [180, 354],
-    dinge: [['sack', 330, 210, 14], ['sack', 30, 330, 14], ['kiste', 58, 338, 13], ['sack', 30, 214, 12], ['kiste', 328, 344, 14]] },
+    dinge: [['sack', 330, 210, 14], ['sack', 24, 334, 14], ['kiste', 62, 338, 13], ['sack', 30, 214, 12], ['kiste', 328, 344, 14]] },
   { key: 'hof', name: 'Hinterhof', schwer: 2, faktor: 1.15, hart: .95, wort: 'Mittel', stil: 'wiese', boden: ['#9CC760', '#7FB04A'], wand: ['#B98A58', '#865A32'], pfad: ['#8A6A45', '#D9C3A0', '#EBDCC0'],
     wege: [[[386, 112], [300, 102], [240, 136], [240, 196], [296, 236], [296, 304], [226, 326], [172, 272], [152, 176], [100, 106], [50, 146], [62, 230], [96, 286], [72, 328], [70, 342]]], tor: [70, 352],
     dinge: [['busch', 334, 160, 14], ['wagen', 146, 336, 20], ['busch', 26, 92, 12], ['blumen', 26, 280, 11], ['busch', 334, 350, 13]] },
   { key: 'keller', name: 'Kellerlager', schwer: 3, faktor: 1.25, hart: 1.15, wort: 'Knifflig', stil: 'stein', boden: ['#8E93A3', '#7B8092'], wand: ['#5E6274', '#3D4052'], pfad: ['#454A5C', '#CFC6B4', '#E9E2D2'],
     wege: [[[-26, 246], [80, 246], [190, 252], [282, 226], [304, 156], [252, 100], [170, 98], [112, 140], [112, 230], [124, 306], [190, 334], [262, 322], [316, 322]]], tor: [328, 316],
-    dinge: [['kiste', 32, 96, 14], ['sack', 60, 92, 13], ['lampe', 32, 190, 9], ['kiste', 40, 340, 15], ['sack', 68, 348, 12], ['lampe', 336, 226, 9]] },
+    dinge: [['kiste', 28, 96, 14], ['sack', 64, 94, 13], ['lampe', 32, 190, 9], ['kiste', 32, 342, 15], ['sack', 70, 346, 12], ['lampe', 336, 226, 9]] },
   { key: 'gross', name: 'Großes Lager', schwer: 4, faktor: 1.4, hart: .8, lauf: .82, koerner: 60, wort: 'Schwer', stil: 'halle', boden: ['#D59C6C', '#C78A59'], wand: ['#8C3F2E', '#5C2519'], pfad: ['#7A4A2A', '#F6E6C8', '#FFF6E2'],
     wege: [[[-26, 104], [58, 102], [124, 128], [180, 172], [240, 214], [300, 236], [304, 296], [240, 318], [196, 322], [180, 338], [180, 346]],
            [[386, 104], [302, 102], [236, 128], [180, 172], [120, 214], [60, 236], [56, 296], [120, 318], [164, 322], [180, 338], [180, 346]]], tor: [180, 354],
@@ -4367,7 +4393,7 @@ const SZ_MALEN = {
       x.globalAlpha = p > .85 ? (1 - p) / .15 : 1; if (t > .1) sz_falleMalen({ art: 'falle', x: px, y: py - 26, a: 0, b: 0, ein: 1 }, zeit, this.drei ? 'icon' : undefined); x.fillStyle = '#FFE3C4'; x.strokeStyle = '#4B2A14'; x.lineWidth = 2; x.beginPath(); x.moveTo(px - 5, py + 26); x.lineTo(px - 5, py + 2); x.quadraticCurveTo(px, py - 6, px + 5, py + 2); x.lineTo(px + 5, py + 12); x.quadraticCurveTo(px + 16, py + 12, px + 14, py + 26); x.closePath(); x.fill(); x.stroke(); x.globalAlpha = 1;
     } else if (this.hinweise.length && this.banner <= 0 && !this.bau) { const h = this.hinweise[0]; x.globalAlpha = Math.min(1, h.z * 5, (4 - h.z) * 3); this.zettel(h.t, 104); x.globalAlpha = 1; }
     if (this.gem) text('Gemütlich', 14, 58, { gr: 10.5, farbe: 'rgba(255,240,215,.9)', ausr: 'left', schat: false });
-    if (this.banner > 0 && !this.bau) { const a = klemm(this.banner * 3, 0, 1); x.save(); x.globalAlpha = a; x.translate(W / 2, 218); x.scale(.9 + a * .1, .9 + a * .1); x.font = '700 12.5px "Plus Jakarta Sans", system-ui, sans-serif'; const bw = klemm(x.measureText(this.bannerSub).width + 36, 200, 336); bodenSchatten(0, 32, bw * .5, 9, .4); rr(-bw / 2, -29, bw, 58, 18); x.fillStyle = linear(0, -29, 0, 29, [[0, '#8C3F2E'], [1, '#5A2014']]); x.fill(); x.strokeStyle = '#FFC72C'; x.lineWidth = 2.5; x.stroke(); text(this.bannerText, 0, -8, { gr: 23, farbe: '#FFE08A', schrift: 'Fraunces' }); sz_passtText(this.bannerSub, 0, 15, bw - 24, { gr: 12.5, farbe: '#FFF0D4', art: '700', schat: false }); x.restore(); }
+    if (this.banner > 0 && !this.bau) { const a = klemm(this.banner * 3, 0, 1); x.save(); x.globalAlpha = a; x.translate(W / 2, 48); x.scale(.9 + a * .1, .9 + a * .1); x.font = '700 10.5px "Plus Jakarta Sans", system-ui, sans-serif'; const bw = klemm(x.measureText(this.bannerSub).width + 30, 130, 336); rr(-bw / 2, -17, bw, 34, 13); x.fillStyle = linear(0, -17, 0, 17, [[0, '#8C3F2E'], [1, '#5A2014']]); x.fill(); x.strokeStyle = '#FFC72C'; x.lineWidth = 1.8; x.stroke(); text(this.bannerText, 0, -6, { gr: 15, farbe: '#FFE08A', schrift: 'Fraunces' }); sz_passtText(this.bannerSub, 0, 9, bw - 20, { gr: 10.5, farbe: '#FFF0D4', art: '700', schat: false }); x.restore(); }
   },
   zettel(t, yy){ x.font = '800 13px "Plus Jakarta Sans", system-ui, sans-serif'; const bw = Math.min(340, x.measureText(t).width + 28); rr(W / 2 - bw / 2, yy - 14, bw, 28, 14); x.fillStyle = 'rgba(43,23,10,.92)'; x.fill(); x.strokeStyle = '#FFC72C'; x.lineWidth = 1.6; x.stroke(); sz_passtText(t, W / 2, yy, bw - 22, { gr: 13, farbe: '#FFE08A', schat: false }); },
   wahlMalen(zeit){
@@ -7425,7 +7451,7 @@ const L3_B = 360; // Breite eines Wandstücks
 const L3_RND = (k) => m3_rausch(k, 7, 3);
 /** Schriftbrett */
 function l3_brett(w, h, zeilen, o = {}){ return d3_schild(w, h, (g, a, b) => { g.fillStyle = o.grund || '#FFE070'; tour_rr(g, 0, 0, a, b, o.r ?? 6); g.fill(); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = o.farbe || '#4B2A14'; zeilen.forEach(([t, gr, y, fo]) => { g.font = `800 ${gr}px ${fo ? '"Fraunces",Georgia,serif' : '"Plus Jakarta Sans",sans-serif'}`; g.fillText(t, a / 2, y, a - 8); }); }, { durch: true, k: o.k || 4 }); }
-function l3_kleinbrot(g, a, px, py, pz, ry = 0, s = 1, rx = 0){ const b = d3_modell('br_' + a, () => m3_brotNormal(a)).clone(); b.position.set(px, py + (a === 'brezel' && !rx ? 14 : 10) * s, pz); b.rotation.set(rx, ry, 0); b.scale.setScalar(s); g.add(b); }
+function l3_kleinbrot(g, a, px, py, pz, ry = 0, s = 1, rx = 0){ const b = d3_modell('br_' + a, () => m3_brotNormal(a)).clone(); b.position.set(px, py - m3_unten('br_' + a, b, rx) * s, pz); b.rotation.set(rx, ry, 0); b.scale.setScalar(s); g.add(b); }
 const L3_BROT = ['krusti', 'laib', 'stuten', 'broetchen', 'brezel', 'baguette'];
 function l3_boden(B, art, breite = L3_B){
   if (art === 'dielen' || art === 'lager') { const f = art === 'dielen' ? ['#C98F56', '#BD8049', '#D29A60'] : ['#A9A297', '#A09A8F', '#B1AA9F']; for (let r = 0; r < 9; r++) { const v = L3_RND(r + 3) * 120; for (let k = -1; k < 3; k++) { const a = Math.max(0, k * 150 + v), e = Math.min(breite, k * 150 + v + 149); if (e > a) B.kasten((a + e) / 2, -7, 250 - r * 48, e - a, 7, 47, f[(r * 2 + k + 3) % 3], { r: .8 }); } } B.kasten(breite / 2, -12, 40, breite, 6, 480, '#6E4526'); B.kasten(breite / 2, -330, 268, breite, 324, 8, '#6E4526'); }
@@ -7434,24 +7460,28 @@ function l3_boden(B, art, breite = L3_B){
 }
 function l3_raumwand(B, wand, leiste, hoch = 720, fliesen){ B.kasten(180, 0, -186, L3_B, hoch, 12, wand); if (fliesen) for (let r = 0; r < 6; r++) for (let k = 0; k < 10; k++) B.kasten(18 + k * 36, 2 + r * 24, -178, 34.6, 22.6, 2.4, (k * 7 + r * 5) % 13 === 0 ? '#CFE3DE' : '#FBF7EC', { r: 1.4, art: 'glanz' }); B.kasten(180, fliesen ? 147 : 0, -177, L3_B, 9, 9, leiste, { r: 2 }); B.kasten(180, 420, -80, L3_B, 14, 220, '#8E5E36'); for (const px of [60, 240]) B.kasten(px, 398, -80, 22, 26, 220, '#6E4526', { r: 3 }); }
 function l3_lampe(B, px, farbe = '#C7502A'){ B.zyl(px, 330, -60, 1.3, 1.3, 90, '#4A2A14'); B.zyl(px, 306, -60, 6, 23, 26, farbe, { art: 'glanz' }); B.kugel(px, 306, -60, 9, '#FFE9A8', { art: 'glut' }); }
-function l3_fenster(B, px, py, w, h, z = -178){ B.kasten(px, py, z, w, h, 7, '#FFFBF0', { r: 3 }); B.kasten(px, py + 7, z + 3, w - 14, h - 14, 4, '#BFE4F7', { art: 'glanz' }); B.kasten(px, py + 6, z + 6, 4, h - 12, 3, '#FFFBF0'); B.kasten(px, py + h * .55, z + 6, w - 12, 4, 3, '#FFFBF0'); B.kasten(px, py - 7, z + 8, w + 14, 7, 22, '#C98A52', { r: 2 }); }
+/** Blick aus dem Fenster: Himmel, Wolken, Dächer */
+function l3_aussicht(w, h){ return d3_schild(w, h, (g, a, b) => { const v = g.createLinearGradient(0, 0, 0, b); v.addColorStop(0, '#7CC3EE'); v.addColorStop(1, '#E2F3FA'); g.fillStyle = v; g.fillRect(0, 0, a, b); g.fillStyle = 'rgba(255,255,255,.92)'; for (const [px, py, r] of [[.2, .26, .1], [.3, .23, .13], [.41, .27, .09], [.72, .42, .08], [.8, .4, .1], [.88, .43, .07]]) { g.beginPath(); g.ellipse(px * a, py * b, r * a, r * a * .55, 0, 0, 7); g.fill(); } [['#E7C99A', '#B4543A'], ['#F0DDBB', '#6B7280'], ['#DDA77C', '#A2452F'], ['#EFE3CB', '#BC6242']].forEach(([f, d], i) => { const x0 = (i * .27 - .05) * a, bw = a * .28, y0 = b * (.72 + (i % 2) * .05); g.fillStyle = f; g.fillRect(x0, y0, bw, b); g.fillStyle = d; g.beginPath(); g.moveTo(x0 - 2, y0); g.lineTo(x0 + bw / 2, y0 - b * .15); g.lineTo(x0 + bw + 2, y0); g.fill(); g.fillStyle = '#5E86A2'; for (const q of [.24, .6]) g.fillRect(x0 + bw * q, y0 + b * .07, bw * .17, b * .09); }); g.strokeStyle = 'rgba(255,255,255,.28)'; g.lineWidth = a * .07; g.beginPath(); g.moveTo(a * .12, b); g.lineTo(a * .5, 0); g.stroke(); }, { hell: true, k: 3 }); }
+/** Haus auf genau 180 Breite (ein halbes Wandstück), damit Nachbarn nicht ineinander stecken */
+function l3_haus(g, ort, n, px, pz, hoch = .88){ const b = SPIELE.tour.bilder(), h = d3_modell(`t3h_${ort}${n}`, () => t3_haus(b, ort, n)).clone(); h.rotation.y = -Math.PI / 2; h.scale.set(.8, hoch, .706); h.position.set(px, 0, pz); g.add(h); }
+function l3_fenster(B, px, py, w, h, z = -178){ B.kasten(px, py, z, w, h, 7, '#FFFBF0', { r: 3 }); const aus = l3_aussicht(w - 14, h - 14); aus.position.set(px, py + h / 2, z + 4.2); B.dazu(aus); B.kasten(px, py + 6, z + 6, 4, h - 12, 3, '#FFFBF0'); B.kasten(px, py + h * .55, z + 6, w - 12, 4, 3, '#FFFBF0'); B.kasten(px, py - 7, z + 8, w + 14, 7, 22, '#C98A52', { r: 2 }); }
 const L3_ORT = {
   backstube(i){
-    const B = new Bau(); l3_boden(B, 'dielen'); l3_raumwand(B, '#F2DDB2', '#A9683A', 720, true); l3_lampe(B, i ? 90 : 270); const g0 = [];
-    if (!i) { B.kasten(100, 0, -120, 170, 210, 110, '#9A5238', { r: 8, fein: 3 }); for (let r = 0; r < 12; r++) for (let k = 0; k < 6; k++) { const px = 30 + k * 29 + (r % 2) * 9, py = 10 + r * 16; if (px > 44 && px < 156 && py > 40 && py < 152) continue; B.kasten(px, py, -64, 27, 14, 3, ['#B5603E', '#A4553A', '#C06C48'][(r * 2 + k) % 3], { r: 1.6 }); } B.form(new THREE.CylinderGeometry(52, 52, 6, 34, 1, false, 0, 6.3), '#3A2014', { x: 100, y: 92, z: -64, rx: Math.PI / 2 }); B.form(new THREE.CylinderGeometry(42, 42, 6, 34), '#FF8A2E', { x: 100, y: 92, z: -61, rx: Math.PI / 2, art: 'glut' }); B.ring(100, 92, -61, 48, 6, '#D9DEE2', { art: 'metall', n: 36 }); B.kasten(100, 210, -130, 70, 230, 60, '#8E4A30', { r: 4 }); l3_fenster(B, 270, 190, 110, 130); B.kasten(275, 0, -130, 130, 66, 70, '#B98450', { r: 3 }); B.kasten(275, 66, -130, 140, 8, 78, '#E3B47A', { r: 3 }); g0.push(['laib', 240, 74, -120, .4], ['krusti', 290, 74, -112, -.3], ['broetchen', 322, 74, -124, 0]); }
-    else { for (const px of [40, 200, 324]) B.kasten(px, 0, -140, 9, 300, 58, '#7A4E2A', { r: 2 }); for (let r = 0; r < 4; r++) { B.kasten(182, 50 + r * 68, -140, 290, 7, 60, '#B07A46', { r: 2 }); for (let k = 0; k < 5; k++) if (Math.abs(66 + k * 56 - 200) > 14) g0.push([L3_BROT[(r * 2 + k) % 6], 66 + k * 56, 57 + r * 68, -126, L3_BROT[(r * 2 + k) % 6] === 'baguette' ? 1.2 : k * .4 - .8]); } }
-    const g = B.fertig(); for (const q of g0) l3_kleinbrot(g, ...q); if (!i) for (const [px, s] of [[204, 1.6], [352, 1.4]]) { const k = d3_modell('st_sack', () => m3_sack(56, 70)).clone(); k.scale.setScalar(s * .85); k.position.set(px, 0, -118); g.add(k); } return g;
+    const B = new Bau(); l3_boden(B, 'dielen'); l3_raumwand(B, '#F2DDB2', '#A9683A', 720, true); l3_lampe(B, i ? 90 : 208); const g0 = [];
+    if (!i) { B.kasten(100, 0, -120, 170, 210, 110, '#9A5238', { r: 8, fein: 3 }); for (let r = 0; r < 12; r++) for (let k = -1; k < 7; k++) { const a = Math.max(20, 20 + k * 29 + (r % 2) * 14), e = Math.min(180, 20 + k * 29 + (r % 2) * 14 + 27), px = (a + e) / 2, py = 10 + r * 16; if (e - a < 5 || (e > 50 && a < 150 && py + 14 > 42 && py < 142)) continue; B.kasten(px, py, -64, e - a, 14, 3, ['#B5603E', '#A4553A', '#C06C48'][(r * 2 + k) % 3], { r: 1.6 }); } B.form(new THREE.CylinderGeometry(52, 52, 6, 34, 1, false, 0, 6.3), '#3A2014', { x: 100, y: 92, z: -64, rx: Math.PI / 2 }); const fe = m3_feuer(88, 88, true); fe.position.set(100, 92, -60.4); B.dazu(fe); B.ring(100, 92, -61, 48, 6, '#D9DEE2', { art: 'metall', n: 36 }); B.kasten(100, 210, -130, 70, 230, 60, '#8E4A30', { r: 4 }); l3_fenster(B, 270, 190, 110, 130); B.kasten(304, 0, -130, 96, 66, 70, '#B98450', { r: 3 }); B.kasten(304, 66, -130, 106, 8, 78, '#E3B47A', { r: 3 }); for (const s of [-24, 24]) { B.kasten(304 + s, 10, -94, 40, 46, 3, '#C99660', { r: 2 }); B.kasten(304 + s, 40, -91, 14, 4, 4, '#7A4E2A', { r: 1.4 }); } g0.push(['laib', 279, 74, -118, .15], ['krusti', 330, 74, -114, -.15]); }
+    else { for (const px of [40, 200, 324]) B.kasten(px, 0, -140, 9, 300, 58, '#7A4E2A', { r: 2 }); for (let r = 0; r < 4; r++) { B.kasten(182, 50 + r * 68, -140, 290, 7, 60, '#B07A46', { r: 2 }); for (let k = 0; k < 5; k++) g0.push([L3_BROT[(r * 2 + k) % 6], [70, 120, 169, 234, 291][k], 57 + r * 68, -126, L3_BROT[(r * 2 + k) % 6] === 'baguette' ? 1.25 : (k % 3 - 1) * .12]); } }
+    const g = B.fertig(); for (const q of g0) l3_kleinbrot(g, ...q); for (const [px, s] of i ? [[352, .95]] : [[218, 1.25]]) { const k = d3_modell('st_sack', () => m3_sack(56, 70)).clone(); k.scale.setScalar(s * .85); k.position.set(px, 0, -118); g.add(k); } return g;
   },
   laden(i){
     const B = new Bau(); l3_boden(B, 'fliesen'); l3_raumwand(B, '#FBEABF', '#7A4E2A'); B.kasten(180, 0, -179, L3_B, 96, 5, '#8E5E36'); for (let k = 0; k < 6; k++) B.kasten(30 + k * 60, 12, -175, 46, 70, 4, '#A97443', { r: 3 }); l3_lampe(B, 70, '#FFC72C'); l3_lampe(B, 250, '#FFC72C'); const g0 = [];
-    if (!i) { for (const px of [20, 180, 340]) B.kasten(px, 130, -150, 8, 190, 50, '#7A4E2A', { r: 2 }); for (let r = 0; r < 3; r++) { B.kasten(180, 130 + r * 62, -150, 326, 7, 54, '#C08A50', { r: 2 }); for (let k = 0; k < 6; k++) if (k !== 9) g0.push([L3_BROT[(r + k) % 6], 50 + k * 52 + (k > 2 ? 4 : -8), 137 + r * 62, -136, L3_BROT[(r + k) % 6] === 'baguette' ? 1.2 : .3 - k * .1]); } B.kasten(180, 330, -150, 336, 9, 58, '#7A4E2A', { r: 2 });
+    if (!i) { for (const px of [20, 180, 340]) B.kasten(px, 130, -150, 8, 190, 50, '#7A4E2A', { r: 2 }); for (let r = 0; r < 3; r++) { B.kasten(180, 130 + r * 62, -150, 326, 7, 54, '#C08A50', { r: 2 }); for (let k = 0; k < 6; k++) g0.push([L3_BROT[(r + k) % 6], [47, 98, 149, 210, 261, 311][k], 137 + r * 62, -136, L3_BROT[(r + k) % 6] === 'baguette' ? 1.25 : .12 - (k % 3) * .12]); } B.kasten(180, 330, -150, 336, 9, 58, '#7A4E2A', { r: 2 });
       B.kasten(180, 0, -96, 330, 70, 50, '#7A4422', { r: 4 }); B.kasten(180, 70, -96, 336, 8, 56, '#F5E6C8', { r: 3, art: 'glanz' }); B.kasten(180, 78, -100, 320, 40, 44, '#DDF1F8', { art: 'glas', r: 3 }); B.kasten(180, 118, -100, 326, 5, 48, '#D9B070', { r: 2 }); for (let k = 0; k < 7; k++) g0.push([['krusti', 'broetchen', 'brezel'][k % 3], 46 + k * 45, 78, -100, .2, .8]); }
     else { B.kasten(180, 110, -178, 260, 170, 8, '#6A4220', { r: 6 }); l3_fenster(B, 180, 116, 246, 158, -174); B.kasten(180, 0, -130, 200, 52, 60, '#B98450', { r: 4 }); B.kasten(180, 52, -130, 212, 7, 68, '#E3B47A', { r: 3 }); for (const px of [40, 322]) { B.zyl(px, 0, -120, 20, 15, 34, '#C7603E'); for (let k = 0; k < 6; k++) B.form(new THREE.IcosahedronGeometry(17, 1), k & 1 ? '#5FA84E' : '#4C8F45', { x: px + Math.cos(k) * 14, y: 50 + k * 9, z: -120 + Math.sin(k) * 10 }); } g0.push(['laib', 110, 59, -118, .3, 1.2], ['stuten', 170, 59, -120, -.2, 1.2], ['baguette', 236, 59, -112, .5, 1.2]); }
     const g = B.fertig(); for (const q of g0) l3_kleinbrot(g, ...q); const s = l3_brett(180, 40, [['Bäckerei Hinkel', 22, 21, 1]], { grund: '#5A3418', farbe: '#FFC72C', r: 9 }); s.position.set(180, 372, -90); g.add(s); return g;
   },
   strasse(i){
     const B = new Bau(); l3_boden(B, 'gehweg'); if (i) { B.zyl(310, 0, -70, 4, 6, 14, '#2F3A36'); B.zyl(310, 10, -70, 2.4, 3, 210, '#2F3A36'); B.zyl(310, 214, -70, 7, 13, 22, '#FFF0C0', { art: 'glanz' }); B.zyl(310, 236, -70, 2, 15, 8, '#2F3A36'); } else { B.kasten(300, 0, -80, 74, 5, 26, '#7A4E2A'); for (let k = 0; k < 4; k++) B.kasten(300, 26, -90 + k * 7, 80, 3, 5.6, '#B98450', { r: 1 }); for (let k = 0; k < 3; k++) B.kasten(300, 36 + k * 9, -96, 80, 6, 3, '#C6935C', { r: 1 }); for (const s of [-30, 30]) B.kasten(300 + s, 0, -84, 5, 52, 24, '#3A3F44', { r: 1 }); }
-    const g = B.fertig(), b = SPIELE.tour.bilder(); [[i ? 'altstadt' : 'laden', i ? 1 : 0, 55], [i ? 'laden' : 'altstadt', i ? 3 : 2, 305]].forEach(([o, n, px]) => { const h = d3_modell(`t3h_${o}${n}`, () => t3_haus(b, o, n)).clone(); h.rotation.y = -Math.PI / 2; h.scale.set(1, 1.15, 1); h.position.set(px, 0, -170); g.add(h); });
+    const g = B.fertig(); [[i ? 'altstadt' : 'laden', i ? 1 : 0, 90], [i ? 'laden' : 'altstadt', i ? 3 : 2, 270]].forEach(([o, n, px]) => l3_haus(g, o, n, px, -170, .95));
     const t = d3_modell('t3bk', () => m3_baum(112, 0, true)).clone(); t.scale.setScalar(1.7); t.position.set(i ? 90 : 150, 0, -90); g.add(t); if (i) { const m = d3_modell('t3m0', () => m3_mensch({ hemd: '#D0453A', haar: '#5A3418', stil: 1 }, true)).clone(); m.position.set(210, 0, -96); m.rotation.y = .4; g.add(m); } return g;
   },
   markt(i){
@@ -7459,7 +7489,7 @@ const L3_ORT = {
     for (const px of [40, 236]) { B.kasten(px + 60, 0, -120, 150, 54, 60, '#A9713C', { r: 3 }); B.kasten(px + 60, 54, -114, 160, 7, 74, '#D7A266', { r: 2 }); for (const s of [-74, 74]) for (const z of [-150, -84]) B.kasten(px + 60 + s, 0, z, 6, 190, 6, '#8E5A2C', { r: 1 }); for (let k = 0; k < 8; k++) B.kasten(px - 17 + k * 22, 182, -112, 22.2, 5, 104, k & 1 ? '#FFFDF6' : px > 100 ? '#FFC72C' : f, { rx: .3 }); for (let k = 0; k < 8; k++) B.form(new THREE.CylinderGeometry(11, 11, 3, 14, 1, false, Math.PI / 2, Math.PI), k & 1 ? '#FFFDF6' : px > 100 ? '#FFC72C' : f, { x: px - 17 + k * 22, y: 170, z: -61, rx: Math.PI / 2 }); for (let k = 0; k < 7; k++) B.kasten(px - 8 + k * 22.5, 30, -88, 21.4, 24, 3, k & 1 ? '#C98A50' : '#B97C42', { r: 1 });
       if (px < 100) for (let k = 0; k < 24; k++) B.kugel(px - 6 + (k % 8) * 19, 68 + Math.floor(k / 8) * 9, -92 - Math.floor(k / 8) * 17, 9.5, i ? ['#F08A2E', '#E8792A'][k & 1] : ['#D8392C', '#7FB83E', '#E8B52E'][Math.floor((k % 8) / 3)], { n: 14, m: 10, art: 'glanz' }); else for (let k = 0; k < 5; k++) g0.push([L3_BROT[(k + i * 2) % 6], px + k * 30, 61, -96, .3 - k * .2, 1.05]); }
     for (let k = 0; k < 12; k++) { const y = 262 - Math.sin(k / 11 * Math.PI) * 24; B.platte([[-9, 0], [9, 0], [0, -18]], 1.4, ['#D0453A', '#FFC72C', '#3F8F4E', '#3E76B0'][k % 4], { x: 15 + k * 30, y, z: -60 }); } B.rohr([[0, 262, -60], [90, 246, -60], [180, 238, -60], [270, 246, -60], [360, 262, -60]], 1, '#FFFDF6', { m: 5 });
-    const g = B.fertig(), b = SPIELE.tour.bilder(); for (const q of g0) l3_kleinbrot(g, ...q); [[0 + i * 3, 55], [i ? 1 : 4, 305]].forEach(([n, px]) => { const h = d3_modell('t3h_altstadt' + n, () => t3_haus(b, 'altstadt', n)).clone(); h.rotation.y = -Math.PI / 2; h.position.set(px, 0, -430); h.scale.setScalar(1.05); g.add(h); }); [[100, i], [296, i + 1]].forEach(([px, n]) => { const m = d3_modell('l3v' + n, () => m3_mensch([{ hemd: '#3F8F4E', haar: '#5A3418', stil: 2, schuerze: 1 }, { hemd: '#3E76B0', haar: '#2B1A10', schuerze: 1 }, { hemd: '#E08A2E', haar: '#C98A3E', stil: 1, schuerze: 1 }][n])).clone(); m.scale.setScalar(1.35); m.position.set(px, 10, -166); g.add(m); }); return g;
+    const g = B.fertig(); for (const q of g0) l3_kleinbrot(g, ...q); [[0 + i * 3, 90], [i ? 1 : 4, 270]].forEach(([n, px]) => l3_haus(g, 'altstadt', n, px, -430)); [[100, i], [296, i + 1]].forEach(([px, n]) => { const m = d3_modell('l3v' + n, () => m3_mensch([{ hemd: '#3F8F4E', haar: '#5A3418', stil: 2, schuerze: 1 }, { hemd: '#3E76B0', haar: '#2B1A10', schuerze: 1 }, { hemd: '#E08A2E', haar: '#C98A3E', stil: 1, schuerze: 1 }][n])).clone(); m.scale.setScalar(1.35); m.position.set(px, 10, -166); g.add(m); }); return g;
   },
   lager(i){
     const B = new Bau(); l3_boden(B, 'lager'); l3_raumwand(B, '#C9BBA2', '#6E5A44'); l3_lampe(B, 180, '#3E6E8E'); for (let k = 0; k < 4; k++) B.kasten(45 + k * 90, 0, -179, 5, 420, 5, '#B2A389'); const sk = [];
@@ -7527,7 +7557,7 @@ DREI.lauf = {
     let sockel = 0; for (const g of s.regale || []) if (g.x - 8 < LAUF_TX && g.x + g.w + 8 > LAUF_TX && (s.y || 0) <= -g.h + .5) sockel = -g.h;
     const y = s.y || 0, du = s.duck > 0 && s.tot < 0, lauf = laeuft && s.amBoden && s.tot < 0, hops = lauf && !du ? 3 + Math.abs(Math.sin(s.schritt)) * 4 : 0, neig = s.tot >= 0 ? s.dreh : lauf ? .08 + Math.sin(s.schritt * 2) * .03 : s.amBoden ? 0 : (s.vy || 0) * .00012 + (s.dreh || 0), blink = s.schutz > 0 && !(s.rausch > 0) && Math.floor(t * 12) % 2 === 0, atem = !laeuft && s.tot < 0 ? 1 + Math.sin(t * 2.4) * .025 : 1, T = this.teigi;
     T.visible = !blink; T.position.set(LAUF_TX, -(LAUF_BODEN + y - hops - LAUF_GR * .45), 0); T.rotation.set(0, lauf ? .34 + Math.sin(s.schritt) * .16 : .2, -(du ? -.1 : neig)); T.scale.set((s.sx || 1) / atem * (du ? 1.26 : 1), (s.sy || 1) * atem * (du && s.amBoden ? .5 : 1), 1); if (du && s.amBoden) T.position.y = by - sockel + LAUF_GR * .45 * .5; this.t.position.y = -LAUF_GR * .45; m3_teigiFrisch(this.t);
-    const a = Math.sin(s.schritt || 0) * 8, b1 = Math.max(0, Math.cos(s.schritt || 0)) * 7, b2 = Math.max(0, -Math.cos(s.schritt || 0)) * 7; this.fuesse.forEach((f, i) => { f.visible = T.visible && s.tot < 0; const u = s.amBoden ? (i ? -a : a) : (i ? 4 : -4); f.position.set(LAUF_TX + (i ? 7 : -7) + u, s.amBoden ? by - sockel + 4 + (i ? b2 : b1) : -(LAUF_BODEN + y) + 1, i ? 12 : -2); });
+    const a = Math.sin(s.schritt || 0) * 8, b1 = Math.max(0, Math.cos(s.schritt || 0)) * 7, b2 = Math.max(0, -Math.cos(s.schritt || 0)) * 7; this.fuesse.forEach((f, i) => { f.visible = T.visible && s.tot < 0; const u = s.amBoden ? (i ? -a : a) : (i ? 4 : -4); f.position.set(LAUF_TX + (i ? 7 : -7) + u, s.amBoden ? by - sockel + 3 + (i ? b2 : b1) * .4 : -(LAUF_BODEN + y) - 1, i ? -3 : -7); });
     const fy = -(LAUF_BODEN + y - hops - 34); this.blase.visible = s.schild > 0 && !(s.schild < 3 && Math.floor(t * 8) % 2); this.blase.position.set(LAUF_TX, fy, 0); this.blase.scale.setScalar(1 + Math.sin(t * 4) * .03); this.magnet.visible = s.magnet > 0; this.magnet.position.set(LAUF_TX, fy, 0); this.magnet.rotation.set(1.1, 0, t * 2.5);
     this.rausch.forEach((q, i) => { q.visible = s.rausch > 0; q.position.set(LAUF_TX - i * 22, fy + Math.sin(t * 16 + i) * 3, -20 - i); q.scale.setScalar(190 - i * 26); q.material.opacity = Math.min(1, s.rausch * 1.6) * (.95 - i * .17); });
     while (n < this.schein.length) this.schein[n++].visible = false; v.ende();
@@ -7554,10 +7584,13 @@ function c3_ware(v, s, b, ton, px, py, sk, z, rz = 0){
   const o = v.nimm(`c3w_${s}_${b}_${t}`, () => { const g = new THREE.Group(), B = new Bau(); g.add(m3_brot(art, { w, h, d, ton: q === 1 ? 1 : 0, belag: b === 3 ? 0 : b, farben: q === 1 ? null : [0, 1, 2].map((k) => ch_farbe(s, k, q)) })); if (b === 3) { for (let k = 0; k < 6; k++) B.kasten(-19 + k * 7.6, 3, 1, 1.2, h * .85, d * .85, ch_misch('#FFF1CF', '#3A2418', Math.max(0, q - 1)), { r: .6, mitte: true, rz: -.08 }); g.add(B.fertig()); } return g; });
   c3_setz(o, px, py, z, sk); o.rotation.set(s === 2 ? .08 : .42, 0, -rz); return o;
 }
+/** Ware liegt wirklich auf: yTop = Höhe der Fläche, rx = Neigung (Brezeln liegen flach) */
+const C3_LIEGT = [.3, .3, -1.12, .3];
+function c3_auf(o, s, b, yTop, rx = C3_LIEGT[s]){ o.rotation.x = rx; o.position.y = yTop - m3_unten(`c3_${s}_${b}`, o, rx) * o.scale.y; return o; }
 function c3_ofen(w, um){
   const B = new Bau(), h = CH_OFEN_H, f = um >= 2 ? '#E2B648' : '#C3CCD4', a = um >= 2 ? 'gold' : 'metall', y = (k) => h - k; // Nullpunkt: unten Mitte, Vorderseite z = 0
   B.kasten(0, y(28), -22, w, 28, 44, f, { r: 5, fein: 3, art: a }); B.kasten(0, 0, -22, w, y(81), 44, f, { r: 5, fein: 3, art: a }); for (const s of [-1, 1]) B.kasten(s * (w / 2 - 5.5), 0, -22, 11, h - 4, 44, f, { r: 3, art: a });
-  B.kasten(0, y(81), -44, w - 8, 56, 3, '#24110A'); B.kasten(0, y(81.5), -22, w - 18, 2, 44, '#3A2014'); B.kasten(0, y(68), -20, w - 22, 1.6, 40, '#9AA3AC', { art: 'metall' }); B.kasten(0, y(37), -26, w - 22, 1.2, 30, '#6E7780', { art: 'metall' });
+  B.kasten(0, y(81), -44, w - 8, 56, 3, '#24110A'); B.kasten(0, y(81.5), -22, w - 18, 2, 44, '#3A2014'); B.kasten(0, y(68), -20, w - 22, 1.6, 40, '#9AA3AC', { art: 'metall' });
   B.kasten(0, y(20), 0, w - 14, 15, 2.4, '#1E2228', { r: 1.1, fein: 2 }); B.kasten(0, y(110), 0, w - 14, 14, 2.4, '#1E2228', { r: 1.1, fein: 2 }); B.form(new THREE.CapsuleGeometry(2.4, w - 36, 6, 12), '#F2F5F7', { y: y(90), z: 6, rz: Math.PI / 2, art: 'metall' }); for (const s of [-1, 1]) { B.kasten(s * (w / 2 - 19), y(92), 3, 3, 4, 7, '#8A949E', { art: 'metall' }); B.zyl(s * (w / 2 - 10), -5, -6, 4, 3, 6, '#2A2E34'); }
   const g = B.fertig(), R = new Bau(); for (const s of [-1, 1]) R.kasten(s * (w / 2 - 11), y(82), 1, 2.6, 55, 2.6, '#4A525C', { r: 1, art: 'metall' }); for (const q of [29, 82]) R.kasten(0, y(q), 1, w - 20, 2.6, 2.6, '#4A525C', { r: 1, art: 'metall' }); g.add(R.fertig()); return g;
 }
@@ -7567,6 +7600,8 @@ function c3_glas(b){
   B.zyl(0, 29, 0, 15, 15, 7, '#C08A50', { n: 28 }); B.ring(0, 29.5, 0, 14.4, 1, '#8A5A2C', { rx: Math.PI / 2, n: 28 }); B.kugel(0, 37, 0, 3.4, '#8A5A2C'); B.zyl(0, 0, 0, 14, 14, 29, '#DDF0F8', { art: 'glas', n: 28 }); g.add(B.fertig()); return g;
 }
 function c3_kiste(w){ const B = new Bau(), h = 33; B.kasten(0, 0, -28, w - 3, h * .55, 50, '#5A3417'); for (let i = 0; i < 2; i++) { B.kasten(0, i * 16.4, 0, w, 15.4, 4, i ? '#D9A263' : '#C98F50', { r: 1.6 }); B.kasten(0, i * 16.4, -54, w, 22, 4, '#A8703A', { r: 1.6 }); for (const s of [-1, 1]) B.kasten(s * (w / 2 - 2), i * 16.4, -27, 4, 15.4, 54, '#B87E44', { r: 1.4 }); } for (const s of [-1, 1]) { B.kasten(s * (w / 2 - 5), 0, 2.4, 6, h, 2, '#9A6430', { r: .8 }); for (const y of [7, 25]) B.kugel(s * (w / 2 - 5), y, 3.8, 1.2, '#E8EDF2', { n: 8, m: 6, art: 'metall' }); } B.kasten(0, h * .28, 3, w - 18, 20, 2.4, '#FFFBF0', { r: 1.1, fein: 2 }); B.kasten(0, h - 1.5, -1, w - 14, 2.4, 9, '#FBF4E4', { r: 1.1 }); B.kasten(0, h * .6, -20, w - 8, 4, 30, '#FBF4E4', { r: 1.4 }); return B.fertig(); }
+/** Höhe der unteren Ablage in der Theke */
+const c3_theke = () => -(C3.ey + (185.4 - C3.ey) * c3_q(2));
 /** Fester Laden: wird nur neu gebaut, wenn etwas dazukommt */
 function c3_laden(einr){
   const g = new THREE.Group(), B = new Bau(), R = zufallFest, P = (px, py, z) => c3_ort(px, py, z), k = (px, py, z, w, h, d, f, o) => { const [a, b] = P(px, py, z), q = c3_q(z); B.kasten(a, b - h * q / 2, z - d / 2, w * q, h * q, d, f, o); }; // px, py = Mitte auf dem Schirm, z = Vorderseite
@@ -7578,19 +7613,19 @@ function c3_laden(einr){
   k(180, F1.y - 3, Z.wand + 6, F1.w + 14, 7, 14, '#8E5C32', { r: 2 }); k(180, F1.y + F1.h + 4, Z.wand + 14, F1.w + 20, 8, 26, '#A06C3C', { r: 2 }); for (const s of [F1.x - 3, F1.x + F1.w + 3]) k(s, F1.y + F1.h / 2, Z.wand + 6, 7, F1.h + 8, 14, '#8E5C32', { r: 2 }); for (const s of [1, 2]) k(F1.x + F1.w * s / 3, F1.y + F1.h / 2, Z.wand + 4, 5, F1.h, 8, '#7A5028', { r: 1.4 });
   k(180, 8, Z.wand + 34, 470, 16, 34, '#8A5A30', { r: 3 }); for (const [y, z] of [[-26, 40], [-92, 40], [-158, 40], [-224, 40]]) { k(180, y, Z.wand + z, 450, 6, 38, '#A06C3C', { r: 1.8 }); for (let i = 0; i < 5; i++) k(20 + i * 80, y + 10, Z.wand + 22, 5, 14, 20, '#6E4522', { r: 1 }); }
   const reg = [['sack', 'laib', 'brezel', 'krusti', 'glas', 'stuten'], ['stuten', 'sack', 'krusti', 'glas', 'brezel', 'laib'], ['krusti', 'glas', 'sack', 'laib', 'stuten', 'sack']]; reg.forEach((r, i) => r.forEach((a, j) => { const px = 26 + j * 62, py = [-29, -95, -161][i]; if (a === 'sack') { const s = d3_modell('c3sack', () => m3_sack(38, 44)); s.position.set(...P(px, py, Z.wand + 20)); s.rotation.y = (j - 2) * .1; g.add(s); } else if (a === 'glas') { const s = c3_glas(1 + (i % 2)); s.position.set(...P(px, py, Z.wand + 20)); s.scale.setScalar(1.1); g.add(s); } else l3_kleinbrot(g, a, ...P(px, py, Z.wand + 20), (j - 2.5) * -.1, 1.15); }));
-  for (const lx of [121, 239]) { const [a, b] = P(lx, 38, Z.wand + 52), f = einr.deko >= 3 ? '#FFD23E' : '#3E6E58'; B.zyl(a, b + 6, Z.wand + 52, .8, .8, 20, '#3B2110'); B.dreh([[2, 9], [6, 8], [17, -3], [16, -3.6], [5, 6], [2, 7]], f, { x: a, y: b, z: Z.wand + 52, art: einr.deko >= 3 ? 'gold' : 'glanz', n: 26 }); B.kugel(a, b - 1, Z.wand + 52, 5.6, '#FFF0B8', { art: 'glut' }); const s = d3_schein('#FFD98A'); s.position.set(a, b - 4, Z.wand + 60); s.scale.setScalar(110); s.material.opacity = .5; g.add(s); }
+  for (const lx of [121, 239]) { const [a, b] = P(lx, 38, Z.wand + 52), f = einr.deko >= 3 ? '#FFD23E' : '#3E6E58'; B.zyl(a, b + 6, Z.wand + 52, .8, .8, 20, '#3B2110'); B.dreh([[2, 9], [6, 8], [17, -3], [16, -3.6], [5, 6], [2, 7]], f, { x: a, y: b, z: Z.wand + 52, art: einr.deko >= 3 ? 'gold' : 'glanz', n: 26 }); B.kugel(a, b - 1, Z.wand + 52, 5.6, '#FFF0B8', { art: 'glut' }); const s = d3_schein('#FFE3A0', false); s.position.set(a, b - 4, Z.wand + 60); s.scale.setScalar(74); s.material.opacity = .42; g.add(s); }
   if (einr.deko >= 1) for (const px of [20, 340]) { const [a, b] = P(px, 66, Z.wand + 42); B.zyl(a, b - 8, Z.wand + 42, 8, 6, 11, '#C96A3E'); for (let i = 0; i < 22; i++) { const w = i * 2.4; B.kugel(a + Math.cos(w) * (5 + i % 4 * 3), b + 5 - (i % 5) * 4, Z.wand + 42 + Math.sin(w) * 8, 4.6, i & 1 ? '#4E9A52' : '#2F7A3E', { sy: 1.2, sz: .5, ry: w, n: 9, m: 7 }); if (i % 3 === 0) B.kugel(a + Math.cos(w) * 11, b + 6 - (i % 4) * 5, Z.wand + 48 + Math.sin(w) * 6, 2.6, ['#F07C9A', '#FFE05A', '#FFFFFF'][i % 4 % 3], { n: 8, m: 6 }); } }
   if (einr.deko >= 2) for (const px of [121, 239]) { const [a, b] = P(px, 118, Z.wand + 26); B.dreh([[0, 0], [15, 0], [19, 15], [17, 15], [14, 3], [0, 3]], (v) => (Math.floor(v.y / 3) + Math.floor(Math.atan2(v.z, v.x) * 5)) & 1 ? '#D9A860' : '#A8703A', { x: a, y: b, z: Z.wand + 26, n: 30 }); for (const s of [-1, 1]) l3_kleinbrot(g, 'baguette', a + s * 5, b + 12, Z.wand + 24, 0, .55, 0); }
   // Theke mit Auslage: hinter Glas
-  k(180, 156, 2, 520, 10, 74, gold ? '#E2B65E' : '#C98F55', { r: 3, fein: 3, art: gold ? 'gold' : 'matt' }); k(180, 176, -48, 520, 34, 6, '#FBEFD2'); k(180, 190, 2, 520, 9, 60, gold ? '#B07A24' : '#8A5A2C', { r: 2, art: gold ? 'gold' : 'matt' }); for (let j = 0; j < ch_ablN; j++) { const [a, b] = P(ch_ablageX(j), 185, -18); B.zyl(a, b, -18, 24, 21, 2.4, '#FFFFFF', { n: 28, art: 'glanz' }); }
+  k(180, 156, 2, 520, 10, 74, gold ? '#E2B65E' : '#C98F55', { r: 3, fein: 3, art: gold ? 'gold' : 'matt' }); k(180, 176, -48, 520, 34, 6, '#FBEFD2'); k(180, 190, 2, 520, 9, 60, gold ? '#B07A24' : '#8A5A2C', { r: 2, art: gold ? 'gold' : 'matt' }); for (let j = 0; j < ch_ablN; j++) { const a = P(ch_ablageX(j), 185, -18)[0], b = c3_theke(); B.zyl(a, b, -18, 24, 21, 2.4, '#FFFFFF', { n: 28, art: 'glanz' }); }
   { const m = new THREE.Mesh(new THREE.PlaneGeometry(520, 25), C3.glas ||= new THREE.MeshStandardMaterial({ color: '#E8F6FC', transparent: true, opacity: .13, roughness: .05, depthWrite: false })); m.position.set(...P(180, 174, 1)); g.add(m); } for (const s of [4, 356]) k(s, 174, 3, 6, 28, 8, '#8A5A2C', { r: 1.6 });
   if (einr.glas) { const [a, b] = P(334, 151, -30); B.zyl(a, b, -30, 9, 9, 3 + einr.glas * 5, '#FFC72C', { art: 'gold' }); B.zyl(a, b, -30, 11, 10, 25, '#DDF0F8', { art: 'glas' }); B.ring(a, b + 25, -30, 10.6, 1.2, '#BFD8E2', { rx: Math.PI / 2, art: 'glanz' }); }
   // Ziegelwand mit Ofenplätzen, Werkbank
   B.kasten(180, -400, -62, 620, 220, 6, '#6E3A22'); for (let r = 0; r < 13; r++) for (let i = -1; i < 14; i++) { const q = R(r * 31 + i); B.kasten(i * 34 + (r % 2) * 17, -196 - r * 14, -58, 32, 12.6, 5, m3_misch('#9A5638', '#C47A54', q).getStyle(), { r: 1.4 }); }
   for (let i = einr.ofen + 2; i < ch_plaetze; i++) { const [a, b] = P(ch_ofenX(i) + ch_ofenW() / 2, CH_OFEN_Y + CH_OFEN_H, -40); B.kasten(a, b - 4, -30, ch_ofenW() * .96, 5, 46, '#5E6872', { r: 1.6, art: 'metall' }); for (const s of [-1, 1]) B.kasten(a + s * ch_ofenW() * .44, b, -50, 4, 100, 4, '#8A949E', { r: 1, art: 'metall' }); B.kasten(a, b + 98, -50, ch_ofenW() * .94, 4, 4, '#8A949E', { r: 1, art: 'metall' }); }
   for (let i = 0; i < 9; i++) B.kasten(180, -330, i * 21 - 50, 620, 10, 20.4, i & 1 ? '#D2A067' : '#DDB07A', { r: 1.2 }); B.kasten(180, -346, 124, 620, 16, 8, '#A8703A', { r: 2 });
-  for (let i = 0; i < 40; i++) B.kugel(R(i + 7) * 360, -319.6, R(i + 77) * 112, 1.4 + R(i) * 3, '#FFFBF0', { sy: .15, n: 9, m: 5 });
-  B.form(new THREE.RoundedBoxGeometry(80, 6, 76, 3, 2.6), '#F3D9A8', { x: 65, y: -317, z: 72 }); B.form(new THREE.RoundedBoxGeometry(70, 6.6, 66, 2, 2), '#E8C88E', { x: 65, y: -317, z: 72 });
+  for (let i = 0; i < 22; i++) B.kugel(R(i + 7) * 360, -319.6, -2 + R(i + 77) * 15, 1.2 + R(i) * 2.4, '#FFFBF0', { sy: .15, n: 9, m: 5 });
+  B.form(new THREE.RoundedBoxGeometry(74, 6, 72, 3, 2.6), '#F3D9A8', { x: 69, y: -317, z: 72 }); B.form(new THREE.RoundedBoxGeometry(64, 6.6, 62, 2, 2), '#E8C88E', { x: 69, y: -317, z: 72 });
   // Schrank unten mit Schubladen
   B.kasten(180, -940, 60, 620, 598, 40, '#4A2A14'); k(180, 437, 152, 520, 7, 90, '#8A5A2C', { r: 2 }); k(180, 459, 128, 520, 40, 20, '#5A3418'); k(180, 480, 140, 520, 6, 20, '#8A5A2C', { r: 1.6 }); for (let r = 0; r < 6; r++) for (let i = -1; i < 4; i++) { k(64 + i * 116, 511 + r * 54, 128, 108, 46, 16, r & 1 ? '#6E4322' : '#754926', { r: 3, fein: 3 }); k(64 + i * 116, 511 + r * 54, 131, 94, 34, 6, r & 1 ? '#7E5029' : '#86562D', { r: 2, fein: 2 }); k(64 + i * 116, 509 + r * 54, 138, 26, 6, 7, '#FFC72C', { r: 2.4, fein: 3, art: 'gold' }); }
   g.add(B.fertig()); return g;
@@ -7626,7 +7661,7 @@ DREI.chaos = {
     // Tageslicht: Morgenrot, Tag, Abend
     const u = klemm(1 - s.tagZeit / s.tagDauer, 0, 1), ab = klemm((u - .5) * 2, 0, 1), mo = klemm(1 - u / .25, 0, 1); w.szene.background = this.f1.set('#A9DAF0').lerp(this.f2.set('#F7B48A'), mo * .6).lerp(this.f2.set('#5E5296'), ab * .85); w.sonne.color.set('#FFF3DC').lerp(this.f2.set('#FFAE6A'), Math.max(mo * .4, ab * .55)); w.sonne.intensity = 2.5 - ab * .8; w.hemi.intensity = 1.3 - ab * .25;
     v.anfang();
-    for (const q of s.passanten) { const o = v.nimm('c3pass' + q.f, () => m3_mensch({ hemd: ['#7A5C8E', '#4A7A8C', '#A85A4A'][q.f], stil: q.f, h: 64 })); o.position.set(180 + (q.x - 180) * c3_q(-215), -178 + Math.abs(Math.sin(t * 5 + q.f)) * 2, -215); o.rotation.y = Math.sign(q.v ?? q.vx ?? 1) * 1.2; }
+    for (const q of s.passanten) { const o = v.nimm('c3pass' + q.f, () => m3_mensch({ hemd: ['#7A5C8E', '#4A7A8C', '#A85A4A'][q.f], stil: q.f, h: 82 })); o.position.set(180 + (q.x - 180) * c3_q(-215), -178 + Math.abs(Math.sin(t * 5 + q.f)) * 2, -215); o.rotation.y = Math.sign(q.v ?? q.vx ?? 1) * 1.2; }
     // Kunden
     const da = new Set(s.kunden); for (const [k, o] of this.leute) if (!da.has(k)) { w.szene.remove(o); o.traverse((m) => { if (m.isMesh) m.geometry.dispose(); /* gemeinsame Formen lädt Three.js von selbst wieder hoch */ }); this.leute.delete(k); }
     for (const k of s.kunden) { let o = this.leute.get(k); if (!o) { o = c3_kunde(k); this.leute.set(k, o); w.szene.add(o); }
@@ -7634,14 +7669,14 @@ DREI.chaos = {
       if (k.zust) { const m = ease.ein(klemm(froh ? (k.wegT - .35) / .8 : k.wegT / .9, 0, 1)); cx += m * seite * 250; z -= Math.min(1, m * 5) * 22; ry = Math.min(1, m * 4) * seite * 1.1; by = froh ? Math.abs(Math.sin(k.wegT * 9)) * (k.art === 'kind' ? 12 : 7) * (1 - Math.min(1, k.wegT * .7)) : 0; } else if (geduld < .3) cx += Math.sin(t * 26 + k.seed * 9) * .8;
       const kl = k.art === 'kind' ? .84 : 1.06; c3_setz(o, cx, 112 + (k.art === 'kind' ? 8 : 0) - by, z, kl); o.rotation.y = ry; const K = o.userData.kopf, T = o.userData.t, atm = Math.sin(t * (k.art === 'eilig' || geduld < .3 ? 7 : 2.2) + k.seed * 3); K.position.y = 19 + atm * .6; K.rotation.set(geduld < .3 && !froh ? .1 : 0, Math.sin(t * .8 + k.seed * 9) * .12, atm * .025); const blinz = (t + k.seed * 5) % 3.6 < .12, boese = geduld < .3 && !froh, lach = froh || k.art === 'geduldig';
       const an = { offen: !lach && !blinz, zu: !lach && blinz, lachauge: lach, braue: !boese, boese, lach: froh, gut: !froh && geduld > .55, strich: geduld <= .55 && geduld > .3, traurig: geduld <= .3 }; for (const n in T) T[n].visible = !!an[n]; o.userData.tuete.visible = froh && k.wegT > .15; }
-    s.ablage.forEach((a, j) => { if (a.da) c3_ware(v, a.s, a.b, 1, ch_ablageX(j), 173, (ch_ablN === 6 ? .54 : .62) * CH_SORTEN[a.s].kl, -16); });
+    s.ablage.forEach((a, j) => { if (a.da) c3_auf(c3_ware(v, a.s, a.b, 1, ch_ablageX(j), 173, (ch_ablN === 6 ? .54 : .62) * CH_SORTEN[a.s].kl, -16), a.s, a.b, c3_theke() + 2.4); });
     // Öfen
     for (let i = 0; i < 4; i++) { const m = this.glut[i], sch = this.schein[i], hat = i < s.oefen.length; m.visible = hat; sch.visible = false; if (!hat) continue; const o = s.oefen[i], r = s.ofenRect(i), wa = s.ofenWackel[i], dx = wa > 0 && !ohneBewegung ? Math.sin(wa * 40) * 3 * wa : 0, mx = r.x + r.w / 2 + dx, eng = r.w < 100, kaputt = s.kaputt && s.kaputt.i === i, um = E.umluft >= 2 ? 2 : 0, fy = r.y + 28;
       const g = v.nimm(`c3ofen_${r.w}_${um}`, () => c3_ofen(r.w, um)); c3_setz(g, mx, r.y + r.h, 0); g.rotation.z = dx * .006; const fl = kaputt ? .3 : o ? .86 + Math.sin(t * 9 + i) * .06 + Math.sin(t * 23 + i * 2) * .05 : .16; m.position.set(...c3_ort(mx, fy + 27, -40)); m.scale.set((r.w - 14) * c3_q(-40), 60, 1); m.material.color.setScalar(fl);
       if (o && !kaputt) { sch.visible = true; sch.position.set(...c3_ort(mx, fy + 34, 10)); sch.scale.setScalar(r.w * 1.35); sch.material.opacity = .3 + Math.sin(t * 7 + i) * .05; }
-      if (o) { const ton = o.t < o.f[0] ? Math.pow(o.t / o.f[0], 1.3) * .85 : o.t <= o.f[3] ? 1 : 1.3 + .7 * Math.min(1, (o.t - o.f[3]) / 2), auf = (1 + .14 * Math.min(1, o.t / o.f[0])) * (.55 + .45 * ease.feder(o.ein)) * (eng ? .8 : 1), by = fy + 40, h = CH_SORTEN[o.s].h; if (o.n > 1) { c3_ware(v, o.s, o.b, ton, mx + (eng ? 11 : 17), by - h * .5 * auf * .78, .74 * auf, -28); c3_ware(v, o.s, o.b, ton, mx - (eng ? 11 : 17), by - h * .4 * auf * .78 + 3, .74 * auf, -10); } else c3_ware(v, o.s, o.b, ton, mx, by - h * .42 * auf, auf * .96, -18); } }
+      if (o) { const ton = o.t < o.f[0] ? Math.pow(o.t / o.f[0], 1.3) * .85 : o.t <= o.f[3] ? 1 : 1.3 + .7 * Math.min(1, (o.t - o.f[3]) / 2), auf = (1 + .14 * Math.min(1, o.t / o.f[0])) * (.55 + .45 * ease.feder(o.ein)) * (eng ? .8 : 1), blech = -(r.y + 66.2); if (o.n > 1) { c3_auf(c3_ware(v, o.s, o.b, ton, mx + (eng ? 11 : 17), fy, .66 * auf, -28), o.s, o.b, blech); c3_auf(c3_ware(v, o.s, o.b, ton, mx - (eng ? 11 : 17), fy, .66 * auf, -10), o.s, o.b, blech); } else c3_auf(c3_ware(v, o.s, o.b, ton, mx, fy, auf * .84, -18), o.s, o.b, blech); } }
     // Werkbank: Brett, Gläser, Kisten
-    const h = s.hand, gez = s.zug && s.zug.bewegt; if (h && !gez) c3_ware(v, h.s, h.b, 0, CH_BRETT.x + 45, CH_BRETT.y + 22 - (h.t < .25 ? (1 - h.t / .25) * 14 : 0), 1.02, 72);
+    const h = s.hand, gez = s.zug && s.zug.bewegt; if (h && !gez) c3_auf(c3_ware(v, h.s, h.b, 0, CH_BRETT.x + 47, CH_BRETT.y + 22, .84, 84), h.s, h.b, -313.6 + (h.t < .25 ? (1 - h.t / .25) * 14 : 0));
     CH_GLAS.forEach((b, j) => { if (!s.hatDrauf(b)) return; const r = s.glasRect(j), q = s.glasT[b], ki = q > 0 ? Math.sin(Math.min(1, q) * Math.PI) : 0, o = v.nimm('c3glas' + b, () => c3_glas(b)), leucht = s.glasTipp === b; c3_setz(o, r.x + r.w / 2 - (q > 0 && !gez ? Math.sin(Math.min(1, q) * 3) * 10 : 0), r.y + 34 - 10 * ki - (leucht ? Math.abs(Math.sin(t * 5)) * 4 : 0), 60, !h || CH_SORTEN[h.s].mit.includes(b) ? .9 : .76); o.rotation.set(.12, .25, ki * .9); });
     const kw = ch_kisteW(); for (let i = 0; i < ch_sortZahl; i++) { const kx = ch_kisteX(i), m = kx + kw / 2, eng = kw < 100, sk = (i === 1 ? .82 : i === 2 ? .74 : .68) * (eng ? .86 : 1), ab2 = eng ? 21 : 29, hu = s.kisteHuepf[i]; c3_setz(v.nimm('c3kiste' + kw, () => c3_kiste(kw)), m, CH_KISTE_Y + 57, Z.kiste); for (const [a, d, z] of [[-ab2, 15, 143], [ab2, 15, 143], [0, 11, 146]]) c3_ware(v, i, 0, 0, m + a, CH_KISTE_Y + d - (hu > 0 && !a ? Math.sin(hu * Math.PI) * 14 : 0), sk, z); }
     this.t.visible = s.helfer > 0; if (s.helfer > 0) { c3_setz(this.t, s.helferX, CH_BANK_Y + 8 - Math.abs(Math.sin(t * 8)) * 7, 30); this.t.rotation.z = Math.sin(t * 8) * .08; this.t.scale.y *= 1 + Math.sin(t * 16) * .05; m3_teigiFrisch(this.t); }
@@ -7818,7 +7853,7 @@ function z3_karte(K){
   else { W3.kasten(180, -4, -8, 520, 330, 12, K.stil === 'stein' ? '#6A6E82' : w1); for (let r = 0; r < 18; r++) for (let k = -1; k < 12; k++) W3.kasten(k * 36 + (r % 2) * 18, r * 17, -1, 34, 15.4, 3, m3_misch(w1, w2, .15 + R(r * 9 + k + 2) * .5).getStyle(), { r: 1.2, fein: 1 }); for (const y of [104, 176]) { W3.kasten(180, y, 14, 420, 6, 30, '#B07A46', { r: 1.6 }); for (let k = 0; k < 6; k++) W3.kasten(20 + k * 64, y - 14, 8, 5, 15, 16, '#6E4526', { r: 1 }); for (let k = 0; k < 9; k++) brote.push([['laib', 'krusti', 'brezel', 'stuten', 'broetchen'][(k * 2 + (y > 120 ? 1 : 0)) % 5], 12 + k * 42, y + 6, 14, .4 - (k % 3) * .3, .9]); } W3.kasten(180, 0, 2, 420, 9, 6, '#6E4526', { r: 1.4 }); }
   steh.add(W3.fertig()); for (const q of brote) l3_kleinbrot(steh, ...q); g.add(steh);
   for (const li of [true, false]) { const px = li ? 1 : 359, ys = K.spuren.filter((s) => (s[0].x < 0) === li).map((s) => s[8].y); let y0 = SZ_OBEN - 6; for (const yy of [...ys, 900]) { const y1 = Math.min(yy - 19, 520); if (y1 > y0) { B.form(new THREE.RoundedBoxGeometry(13, y1 - y0, 26, 1, 2), K.stil === 'wiese' ? '#B98450' : w1, { x: px, y: -(y0 + y1) / 2, z: 13 }); B.form(new THREE.RoundedBoxGeometry(16, y1 - y0 + 1, 4, 1, 1.4), K.stil === 'wiese' ? '#D2A46C' : m3_misch(w1, '#FFFFFF', .3).getStyle(), { x: px, y: -(y0 + y1) / 2, z: 27 }); } if (yy < 900) { B.form(new THREE.RoundedBoxGeometry(17, 42, 8, 1, 3), w2, { x: px, y: -yy, z: 31 }); B.form(new THREE.BoxGeometry(15, 38, 26), '#1A0F08', { x: li ? px - 9 : px + 9, y: -yy, z: 13 }); y0 = yy + 19; } } }
-  for (const [art, px, py, r] of K.dinge) { let o; if (art === 'sack') { o = new THREE.Group(); const s = m3_sack(r * 2, r * 2.3); o.add(s); } else if (art === 'kiste') { o = new THREE.Group(); const k = m3_kiste(r * 2.1, r * 1.5, r * 1.9, false, true); o.add(k); l3_kleinbrot(o, 'krusti', -r * .4, r * .9, 0, .4, .55); l3_kleinbrot(o, 'broetchen', r * .5, r * .9, 2, 0, .6); } else if (art === 'wagen') { o = d3_modell('t3wagen_z', () => z3_lieferwagen()); o.scale.setScalar(r / 20); } else if (art === 'lampe') { const Q = new Bau(); Q.zyl(0, 0, 0, 5, 7, 5, '#3D4052'); Q.zyl(0, 5, 0, 1.8, 1.8, 26, '#5E6274', { art: 'metall' }); Q.kugel(0, 34, 0, 6.5, '#FFE9A8', { art: 'glut' }); Q.zyl(0, 37, 0, 3, 9, 6, '#3D4052'); o = Q.fertig(); } else { const Q = new Bau(); for (let k = 0; k < 9; k++) Q.form(new THREE.IcosahedronGeometry(r * .55, 1), k & 1 ? '#5FA84E' : '#4C8F45', { x: Math.cos(k * 2.4) * r * .5, y: r * (.4 + (k % 3) * .28), z: Math.sin(k * 2.4) * r * .5 }); if (art === 'blumen' || r < 13) for (let k = 0; k < 11; k++) Q.kugel(Math.cos(k * 1.9) * r * .8, r * (.7 + (k % 3) * .22), Math.sin(k * 1.9) * r * .7 + 2, 2.3, ['#FFE05A', '#F7A8B8', '#FFFFFF'][k % 3], { n: 8, m: 6 }); o = Q.fertig(); } g.add(z3_steh(o, px, py + r * .4, 0, art === 'sack' ? .3 : art === 'wagen' ? .5 : -.2)); if (art === 'lampe') { const s = d3_schein('#FFC870'); s.position.set(...z3_ort(px, py - 20, 40)); s.scale.setScalar(120); g.add(s); } }
+  for (const [art, px, py, r] of K.dinge) { let o; if (art === 'sack') { o = new THREE.Group(); const s = m3_sack(r * 2, r * 2.3); o.add(s); } else if (art === 'kiste') { o = new THREE.Group(); const k = m3_kiste(r * 2.1, r * 1.5, r * 1.9, false, true); o.add(k); l3_kleinbrot(o, 'krusti', -r * .4, r * .9, 0, .4, .55); l3_kleinbrot(o, 'broetchen', r * .5, r * .9, 2, 0, .6); } else if (art === 'wagen') { o = d3_modell('t3wagen_z', () => z3_lieferwagen()); o.scale.setScalar(r / 20); } else if (art === 'lampe') { const Q = new Bau(); Q.zyl(0, 0, 0, 5, 7, 5, '#3D4052'); Q.zyl(0, 5, 0, 1.8, 1.8, 26, '#5E6274', { art: 'metall' }); Q.kugel(0, 34, 0, 6.5, '#FFE9A8', { art: 'glut' }); Q.zyl(0, 37, 0, 3, 9, 6, '#3D4052'); o = Q.fertig(); } else { const Q = new Bau(); for (let k = 0; k < 9; k++) Q.form(new THREE.IcosahedronGeometry(r * .55, 1), k & 1 ? '#5FA84E' : '#4C8F45', { x: Math.cos(k * 2.4) * r * .5, y: r * (.4 + (k % 3) * .28), z: Math.sin(k * 2.4) * r * .5 }); if (art === 'blumen' || r < 13) for (let k = 0; k < 11; k++) Q.kugel(Math.cos(k * 1.9) * r * .8, r * (.7 + (k % 3) * .22), Math.sin(k * 1.9) * r * .7 + 2, 2.3, ['#FFE05A', '#F7A8B8', '#FFFFFF'][k % 3], { n: 8, m: 6 }); o = Q.fertig(); } z3_steh(o, px, py + r * .4, 0, art === 'sack' ? 0 : art === 'wagen' ? .5 : -.2); if (art === 'sack') { o.rotation.x = .62; o.position.z = r * .5; o.scale.setScalar(.92); } g.add(o); /* Säcke schauen zum Betrachter, damit „MEHL“ gerade zu lesen ist */ if (art === 'lampe') { const s = d3_schein('#FFC870'); s.position.set(...z3_ort(px, py - 20, 40)); s.scale.setScalar(120); g.add(s); } }
   // Vorratslager am Ende des Weges
   const T = new Bau(); T.kasten(0, 0, -6, 74, 30, 26, '#9A5B34', { r: 3 }); T.kasten(0, 2, 6, 60, 22, 4, '#3A2010', { r: 3 }); for (const s of [-1, 1]) T.kasten(s * 34, 0, 8, 8, 32, 8, '#C98A50', { r: 2 }); T.kasten(0, 24, 9, 76, 6, 8, '#C98A50', { r: 2 }); for (let k = 0; k < 6; k++) { T.kasten(-32.5 + k * 13, 31, 4, 13, 3.4, 34, k & 1 ? '#FFFBF0' : '#D0453A', { rx: .3 }); } const to = T.fertig(); [['laib', -18, .5], ['krusti', 2, -.2], ['stuten', 21, .3]].forEach(([q, px, ry]) => l3_kleinbrot(to, q, px, 3, 14, ry, .5)); const sch = l3_brett(46, 11, [['Vorrat', 9, 6, 1]], { grund: '#5A3418', farbe: '#FFE08A', r: 3, k: 8 }); sch.position.set(0, 27, 13.4); to.add(sch); g.add(z3_steh(to, K.tor[0], K.tor[1] + 10));
   g.userData.tor = to; g.add(B.fertig()); return g;
@@ -7884,7 +7919,7 @@ const S3_ORT = [
   // Kühlraum
   s3_halle('#D9E8EE', 'lager', (B, i, d) => { for (let k = 0; k < 6; k++) B.kasten(30 + k * 60, 0, -179, 57, 400, 4, k & 1 ? '#E9F3F7' : '#DDECF2', { r: 2, art: 'glanz' }); for (const px of [30, 180, 330]) for (const z of [-160, -104]) B.kasten(px, 0, z, 6, 300, 6, '#B5C2CB', { art: 'metall' }); for (let r = 0; r < 4; r++) { B.kasten(180, 36 + r * 78, -132, 306, 4, 66, '#CBD6DD', { art: 'metall' }); for (let k = 0; k < 5; k++) { const px = 58 + k * 60 + (k > 1 ? 4 : 0); if ((r + k) & 1) { B.kasten(px, 40 + r * 78, -128, 42, 20, 44, '#6FA9CE', { r: 3, art: 'glanz' }); B.kugel(px, 60 + r * 78, -128, 17, '#FBF1D8', { sy: .5 }); } else for (const s of [-11, 11]) B.kugel(px + s, 48 + r * 78, -118, 10, '#F7E6C0', { sy: .85 }); } } B.kasten(180, 330, -120, 150, 50, 60, '#E4ECF0', { r: 6, art: 'metall' }); for (let k = 0; k < 9; k++) B.kasten(124 + k * 14, 338, -89, 8, 34, 2, '#5E6E78'); for (let k = 0; k < 14; k++) B.form(new THREE.ConeGeometry(4, 14 + (k * 7) % 13, 8), '#EAF7FF', { x: 14 + k * 26, y: 411 - ((k * 7) % 13) / 2, z: -40 - (k % 3) * 30, rx: Math.PI, art: 'glanz' }); }),
   // Ofenraum
-  s3_halle('#8E5138', 'dielen', (B, i, d) => { for (let r = 0; r < 26; r++) for (let k = 0; k < 9; k++) B.kasten(20 + k * 40 + (r % 2) * 9, 2 + r * 16, -178, 38, 14, 3, ['#A85E42', '#9C5439', '#B46A4B', '#935036'][(r * 5 + k * 3) % 4], { r: 1.4 }); for (const px of [100, 280]) { B.kasten(px, 0, -140, 150, 250, 70, '#6A727A', { r: 6, art: 'metall' }); for (let e = 0; e < 3; e++) { const y = 22 + e * 74; B.kasten(px, y, -104, 128, 60, 6, '#3A3F46', { r: 4 }); B.kasten(px, y + 9, -101, 108, 40, 4, '#FF8A2E', { r: 3, art: 'glut' }); for (let k = 0; k < 3; k++) B.kugel(px - 34 + k * 34, y + 21, -98, 13, '#B4682E', { sy: .7 }); B.kasten(px, y + 53, -96, 90, 4, 5, '#E6EBEF', { r: 1.5, art: 'metall' }); } B.zyl(px, 250, -140, 18, 18, 220, '#8D99A3', { art: 'metall' }); } }),
+  s3_halle('#8E5138', 'dielen', (B, i, d) => { for (let r = 0; r < 26; r++) for (let k = 0; k < 9; k++) B.kasten(20 + k * 40 + (r % 2) * 9, 2 + r * 16, -178, 38, 14, 3, ['#A85E42', '#9C5439', '#B46A4B', '#935036'][(r * 5 + k * 3) % 4], { r: 1.4 }); for (const px of [100, 280]) { B.kasten(px, 0, -140, 150, 250, 70, '#6A727A', { r: 6, art: 'metall' }); for (let e = 0; e < 3; e++) { const y = 22 + e * 74; B.kasten(px, y, -104, 128, 60, 6, '#3A3F46', { r: 4 }); const fe = m3_feuer(108, 40); fe.position.set(px, y + 29, -100.4); B.dazu(fe); B.kasten(px, y + 53, -96, 90, 4, 5, '#E6EBEF', { r: 1.5, art: 'metall' }); } B.zyl(px, 250, -140, 18, 18, 220, '#8D99A3', { art: 'metall' }); } }),
   s3_orte('markt'),
   // Dachboden bei Nacht
   s3_halle('#7C5230', 'dielen', (B, i, d) => { for (let r = 0; r < 18; r++) B.kasten(180, r * 24, -178, L3_B, 23, 4, ['#9A6A3E', '#8E6036', '#A57446'][(r * 2 + i + 3) % 3], { r: 1.4 }); if (!i) { B.zyl(180, 250, -172, 84, 84, 6, '#5A3820', { rx: Math.PI / 2, mitte: true, n: 40 }); B.zyl(180, 250, -169, 72, 72, 5, '#24386E', { rx: Math.PI / 2, mitte: true, n: 40, art: 'glanz' }); B.kugel(206, 272, -166, 20, '#FFF1B8', { sz: .1, art: 'glut' }); for (let k = 0; k < 9; k++) B.kugel(140 + (k * 37) % 84, 206 + (k * 29) % 80, -165, 1.5, '#FFFFFF', { art: 'glut', n: 6, m: 5 }); B.kasten(180, 178, -164, 6, 144, 5, '#5A3820'); B.kasten(180, 247, -164, 144, 6, 5, '#5A3820'); } for (const px of [20, 340]) { B.kasten(px, 0, -150, 18, 420, 18, '#5E3A20', { r: 2 }); B.kasten(px + (px < 99 ? 34 : -34), 310, -150, 14, 110, 14, '#6A4426', { rz: px < 99 ? -.7 : .7, r: 2 }); } d.push((g) => { [[70, 1.2], [104, 1], [296, 1.25]].forEach(([px, s]) => { const m = d3_modell('st_sack', () => m3_sack(56, 70)).clone(); m.scale.setScalar(s); m.position.set(px, 0, -126); g.add(m); }); const k = m3_kiste(76, 64, 60); k.position.set(236, 0, -130); g.add(k); }); }),
@@ -7895,7 +7930,7 @@ function s3_block(mat, w, h, riss, art){
   if (mat === 'kiste' || mat === 'sack') { const g = new THREE.Group(), m = mat === 'sack' ? m3_sack(w + 1, h) : m3_kiste(w, h, 26); m.position.y = -h / 2; g.add(m); if (mat === 'kiste') for (const [px, a] of [[-6, 0], [6, 1]]) { const b = new Bau().kugel(px, h / 2 - 5, a * 5 - 3, 6.5, '#D8954A', { sy: .75 }).fertig(); g.add(b); } if (riss) { const B = new Bau(); s3_risse(B, w * .8, h * .7, mat === 'sack' ? 27 : 28, riss, '#4A2A12'); g.add(B.fertig()); } return g; }
   const B = new Bau(), hoch = h > w * 1.2, L = Math.max(w, h), D = Math.min(w, h), t = hoch ? 20 : 36, lk = (u, v, z, l, d, tt, f, o) => hoch ? B.kasten(v, u, z, d, l, tt, f, { mitte: true, ...o }) : B.kasten(u, v, z, l, d, tt, f, { mitte: true, ...o });
   if (mat === 'holz') { B.kasten(0, 0, 0, w, h, t, ['#D39B5C', '#C98F50', '#DBA768'][art], { r: 1.6, fein: 2, mitte: true }); for (let k = 0; k < Math.max(1, Math.round(D / 5)); k++) lk((m3_rausch(k, art, 1) - .5) * L * .25, -D / 2 + 2.5 + k * 4.6, t / 2, L * .55, .8, .7, '#A56E38'); for (const s of [-1, 1]) { lk(s * (L / 2 - 1.6), 0, 0, 2.6, D * .96, t + .6, '#B07A42', { r: .6 }); const p = hoch ? [0, s * (L / 2 - 6)] : [s * (L / 2 - 6), 0]; B.kugel(p[0], p[1], t / 2, 1.3, '#5A4A3E', { n: 8, m: 6, art: 'metall' }); } }
-  else if (mat === 'glas') { B.kasten(0, 0, 0, w, h, t, '#BFE8FA', { r: 1.8, fein: 2, art: 'glas', mitte: true }); for (const s of [-1, 1]) lk(s * (L / 2 - 1), 0, 0, 1.6, D, t + .4, '#8FD0EC', { r: .5, art: 'glanz' }); for (let k = 0; k < L / 24; k++) { const u = -L / 2 + 10 + k * 24; lk(u, 0, t / 2 + .3, 4, D * .72, .3, '#FFFFFF', { art: 'glanz' }); } lk(0, D / 2 - .6, 0, L - 3, 1, t - 2, '#EAF9FF', { art: 'glanz' }); }
+  else if (mat === 'glas') { B.kasten(0, 0, 0, w, h, t, '#BFE8FA', { r: 1.8, fein: 2, art: 'glas', mitte: true }); for (const s of [-1, 1]) lk(s * (L / 2 - 1), 0, 0, 1.6, D, t + .4, '#8FD0EC', { r: .5, art: 'glanz' }); for (let k = 0; -L / 2 + 10 + k * 24 < L / 2 - 4; k++) { const u = -L / 2 + 10 + k * 24; lk(u, 0, t / 2 + .3, 4, D * .72, .3, '#FFFFFF', { art: 'glanz' }); } lk(0, D / 2 - .6, 0, L - 3, 1, t - 2, '#EAF9FF', { art: 'glanz' }); }
   else if (mat === 'blech') { B.kasten(0, 0, 0, w, h, t + 2, '#B9C4CD', { r: 1.6, fein: 2, art: 'metall', mitte: true }); const n = Math.max(2, Math.round(L / 18)); for (let k = 0; k < n; k++) { const u = -L / 2 + 5 + k * (L - 10) / (n - 1), p = hoch ? [0, u] : [u, 0]; B.kugel(p[0], p[1], t / 2 + 1, 1.7, '#EEF3F6', { n: 9, m: 7, art: 'metall' }); } }
   else { B.kasten(0, 0, 0, w - 1, h - 1, t, '#CDB79C', { mitte: true }); const bw = w > h * 1.6 ? 20 : Math.max(10, w), bh = Math.min(10, h); for (let r = 0; r * bh < h - 1; r++) for (let k = -1; k * bw < w; k++) { const a = Math.max(-w / 2, -w / 2 + k * bw + (w > 14 && r % 2 ? bw / 2 : 0)), e = Math.min(w / 2, -w / 2 + (k + 1) * bw + (w > 14 && r % 2 ? bw / 2 : 0)); if (e - a > 2) B.kasten((a + e) / 2, -h / 2 + (r + .5) * bh, 0, e - a - .9, bh - .9, t + 1.4, ['#C4694A', '#B55B3D', '#D27A55'][(r * 5 + k * 3 + 6 + art) % 3], { r: 1, mitte: true }); } }
   if (riss) s3_risse(B, w, h, t + 1.6, riss, mat === 'glas' ? '#FFFFFF' : '#3A1C0A'); return B.fertig();
@@ -7978,12 +8013,12 @@ function st3_raum(){
   const Y = -500; B.kasten(180, Y - 6, -20, 900, 8, 420, '#A8794E'); for (let k = 0; k < 14; k++) B.kasten(-240 + k * 65, Y + 1.6, -20, 1.6, 1, 420, '#7E5430');
   B.kasten(180, Y, -190, 900, 505, 12, '#F0DDB8'); for (let r = 0; r < 7; r++) for (let k = 0; k < 24; k++) B.kasten(-240 + k * 36.5, Y + 4 + r * 26, -183, 35, 24.6, 2, (k * 7 + r * 5) % 11 === 0 ? '#D8E6E2' : '#FBF7EC', { r: 1.4, art: 'glanz' }); B.kasten(180, Y + 187, -180, 900, 9, 10, '#A9683A', { r: 2 });
   // Ofen links
-  B.kasten(26, Y, -120, 150, 262, 120, '#8E4A30', { r: 8, fein: 3 }); for (let r = 0; r < 7; r++) for (let k = 0; k < 5; k++) B.kasten(-34 + k * 30 + (r % 2) * 7, Y + 176 + r * 12, -59, 27, 10, 3, ['#B5603E', '#A4553A', '#C06C48'][(r + k) % 3], { r: 1.4 }); for (const y of [40, 112]) { B.kasten(26, Y + y, -61, 118, 54, 6, '#3A2418', { r: 6 }); B.kasten(26, Y + y + 8, -57, 100, 38, 3, '#FF9A3E', { r: 5, art: 'glut' }); B.kasten(26, Y + y + 47, -52, 96, 5, 5, '#D9DEE2', { r: 2, art: 'metall' }); }
+  B.kasten(26, Y, -120, 150, 262, 120, '#8E4A30', { r: 8, fein: 3 }); for (let r = 0; r < 7; r++) for (let k = -1; k < 6; k++) { const a = Math.max(-46, -46 + k * 29 + (r % 2) * 14), e = Math.min(98, -46 + k * 29 + (r % 2) * 14 + 27); if (e - a > 5) B.kasten((a + e) / 2, Y + 176 + r * 12, -59, e - a, 10, 3, ['#B5603E', '#A4553A', '#C06C48'][(r + k + 1) % 3], { r: 1.4 }); } for (const y of [40, 112]) { B.kasten(26, Y + y, -61, 118, 54, 6, '#3A2418', { r: 6 }); const fe = m3_feuer(100, 38); fe.position.set(26, Y + y + 27, -57.4); B.dazu(fe); B.kasten(26, Y + y + 47, -52, 96, 5, 5, '#D9DEE2', { r: 2, art: 'metall' }); }
   B.kasten(26, Y + 262, -120, 60, 300, 60, '#9A5238', { r: 4 });
   // Regal rechts mit Broten
   for (const px of [262, 402]) B.kasten(px, Y, -140, 8, 330, 50, '#7A4E2A', { r: 2 }); for (let r = 0; r < 4; r++) B.kasten(332, Y + 60 + r * 74, -140, 146, 7, 54, '#B07A46', { r: 2 });
   // Fenster in der Mitte
-  B.kasten(170, Y + 226, -181, 116, 142, 8, '#FFFBF0', { r: 4 }); B.kasten(170, Y + 234, -177, 100, 126, 5, '#BFE6F8', { art: 'glanz' }); B.kasten(170, Y + 234, -174, 4, 126, 5, '#FFFBF0'); B.kasten(170, Y + 296, -174, 100, 4, 5, '#FFFBF0'); B.kasten(170, Y + 218, -168, 130, 8, 28, '#C98A52', { r: 2 }); for (const u of [-34, 4, 38]) { B.zyl(170 + u, Y + 226, -164, 9, 7, 13, '#C7603E'); B.kugel(170 + u, Y + 246, -164, 12, '#5FA84E', { n: 12, m: 8 }); }
+  B.kasten(170, Y + 226, -181, 116, 142, 8, '#FFFBF0', { r: 4 }); const aus = l3_aussicht(100, 126); aus.position.set(170, Y + 297, -174.4); B.dazu(aus); B.kasten(170, Y + 234, -174, 4, 126, 5, '#FFFBF0'); B.kasten(170, Y + 296, -174, 100, 4, 5, '#FFFBF0'); B.kasten(170, Y + 218, -168, 130, 8, 28, '#C98A52', { r: 2 }); for (const u of [-34, 4, 38]) { B.zyl(170 + u, Y + 226, -164, 9, 7, 13, '#C7603E'); B.kugel(170 + u, Y + 246, -164, 12, '#5FA84E', { n: 12, m: 8 }); }
   // Tisch
   B.kasten(180, Y + 60, 10, 560, 17, 150, '#D7A266', { r: 5, fein: 3 }); B.kasten(180, Y + 40, 10, 530, 20, 130, '#A9713C'); for (const px of [-60, 420]) B.kasten(px, Y, 40, 22, 50, 22, '#8E5A2C', { r: 3 });
   // Decke und Balken, Dach
@@ -7991,7 +8026,7 @@ function st3_raum(){
   for (const px of [52, 318]) { B.zyl(px, -34, -90, 1.4, 1.4, 40, '#4A2A14'); B.zyl(px, -62, -90, 22, 6, 24, '#B4472A', { art: 'glanz' }); B.kugel(px, -62, -90, 9, '#FFE9A8', { art: 'glut' }); }
   // Dachschräge rechts und links hinter dem Turm
   B.platte([[-280, 20], [640, 20], [470, 190], [-110, 190]], 14, '#B0523A', { z: -190 }); for (let r = 0; r < 8; r++) for (let k = 0; k < 40; k++) { const px = -276 + r * 21 + k * 24 + (r % 2) * 12; if (px < 640 - r * 21) B.kasten(px, 22 + r * 21, -174, 23, 21, 5, ['#C2603F', '#B4553A', '#CE6C48'][(k * 3 + r) % 3], { r: 3, rx: -.1 }); } B.kasten(330, 120, -160, 44, 120, 44, '#A4553A', { r: 2 }); B.kasten(330, 236, -160, 54, 12, 54, '#8A4430', { r: 2 });
-  const g = B.fertig(); for (let r = 0; r < 4; r++) for (let k = 0; k < 3; k++) { const a = ['laib', 'krusti', 'stuten', 'broetchen', 'brezel', 'baguette'][(r * 3 + k * 2) % 6], b = d3_modell('br_' + a, () => m3_brotNormal(a)); b.position.set(292 + k * 42, Y + 82 + r * 74, -128); b.rotation.y = k * .5 - .4; if (a === 'baguette') { b.rotation.y = 1.2; } if (a === 'brezel') { b.rotation.x = -.25; b.position.y += 2; } g.add(b); }
+  const g = B.fertig(); for (let r = 0; r < 4; r++) for (let k = 0; k < 3; k++) { const a = ['laib', 'krusti', 'stuten', 'broetchen', 'brezel', 'baguette'][(r * 3 + k * 2) % 6], b = d3_modell('br_' + a, () => m3_brotNormal(a)); b.position.set(287 + k * 45, Y + 67 + r * 74 - m3_unten('br_' + a, b) * .95, -128); b.scale.setScalar(.95); b.rotation.y = a === 'baguette' ? 1.25 : (k - 1) * .12; g.add(b); }
   const s1 = d3_modell('st_sack', () => m3_sack(56, 70)); s1.position.set(-2, Y + 77, 26); g.add(s1); const s2 = m3_brotNormal('krusti'); s2.position.set(296, Y + 88, 36); g.add(s2); const s3 = m3_brotNormal('brezel'); s3.position.set(338, Y + 81, 44); s3.rotation.x = -1.3; g.add(s3); return g;
 }
 function st3_stadt(){ const B = new Bau(); for (let r = 0; r < 3; r++) for (let k = 0; k < 13; k++) { const px = -560 + k * 122 + r * 40, h = 120 + m3_rausch(k, r, 1) * 150 + r * 40, w = 84 + m3_rausch(k, r, 2) * 30, z = -420 - r * 170, f = ['#F3E3C1', '#E7B98E', '#EAD9B8', '#D98A66', '#F0E9DA', '#C8D4DA'][(k * 5 + r) % 6], d = ['#A84B34', '#5E6470', '#8E4431', '#B5603E'][(k + r) % 4]; B.kasten(px, 0, z, w, h, 90, f); B.platte([[-w / 2 - 6, h], [w / 2 + 6, h], [0, h + 52]], 96, d, { x: px, z: z - 48 }); for (let a = 0; a < 3; a++) for (let b = 0; b * 38 < h - 40; b++) B.kasten(px - w / 3 + a * w / 3, 16 + b * 38, z + 45, 13, 20, 2, (a + b + k) % 3 ? '#6E93AC' : '#FFE9A8', { art: (a + b + k) % 3 ? 'glanz' : 'licht' }); }

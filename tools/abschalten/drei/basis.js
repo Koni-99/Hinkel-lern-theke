@@ -58,7 +58,8 @@ const D3_MAT = {};
 function d3_biegsam(m){ m.onBeforeCompile = (s) => { s.uniforms.biegen = D3.biegen; s.uniforms.biegD = D3.tiefe; s.vertexShader = 'uniform vec2 biegen; uniform float biegD;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n{ float bz = -mvPosition.z, bq = max(0., bz - biegD); bq = bq * bq / 1e6 * bz / biegD; mvPosition.x += biegen.x * bq; mvPosition.y -= biegen.y * bq; gl_Position = projectionMatrix * mvPosition; }'); }; m.customProgramCacheKey = () => 'biegsam'; return m; }
 function d3_mat(art, biegsam){
   const key = art + (biegsam ? '_b' : ''); if (D3_MAT[key]) return D3_MAT[key];
-  const o = { matt: { roughness: .78 }, glanz: { roughness: .28 }, metall: { roughness: .3, metalness: .75 }, gold: { roughness: .24, metalness: .42, emissive: '#7A4A00', emissiveIntensity: .35 }, licht: { roughness: .25, emissive: '#FFD27A', emissiveIntensity: 0 }, glut: { roughness: .6, emissive: '#FF6A08', emissiveIntensity: .75 }, glas: { roughness: .06, metalness: .1, transparent: true, opacity: .38 } }[art];
+  if (art === 'glut') { const m = new THREE.MeshBasicMaterial({ vertexColors: true }); m.toneMapped = false; return D3_MAT[key] = biegsam ? d3_biegsam(m) : m; } // Version 304: kräftig leuchtend, nicht blassrosa
+  const o = { matt: { roughness: .78 }, glanz: { roughness: .28 }, metall: { roughness: .3, metalness: .75 }, gold: { roughness: .24, metalness: .42, emissive: '#7A4A00', emissiveIntensity: .35 }, licht: { roughness: .25, emissive: '#FFD27A', emissiveIntensity: 0 }, glas: { roughness: .06, metalness: .1, transparent: true, opacity: .38 } }[art];
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, ...o }); return D3_MAT[key] = biegsam ? d3_biegsam(m) : m;
 }
 /** Eigenes Material mit Bild */
@@ -125,7 +126,7 @@ function d3_malen(t, dt){
   try {
     if (!s.w) { x.save(); s.bauen(); x.restore(); }
     if (s.bild(spiel, t, dt) === false) return false;
-    d3_zeigen(s.w);
+    d3_zeigen(s.w); umfeldBild(D3.cv);
   } catch (e) { console.warn('3D aus:', e.message, e.stack); D3.an = false; D3.cv.style.display = 'none'; return false; }
   x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, c.width, c.height); x.restore(); s.ueber(spiel, t); return true;
 }

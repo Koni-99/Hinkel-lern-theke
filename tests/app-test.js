@@ -1295,6 +1295,24 @@ async function offlineTests() {
     await seite.evaluate(() => waehle('lauf')); ok('Ausgeschaltet: Schalter bleibt zum Einschalten da', (await seite.locator('.schalter-3d[aria-pressed="false"]').count()) === 1);
     ok('Version 300: keine Fehler', !fehler.length, fehler[0]); await d.ctx.close();
   }]);
+  // Version 304: Hinweise oben statt auf der Bahn, Tablet quer ohne schwarze Ränder, Brote liegen auf
+  teile.push(['Version 304: Spiele am Tablet, freie Sicht', async () => {
+    const d = await device({ user: 'Anna', viewport: { width: 1000, height: 640 }, vorher: async (ctx) => ctx.addInitScript(() => { try { localStorage.setItem('lt_ab_3d', 'immer'); } catch {} }) });
+    await clearPopups(d.page); await click(nav(d.page).nth(2)); await settle(d.page, 600); const bereich = d.page.locator('.lt-spiele-abschalten'); await bereich.waitFor({ timeout: 8000 });
+    await click(bereich.locator('button', { hasText: 'Lieferwagen-Tour' }).first());
+    const rahmen = d.page.frameLocator('iframe.lt-abschalten-rahmen'); await rahmen.locator('.ueber .los').waitFor({ timeout: 15000 }); await rahmen.locator('.ueber .los').click();
+    const fr = d.page.frames().find((f) => /abschalten/.test(f.url()));
+    let m = null; for (let w = 0; w < 80; w++) { m = await fr.evaluate(() => { const f = document.getElementById('feld').getBoundingClientRect(), u = document.getElementById('umfeld'); return { w: innerWidth, f: [f.left, f.width, f.height], sicht: getComputedStyle(u).display, gemalt: u.getContext('2d').getImageData(2, 24, 1, 1).data[3] > 0 }; }); if (m.w >= 990 && m.gemalt) break; await sleep(100); }
+    ok('Tablet quer: Spiel mittig, Seiten sind gefüllt', m.w >= 990 && m.sicht === 'block' && m.gemalt && Math.abs(m.f[0] * 2 + m.f[1] - m.w) < 3 && Math.abs(m.f[1] / m.f[2] - .75) < .02, JSON.stringify(m));
+    const r = await fr.evaluate(() => { laeuft = false; const alt = CanvasRenderingContext2D.prototype.fillText, aus = {}; let L = []; CanvasRenderingContext2D.prototype.fillText = function (t, a, b) { if (this === x) { const q = this.getTransform(), k = c.height / (H + OBEN + UNTEN); L.push([String(t), (q.b * a + q.d * b + q.f) / k - OBEN]); } return alt.apply(this, arguments); };
+      const hoch = (re) => { L = []; spiel.anzeigen(1); const q = L.find(([t]) => re.test(t)); return q ? q[1] : 999; };
+      spiel.modus = 'fahrt'; laeuft = true; spiel.hinweis = { t: 'Wische nach unten: ducken', art: 'runter', z: 1.5 }; aus.duck = hoch(/ducken/); spiel.hinweis = null; spiel.filialen = 2; spiel.szene = .5; aus.geliefert = hoch(/Geliefert/); laeuft = false; CanvasRenderingContext2D.prototype.fillText = alt; return aus; });
+    ok('Tour: „ducken“ und „Geliefert!“ stehen oben im Himmel', r.duck < 125 && r.geliefert < 125, JSON.stringify(r));
+    let da = false; for (let w = 0; w < 150 && !da; w++) { da = await fr.evaluate(() => !!D3.da); if (!da) await sleep(100); }
+    const b = da ? await fr.evaluate(() => { const aus = []; for (const a of ['laib', 'krusti', 'baguette', 'stuten', 'broetchen', 'brezel']) { const g = new THREE.Group(); l3_kleinbrot(g, a, 0, 50, 0, .3, .8); g.updateMatrixWorld(true); aus.push(new THREE.Box3().setFromObject(g, true).min.y); } return aus; }) : [];
+    ok('3D: Brote liegen auf, keins schwebt oder steckt im Brett', b.length === 6 && b.every((v) => Math.abs(v - 50) < 1), JSON.stringify(b));
+    ok('Version 304: keine Fehler', d.errors.length === 0, d.errors[0]); await d.ctx.close();
+  }]);
   // Version 299: Vollbild am Handy, später weiterspielen, Ziele, Texte nicht übereinander, Himmel im Stapler früher
   teile.push(['Version 299: Vollbild, Weiterspielen, Ziele', async () => {
     const d = await device({ user: 'Anna', viewport: { width: 390, height: 844 } });

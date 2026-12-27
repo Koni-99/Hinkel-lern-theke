@@ -33,12 +33,25 @@ function m3_brot(art, o = {}){
 const M3_BROTE = { laib: [44, 32, 36], krusti: [44, 28, 30], baguette: [58, 16, 17], stuten: [48, 28, 26], broetchen: [30, 20, 24], brezel: [40, 28, 6], kasten: [48, 28, 26] };
 function m3_brotNormal(art, zusatz = {}){ const [w, h, d] = M3_BROTE[art] || M3_BROTE.krusti; return m3_brot(art, { w, h, d, ...zusatz }); }
 
+/** Tiefster Punkt eines Modells (für die Drehung rx), damit es wirklich aufliegt und nicht schwebt (Version 304) */
+const M3_UNTEN = {};
+function m3_unten(key, obj, rx = 0, ry = 0){ const k = `${key}_${rx}_${ry}`; if (M3_UNTEN[k] === undefined) { const o = obj.clone(); o.position.set(0, 0, 0); o.scale.setScalar(1); o.rotation.set(rx, ry, 0); o.updateMatrixWorld(true); M3_UNTEN[k] = new THREE.Box3().setFromObject(o, true).min.y; } return M3_UNTEN[k]; }
+/** Glühendes Ofenloch mit Flammen und Broten, w × h; rund = Kreis (Version 304) */
+function m3_feuer(w, h, rund, brote = true){
+  const m = d3_schild(w, h, (g, a, b) => {
+    g.beginPath(); if (rund) g.arc(a / 2, b / 2, a / 2, 0, 7); else tour_rr(g, 0, 0, a, b, 4); g.clip();
+    let v = g.createRadialGradient(a / 2, b * .95, b * .05, a / 2, b * .8, a * .72); v.addColorStop(0, '#FFE48A'); v.addColorStop(.28, '#FFA02E'); v.addColorStop(.6, '#C8480E'); v.addColorStop(1, '#3A1206'); g.fillStyle = v; g.fillRect(0, 0, a, b);
+    const n = Math.max(4, Math.round(a / 13)); for (const [f, hoch, ver] of [['rgba(226,82,14,.85)', .62, 0], ['rgba(255,150,30,.9)', .46, .5], ['rgba(255,226,120,.95)', .27, .2]]) { g.fillStyle = f; for (let i = -1; i <= n; i++) { const fw = a / n, px = (i + ver) * fw, fh = b * hoch * (.7 + m3_rausch(i, n, hoch) * .5); g.beginPath(); g.moveTo(px, b); g.quadraticCurveTo(px + fw * .02, b - fh * .5, px + fw * .55, b - fh); g.quadraticCurveTo(px + fw * 1.05, b - fh * .45, px + fw, b); g.fill(); } }
+    if (brote) { const y = b * .8, k = Math.max(2, Math.round(a / 34)), bw = a * .74 / k; g.fillStyle = '#3A1C0C'; g.fillRect(0, y, a, b * .035); for (let i = 0; i < k; i++) { const px = a * .13 + (i + .5) * bw, r = bw * .42; const q = g.createLinearGradient(0, y - r, 0, y); q.addColorStop(0, '#B8702A'); q.addColorStop(1, '#4E230B'); g.fillStyle = q; g.beginPath(); g.ellipse(px, y, r, r * .72, 0, Math.PI, 0); g.fill(); g.strokeStyle = 'rgba(255,232,180,.85)'; g.lineWidth = Math.max(.6, r * .09); for (const s of [-.35, .05, .45]) { g.beginPath(); g.moveTo(px + s * r - r * .1, y - r * .2); g.lineTo(px + s * r + r * .12, y - r * .52); g.stroke(); } } }
+    v = g.createLinearGradient(0, 0, 0, b * .4); v.addColorStop(0, 'rgba(25,8,2,.75)'); v.addColorStop(1, 'rgba(25,8,2,0)'); g.fillStyle = v; g.fillRect(0, 0, a, b * .4);
+  }, { hell: true, durch: !!rund, k: 5 }); return m;
+}
 /** Teigi: das Bild aus dem Laden (mit Hut und Glas) auf eine gewölbte Fläche, dadurch rundes Glas mit Licht. Höhe gr, Füße im Nullpunkt */
 const M3_TEIGI = { mat: null, geo: null, quelle: '' };
 function m3_teigiStoff(){
   if (M3_TEIGI.mat && (M3_TEIGI.quelle === TEIGI_BILD.src || !teigiBereit)) return M3_TEIGI.mat;
   const t = d3_textur(512, 512, (g) => { if (teigiBereit) g.drawImage(TEIGI_BILD, 0, 0, 512, 512); }); if (teigiBereit) M3_TEIGI.quelle = TEIGI_BILD.src;
-  if (!M3_TEIGI.mat) M3_TEIGI.mat = new THREE.MeshStandardMaterial({ map: t, transparent: false, alphaTest: .45, roughness: .22, side: THREE.DoubleSide, emissive: '#FFFFFF', emissiveMap: t, emissiveIntensity: .18 }); else { M3_TEIGI.mat.map = t; M3_TEIGI.mat.emissiveMap = t; M3_TEIGI.mat.needsUpdate = true; }
+  if (!M3_TEIGI.mat) M3_TEIGI.mat = new THREE.MeshStandardMaterial({ map: t, transparent: false, alphaTest: .45, alphaToCoverage: true, roughness: .22, side: THREE.DoubleSide, emissive: '#FFFFFF', emissiveMap: t, emissiveIntensity: .18 }); else { M3_TEIGI.mat.map = t; M3_TEIGI.mat.emissiveMap = t; M3_TEIGI.mat.needsUpdate = true; }
   return M3_TEIGI.mat;
 }
 function m3_teigi(gr = 60){

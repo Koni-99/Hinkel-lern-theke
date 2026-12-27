@@ -208,7 +208,7 @@ SPIELE.chaos = {
       const o = this.oefen[i]; if (!o || (this.kaputt && this.kaputt.i === i)) continue;
       o.t += dt * v * (this.gem && o.t > o.f[2] - .2 ? .25 : 1); o.ein = Math.min(1, o.ein + dt * 4);
       const r = this.ofenRect(i), gut = o.t >= o.f[0], weg = o.t > o.f[3];
-      if (gut && this.dampf.length < (ohneBewegung ? 8 : 34) && Math.random() < dt * (weg ? 12 : 6)) this.dampf.push({ x: r.x + r.w / 2 + zufall(-22, 22), y: r.y + 20, t: 0, l: zufall(.9, 1.5), v: zufall(20, 34), r: zufall(5, 10), w: Math.random() * 6, f: weg ? '70,64,60' : '255,250,240' });
+      if (gut && this.dampf.length < (ohneBewegung ? 8 : 34) && Math.random() < dt * (weg ? 12 : 6)) this.dampf.push({ x: r.x + r.w / 2 + zufall(-22, 22), y: r.y - 5, t: 0, l: zufall(.9, 1.5), v: zufall(20, 34), r: zufall(5, 10), w: Math.random() * 6, f: weg ? '70,64,60' : '255,250,240' });
       if (this.helfer > 0 && o.t >= (o.f[1] + o.f[2]) / 2 && !weg) { this.helferZu = i; this.raus(i); }
       else if (this.helfer > 0 && weg) this.raus(i);
     }
@@ -349,11 +349,11 @@ SPIELE.chaos = {
     if (this.kombo > 1) { const a = klemm(this.komboT / this.komboLang(), 0, 1); rr(300, 447, 46, 24, 12); x.fillStyle = '#C24A1E'; x.fill(); x.save(); rr(300, 447, 46, 24, 12); x.clip(); x.fillStyle = '#F2A516'; x.fillRect(300, 447, 46 * a, 24); x.restore(); text('× ' + this.kombo, 323, 459.5, { gr: 14, farbe: '#FFFFFF' }); }
   },
   bannerMalen(){
-    const n = this.neu, t = this.bannerN - this.banner, a = Math.min(1, this.banner * 3, t * 5), s = ease.feder(Math.min(1, t * 3)), h = n ? 92 : 58;
-    x.save(); x.globalAlpha = Math.max(0, a); x.translate(W / 2, 254); x.scale(s, s); const w = n ? 268 : 206;
+    const n = this.neu, t = this.bannerN - this.banner, a = Math.min(1, this.banner * 3, t * 5), s = ease.feder(Math.min(1, t * 3)), h = n ? 92 : 36;
+    x.save(); x.globalAlpha = Math.max(0, a); x.translate(W / 2, n ? 254 : 174); x.scale(s, s); const w = n ? 268 : 206;
     x.fillStyle = 'rgba(0,0,0,.35)'; rr(-w / 2, -h / 2 + 4, w, h, 18); x.fill(); rr(-w / 2, -h / 2, w, h, 18); x.fillStyle = linear(0, -h / 2, 0, h / 2, [[0, '#5E3B22'], [1, '#371E0E']]); x.fill(); x.strokeStyle = '#FFC72C'; x.lineWidth = 2; x.stroke();
     if (n) { const s0 = n.s ?? { 1: 1, 3: 0, 2: 2, 4: 3 }[n.b]; x.fillStyle = 'rgba(255,225,150,.16)'; x.beginPath(); x.arc(-w / 2 + 46, -14, 31, 0, 7); x.fill(); ch_ware(s0, n.b || 0, -w / 2 + 46, -14, .86, 1, { schat: false }); text(`Tag ${this.tag}`, 34, -29, { gr: 13, farbe: '#FFE9C8', art: '700', schat: false }); text(n.titel, 34, -9, { gr: n.titel.length > 13 ? 17 : 20, farbe: '#FFE08A', schrift: 'Fraunces' }); n.z.forEach((q, i) => text(q, 0, 18 + i * 15, { gr: 11.5, farbe: '#F9EBD0', art: '700', schat: false })); }
-    else { text(`Tag ${this.tag}`, 0, -8, { gr: 23, farbe: '#FFE08A', schrift: 'Fraunces' }); text(this.tag === 1 ? 'Gleich kommt der erste Kunde' : 'Heute kommen noch mehr Kunden', 0, 15, { gr: 11.5, farbe: '#F9EBD0', art: '700', schat: false }); }
+    else { text(`Tag ${this.tag}`, 0, -6, { gr: 16, farbe: '#FFE08A', schrift: 'Fraunces' }); text(this.tag === 1 ? 'Gleich kommt der erste Kunde' : 'Heute kommen noch mehr Kunden', 0, 10, { gr: 10.5, farbe: '#F9EBD0', art: '700', schat: false }); }
     x.restore();
   },
   ofenMalen(i, o, zeit, L){
@@ -400,8 +400,8 @@ SPIELE.chaos = {
     if (this.kaputt && !this.gelernt.kaputt) { this.pfeil(mitte(this.kaputt.i), CH_OFEN_Y + 38, zeit); this.tippText = 'Der Ofen spinnt: 3-mal draufklopfen'; return; }
     if (this.tag === 1 && this.serviert < 3) {
       const fertig = this.oefen.findIndex((o) => o && o.t >= o.f[0]), frei = this.oefen.findIndex((o) => !o), d = L.erste;
-      if (fertig >= 0) { const o = this.oefen[fertig]; this.tippText = o.t < o.f[1] ? 'Grün ist gut, Gelb ist perfekt!' : 'Jetzt den Ofen antippen'; this.pfeil(mitte(fertig), CH_OFEN_Y + 46, zeit); }
-      else if (this.hand && frei >= 0) { this.tippText = 'Jetzt einen freien Ofen antippen'; this.pfeil(mitte(frei), CH_OFEN_Y + 46, zeit); }
+      if (fertig >= 0) { const o = this.oefen[fertig]; this.tippText = o.t < o.f[1] ? 'Grün ist gut, Gelb ist perfekt!' : 'Jetzt den Ofen antippen'; this.pfeil(mitte(fertig), CH_OFEN_Y - 17, zeit); }
+      else if (this.hand && frei >= 0) { this.tippText = 'Jetzt einen freien Ofen antippen'; this.pfeil(mitte(frei), CH_OFEN_Y - 17, zeit); }
       else if (d && frei >= 0) { this.tippText = `Tippe die Kiste „${CH_SORTEN[d.s].n}“ an`; this.pfeil(ch_kisteX(d.s) + ch_kisteW() / 2, CH_KISTE_Y - 8, zeit); }
       else if (this.oefen.some(Boolean)) this.tippText = 'Warte, bis der Zeiger im Gelben ist';
       return;

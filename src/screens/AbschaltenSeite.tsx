@@ -81,6 +81,7 @@ export function AbschaltenSeite({ progress, userKey, fragen, onRekord, onBack, a
 @media (min-width:700px){.lt-abschalten-rahmen{width:min(100%, 660px, calc((100dvh - 120px) * .75))}}
 .lt-abschalten-rahmen.gross{position:fixed;z-index:1201;left:50%;top:50%;transform:translate(-50%,-50%);width:min(100vw, calc(100dvh * .75), 760px);min-width:0;margin:0;border-radius:16px;box-shadow:0 0 0 3px #3A2010}
 @media (max-aspect-ratio:3/4){.lt-abschalten-rahmen.gross{aspect-ratio:auto;height:min(100dvh, calc(min(100vw, 760px) * 2.3));border-radius:0;box-shadow:none}}
+@media (min-aspect-ratio:301/400){.lt-abschalten-rahmen.gross{aspect-ratio:auto;width:100vw;height:100dvh;border-radius:0;box-shadow:none}}
 .lt-abschalten-dunkel{position:fixed;inset:0;z-index:1200;background:#1A0F08}
 .lt-abschalten-umschalter{display:inline-flex;gap:4px;padding:4px;border-radius:999px;background:rgba(75,42,20,.08);align-self:flex-start}
 .lt-abschalten-umschalter button{min-height:36px;padding:0 14px;border-radius:999px;border:none;background:transparent;font-weight:700;font-size:14px;cursor:pointer;color:inherit}

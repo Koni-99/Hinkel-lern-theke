@@ -18,7 +18,10 @@ function flussPruefen(ms){
   if (m < 27 || gleichmaessig) return; // gleichmäßig 30 Bilder: das Handy spart Strom, es ruckelt nicht (Version 301)
   if (D3.an) { d3_langsamer(); return; } if (FEIN < .6 || c.width / feld.clientWidth < 1.05) return; FEIN = FEIN > .9 ? .75 : .55; groesse();
 }
-function groesse(){ const dpr = Math.min(2.5, devicePixelRatio || 1) * FEIN; c.width = Math.round(feld.clientWidth * dpr); c.height = Math.round(feld.clientHeight * dpr); SKAL = c.width / W;
+/** Breite Bildschirme (Tablet quer, Computer): links und rechts das Spielbild groß und verschwommen statt schwarz (Version 304) */
+const umfeld = document.getElementById('umfeld'), umfeldX = umfeld.getContext('2d'); let umfeldN = 0;
+function umfeldBild(q){ if (!document.body.classList.contains('breit') || !q.width || umfeldN++ % 8) return; umfeldX.globalAlpha = umfeldN < 9 ? 1 : .35; umfeldX.drawImage(q, 0, 0, umfeld.width, umfeld.height); }
+function groesse(){ const breit = innerWidth > innerHeight * .8; if (breit !== document.body.classList.contains('breit')) { document.body.classList.toggle('breit', breit); umfeldN = 0; } const dpr = Math.min(2.5, devicePixelRatio || 1) * FEIN; c.width = Math.round(feld.clientWidth * dpr); c.height = Math.round(feld.clientHeight * dpr); SKAL = c.width / W;
   FELD_PX = Math.min(c.height, Math.round(H * SKAL)); const mehr = Math.max(0, c.height - FELD_PX) / SKAL; OBEN = mehr < 3 ? 0 : Math.round(mehr * .46); UNTEN = mehr < 3 ? 0 : mehr - OBEN;
   x.setTransform(SKAL, 0, 0, FELD_PX / H, 0, OBEN * SKAL); x.imageSmoothingQuality = 'high'; RAND_BILD = {}; d3_groesse();
   feld.style.setProperty('--oben', `${OBEN * feld.clientWidth / W}px`); feld.style.setProperty('--unten', `${UNTEN * feld.clientWidth / W}px`); }
@@ -148,6 +151,7 @@ function teilchen(px, py, { n = 14, farben = ['#FFC72C', '#FFF1B8', '#E0A526'], 
 }
 function mehlWolke(px, py, n = 10){ teilchen(px, py, { n, farben: ['rgba(255,250,240,.9)', 'rgba(255,245,225,.7)'], tempo: 60, groesse: [4, 10], schwer: -30, leben: [.5, 1.1] }); }
 function schwebText(t, px, py, farbe = F.gruen, gr = 20){
+  gr *= (spiel && spiel.textKlein) || 1;
   // nicht aufeinander: neuer Text rückt über (oder unter) frische Texte in der Nähe (Version 299)
   const breit = (q, g) => q.length * g * .29, hoch = (s) => s.y - ease.aus(s.z) * 40, frei = (y) => !FX.texte.some((s) => s.z < .6 && Math.abs(s.x - px) < breit(s.t, s.gr) + breit(t, gr) && Math.abs(hoch(s) - y) < (s.gr + gr) * .56);
   if (!frei(py)) for (let d = 8; d <= 130; d += 8) { if (py - d > 60 && frei(py - d)) { py -= d; break; } if (py + d < 400 && frei(py + d)) { py += d; break; } }
@@ -295,13 +299,16 @@ function zielTick(p){
     }
   }
 }
+let zielSicht = { name: '', ab: 0 };
 function zielMalen(){
-  if (!laeuft || rundeGemuetlich || !spiel.aktuellePunkte) return;
-  const z = naechstesZiel(spiel.aktuellePunkte()); if (!z) return;
+  if (!laeuft || rundeGemuetlich || !spiel.aktuellePunkte || spiel.banner > 0) return;
+  const p = spiel.aktuellePunkte(), z = naechstesZiel(p); if (!z) return;
+  // Version 304: nur kurz zeigen, und wieder, wenn es knapp wird
+  if (zielSicht.name !== z.name || spielZeit < zielSicht.ab) zielSicht = { name: z.name, ab: spielZeit }; const da = spielZeit - zielSicht.ab, sicht = p > z.punkte * .85 ? 1 : klemm((4 - da) * 2, 0, 1); if (!sicht) return;
   const t = `Als Nächstes: ${z.name} ${z.punkte.toLocaleString('de-DE')}`;
   x.font = '700 11.5px "Plus Jakarta Sans", system-ui, sans-serif'; const w = x.measureText(t).width + 18;
-  x.globalAlpha = .9; rr(W / 2 - w / 2, 46, w, 20, 10); x.fillStyle = 'rgba(43,23,10,.62)'; x.fill(); x.globalAlpha = 1;
-  x.fillStyle = '#FFE9B0'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, W / 2, 56.5);
+  const zy = spiel.zielY || 46; x.globalAlpha = .9 * sicht; rr(W / 2 - w / 2, zy, w, 20, 10); x.fillStyle = 'rgba(43,23,10,.62)'; x.fill(); x.globalAlpha = sicht;
+  x.fillStyle = '#FFE9B0'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, W / 2, zy + 10.5); x.globalAlpha = 1;
 }
 
 // ── Schleife, Start, Ende ──
@@ -317,7 +324,7 @@ function schleife(t){
   if (laeuft && !frageOffen && !pausiert && !kartenOffen) { spielZeit += dt; spiel.tick(dt * sanftFaktor()); if (laeuft) zieleTick(dt); if (laeuft && spiel.aktuellePunkte) zielTick(spiel.aktuellePunkte()); }
   if (!frageOffen && !pausiert) fxTick(dt);
   x.save(); if (FX.wackel > 0 && !pausiert) x.translate(zufall(-FX.wackel, FX.wackel), zufall(-FX.wackel, FX.wackel));
-  GEBACKEN = false; if (d3_malen(t / 1000, dt)) { /* Version 300: echtes 3D, darüber nur Anzeigen */ } else { if (OBEN) spiel.rand?.(t / 1000); spiel.malen(t / 1000); } if (GEBACKEN && OBEN) { RAND_BILD = {}; spiel.rand?.(t / 1000); spiel.malen(t / 1000); } fxMalen(); zielMalen(); x.restore(); if (kartenOffen) kartenMalen(t / 1000);
+  GEBACKEN = false; if (d3_malen(t / 1000, dt)) { /* Version 300: echtes 3D, darüber nur Anzeigen */ } else { if (OBEN) spiel.rand?.(t / 1000); spiel.malen(t / 1000); umfeldBild(c); } if (GEBACKEN && OBEN) { RAND_BILD = {}; spiel.rand?.(t / 1000); spiel.malen(t / 1000); } fxMalen(); zielMalen(); x.restore(); if (kartenOffen) kartenMalen(t / 1000);
   pauseKnopf.hidden = !laeuft || frageOffen || pausiert; pauseBild = pausiert ? c.width * 10000 + c.height : 0;
   requestAnimationFrame(schleife);
 }

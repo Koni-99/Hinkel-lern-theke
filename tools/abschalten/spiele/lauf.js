@@ -694,6 +694,7 @@ function lauf_hindernis(h, t){
 }
 
 SPIELE.lauf = {
+  textKlein: .78, // Texte über der Bahn klein halten, damit man sieht, was kommt (Version 304)
   key: 'lauf', name: 'Teigi-Lauf', kurz: 'Springen',
   anleitung: 'Tippen: springen (länger drücken: höher). Nach unten wischen: ducken. Sammle Körner, bis der Balken voll ist, dann kommt der Teigi-Rausch.',
   start(){
@@ -1120,8 +1121,8 @@ SPIELE.lauf = {
     // Vor dem Start: Hinweis
     if (laeuft && this.tot < 0 && this.zeit < 3.5) {
       const a = Math.min(1, (3.5 - this.zeit) * 2) * (.8 + Math.sin(t * 5) * .2);
-      x.globalAlpha = a; rr(118, 300, 160, 34, 17); x.fillStyle = 'rgba(43,23,10,.72)'; x.fill();
-      text('Tippen = Springen', 198, 317, { gr: 14, farbe: '#FFE7A0', art: '800', schat: false }); x.globalAlpha = 1;
+      x.globalAlpha = a; rr(110, 138, 140, 26, 13); x.fillStyle = 'rgba(43,23,10,.72)'; x.fill();
+      text('Tippen = Springen', 180, 151.5, { gr: 12.5, farbe: '#FFE7A0', art: '800', schat: false }); x.globalAlpha = 1;
     }
   },
 
@@ -1145,7 +1146,7 @@ SPIELE.lauf = {
     x.strokeStyle = '#FFE7A0'; x.lineWidth = 3.4; x.lineCap = 'round'; x.lineJoin = 'round'; x.beginPath(); x.moveTo(k.x, k.y - 10); x.lineTo(k.x, k.y + 6); x.moveTo(k.x - 7, k.y); x.lineTo(k.x, k.y + 7); x.lineTo(k.x + 7, k.y); x.moveTo(k.x - 9, k.y + 12); x.lineTo(k.x + 9, k.y + 12); x.stroke();
     // Hinweis beim ersten hängenden Hindernis, bis es einmal geklappt hat
     const h = this.hind.find((q) => q.haengt && !q.vorbei && q.x < W + 20);
-    if (h && !lauf_duckKann()) { rr(84, 186, 214, 40, 20); x.fillStyle = 'rgba(43,23,10,.86)'; x.fill(); text('Ducken: nach unten wischen', 191, 200, { gr: 14, farbe: '#FFE7A0', schat: false }); text('oder den Pfeil unten links drücken', 191, 215, { gr: 10.5, farbe: '#FFF6E4', art: '700', schat: false }); }
+    if (h && !lauf_duckKann()) { rr(86, 136, 188, 32, 14); x.fillStyle = 'rgba(43,23,10,.8)'; x.fill(); text('Ducken: nach unten wischen', 180, 147, { gr: 12, farbe: '#FFE7A0', schat: false }); text('oder den Pfeil unten links drücken', 180, 160, { gr: 9.5, farbe: '#FFF6E4', art: '700', schat: false }); }
   },
 
   // Für das Prüfskript: springen, wenn ein Hindernis passend nah ist
