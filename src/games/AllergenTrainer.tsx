@@ -179,7 +179,7 @@ export function AllergenTrainerView({ images, onSaveScore, onFinished, onLearn, 
             celebrate={right >= 8}
             stars={starsFor(rounds.length ? right / rounds.length : 0)}
           againLabel="Nochmal trainieren"
-            onAgain={start}
+            onAgain={() => start()}
           />
           <div style={{ ...cardStyle, fontSize: '16px', color: TH.muted, lineHeight: 1.5 }}>
             Hinweis: Die Angaben stammen aus unserem Online-Shop. Spuren (z. B. Gluten im Buchweizenbrot) stehen nicht immer dabei, bei Allergien immer die vollständige Zutatenliste prüfen.

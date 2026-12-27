@@ -4,17 +4,20 @@
 // Ohne WebGL, ohne Grafikchip oder wenn es ruckelt, läuft die gemalte 2D-Fassung weiter.
 const DREI = {};
 const D3 = { da: false, an: false, r: null, cv: null, fein: 1, schatten: true, env: null, versuch: false, biegen: { value: null }, tiefe: { value: 250 } };
-const d3_wunsch = () => { try { return localStorage.getItem('lt_ab_3d') || ''; } catch { return ''; } };
-function d3_setzen(v){ try { localStorage.setItem('lt_ab_3d', v); } catch {} D3.an = D3.da && v !== 'aus' && v !== 'lahm'; if (D3.cv) D3.cv.style.display = D3.an ? '' : 'none'; D3.fein = 1; D3.schatten = true; for (const k of Object.keys(DREI)) if (DREI[k].w) DREI[k].w.sonne.castShadow = true; groesse(); if (!D3.da && v !== 'aus' && v !== 'lahm') d3_laden(); }
+/** „lahm“ gilt nur für den Tag, danach bekommt das Handy eine neue Chance (Version 301) */
+const d3_wunsch = () => { try { const v = localStorage.getItem('lt_ab_3d') || ''; return v.startsWith('lahm') ? (v === 'lahm ' + tagKey() ? 'lahm' : '') : v; } catch { return ''; } };
+function d3_setzen(v){ try { localStorage.setItem('lt_ab_3d', v === 'lahm' ? 'lahm ' + tagKey() : v); } catch {} D3.an = D3.da && v !== 'aus' && v !== 'lahm'; if (D3.cv) D3.cv.style.display = D3.an ? '' : 'none'; D3.fein = 1; D3.schatten = true; for (const k of Object.keys(DREI)) if (DREI[k].w) DREI[k].w.sonne.castShadow = true; groesse(); if (!D3.da && v !== 'aus' && v !== 'lahm') d3_laden(); }
 /** Schalter „3D-Grafik“ auf der Startkarte: nur, wenn das Gerät 3D kann (oder es hier ausgeschaltet wurde) */
 function d3_schalter(){
   document.querySelector('.schalter-3d')?.remove(); const vor = ueber.querySelector('.schalter'); if (!vor || !ueber.classList.contains('start') || !(D3.da || ['aus', 'lahm'].includes(d3_wunsch()))) return;
-  const b = document.createElement('button'); b.type = 'button'; b.className = 'schalter schalter-3d'; b.setAttribute('aria-pressed', String(D3.an)); b.innerHTML = '<span class="spur"></span><span>3D-Grafik<small>Ohne 3D braucht das Spiel weniger Akku.</small></span>'; vor.after(b);
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'schalter schalter-3d'; b.setAttribute('aria-pressed', String(D3.an)); b.innerHTML = `<span class="spur"></span><span>3D-Grafik<small>${d3_wunsch() === 'lahm' ? 'Hat heute geruckelt, darum einfacher. Hier wieder an.' : 'Ohne 3D braucht das Spiel weniger Akku.'}</small></span>`; vor.after(b);
   b.addEventListener('click', () => { const an = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(an)); d3_setzen(an ? 'an' : 'aus'); });
 }
+function d3_hinweis(an){ feld.classList.toggle('laedt-3d', an); }
 function d3_laden(){
-  if (D3.versuch || d3_wunsch() === 'aus' || d3_wunsch() === 'lahm') return; D3.versuch = true;
-  const s = document.createElement('script'); s.src = 'drei.js'; s.onload = () => { try { d3_start(); } catch (e) { console.warn('3D geht nicht:', e.message); D3.da = D3.an = false; } }; document.head.appendChild(s);
+  if (D3.versuch || d3_wunsch() === 'aus' || d3_wunsch() === 'lahm') return; D3.versuch = true; d3_hinweis(true);
+  // Version 301: erst den Hinweis zeigen, dann bauen (das kann auf älteren Handys kurz dauern)
+  const s = document.createElement('script'); s.src = 'drei.js'; s.onerror = () => d3_hinweis(false); s.onload = () => requestAnimationFrame(() => setTimeout(() => { try { d3_start(); } catch (e) { console.warn('3D geht nicht:', e.message); D3.da = D3.an = false; } requestAnimationFrame(() => setTimeout(() => d3_hinweis(false), 0)); }, 0)); document.head.appendChild(s);
 }
 function d3_start(){
   const cv = document.createElement('canvas'); cv.id = 'g3'; cv.setAttribute('aria-hidden', 'true');

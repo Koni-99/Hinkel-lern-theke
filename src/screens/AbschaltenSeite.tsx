@@ -40,6 +40,11 @@ export function AbschaltenSeite({ progress, userKey, fragen, onRekord, onBack, a
   const [okIds, setOkIds] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(okKey) || '[]'); } catch { return []; } });
   const geschlagen = meineGeschlagenen(progress, userKey).filter((g) => !okIds.includes(g.id)).slice(0, 3);
   const erledigt = (g: Geschlagen) => { const n = [...okIds, g.id].slice(-200); setOkIds(n); try { localStorage.setItem(okKey, JSON.stringify(n)); } catch { /* egal */ } };
+  // Version 301: Spielwechsel ohne neuen Eintrag im Verlauf, sonst brauchte die Zurück-Taste mehrere Anläufe
+  const [startAdresse] = useState(() => `${BASIS}abschalten/index.html#${key}`);
+  const zeigeSpiel = (k: string) => { try { const w = rahmen.current?.contentWindow; if (w && w.location.pathname.includes('abschalten') && w.location.hash !== `#${k}`) w.location.replace(`${w.location.pathname}#${k}`); } catch { /* lädt noch */ } };
+  const keyRef = useRef(key); keyRef.current = key;
+  useEffect(() => { zeigeSpiel(key); }, [key]);
   useEffect(() => { try { sessionStorage.setItem(MERKER, key); } catch { /* egal */ } }, [key]);
   // Spielfeld ganz ins Bild holen (am Handy liegt sonst die Leiste unten darüber)
   useEffect(() => { const t = window.setTimeout(() => rahmen.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 350); return () => window.clearTimeout(t); }, [key]);
@@ -50,6 +55,7 @@ export function AbschaltenSeite({ progress, userKey, fragen, onRekord, onBack, a
       if (e.origin !== location.origin || e.source !== rahmen.current?.contentWindow) return;
       const d: any = e.data || {};
       if (d.typ === 'lt-abschalten-bereit') rahmen.current?.contentWindow?.postMessage({ typ: 'lt-abschalten-daten', ...daten.current, teigiSvg: teigiSvg(), teigiSkala: 146 / 116 }, location.origin);
+      if (d.typ === 'lt-abschalten-bereit') zeigeSpiel(keyRef.current); // beim Laden schon ein anderes Spiel gewählt
       if (d.typ === 'lt-abschalten-ende' && abschaltenSpiel(d.key)) onRekordRef.current(d.key, Number(d.punkte) || 0);
       if (d.typ === 'lt-abschalten-gold' && abschaltenSpiel(d.key)) aktionenRef.current?.onGold(d.key);
       if (d.typ === 'lt-abschalten-aufgabe' && typeof d.tag === 'string' && typeof d.id === 'string') aktionenRef.current?.onAufgabe(d.tag, d.id);
@@ -104,7 +110,7 @@ export function AbschaltenSeite({ progress, userKey, fragen, onRekord, onBack, a
         </div>
       ))}
       {gross && <div className="lt-abschalten-dunkel" aria-hidden="true" />}
-      <iframe ref={rahmen} className={`lt-abschalten-rahmen${gross ? ' gross' : ''}`} title={spiel.titel} src={`${BASIS}abschalten/index.html#${key}`} />
+      <iframe ref={rahmen} className={`lt-abschalten-rahmen${gross ? ' gross' : ''}`} title={spiel.titel} src={startAdresse} />
       {fordern && (
         <div className="lt-overlay" onClick={() => setFordern(null)} style={{ position: 'fixed', inset: 0, zIndex: 120, backgroundColor: 'rgba(43,23,10,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
           <div className="lt-dialog lt-pop-in lt-fordern" role="dialog" aria-modal="true" aria-label="Kollegen herausfordern" onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: '420px', maxHeight: '88vh', overflowY: 'auto', backgroundColor: dc('#FFFBF2'), borderRadius: '24px', padding: '20px 18px', display: 'flex', flexDirection: 'column', gap: '12px', color: TH.ink }}>

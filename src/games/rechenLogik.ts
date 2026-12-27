@@ -51,9 +51,9 @@ export function neueAufgabe(art: RechenArt, r: () => number = Math.random): Aufg
   if (art === 'mwst') {
     const a = zufall(alle.filter((x) => x.cent >= 150), r);
     const vorOrt = r() < 0.3;
-    const satz = vorOrt ? 19 : 7;
+    const satz = 7; // seit 1.1.2026 auch für Speisen vor Ort
     const steuer = a.cent - Math.round((a.cent * 100) / (100 + satz));
-    return { art, titel: ART_NAME[art], text: `${a.name} kostet ${euro(a.cent)}${vorOrt ? ' und wird im Café vor Ort gegessen (19 %)' : ' zum Mitnehmen (7 %)'}. Wie viel Mehrwertsteuer steckt im Preis? (auf den Cent gerundet)`, cent: steuer,
+    return { art, titel: ART_NAME[art], text: `${a.name} kostet ${euro(a.cent)}${vorOrt ? ' und wird im Café vor Ort gegessen (Speisen: 7 %)' : ' zum Mitnehmen (7 %)'}. Wie viel Mehrwertsteuer steckt im Preis? (auf den Cent gerundet)`, cent: steuer,
       weg: [`Netto = ${euro(a.cent)} : ${(1 + satz / 100).toFixed(2).replace('.', ',')}`, `= ${euro(a.cent - steuer)}`, `Steuer = ${euro(a.cent)} − ${euro(a.cent - steuer)} = ${euro(steuer)}`] };
   }
   // Dreisatz: Brötchen, Stückpreis

@@ -37,7 +37,14 @@ export function Buehne() {
     const roll = () => { if (ruhig() || window.matchMedia('(hover: hover)').matches) return; zy = Math.min(1, window.scrollY / 220); plan(); };
     window.addEventListener('pointermove', maus, { passive: true });
     window.addEventListener('scroll', roll, { passive: true });
-    return () => { window.removeEventListener('pointermove', maus); window.removeEventListener('scroll', roll); if (bild) cancelAnimationFrame(bild); };
+    // Ähren und Staub bewegen sich nur, solange man den Kopf sieht, und höchstens 12 Sekunden nach dem letzten Tippen (Version 301)
+    let sichtbar = true, uhr = 0;
+    const stand = (an: boolean) => ref.current?.classList.toggle('lt-ruht', !an);
+    const wach = () => { stand(sichtbar); window.clearTimeout(uhr); uhr = window.setTimeout(() => stand(false), 12000); };
+    const io = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver((l) => { sichtbar = l[l.length - 1].isIntersecting; if (sichtbar) wach(); else stand(false); });
+    io?.observe(kopf); wach();
+    window.addEventListener('pointerdown', wach, { passive: true });
+    return () => { io?.disconnect(); window.clearTimeout(uhr); window.removeEventListener('pointerdown', wach); window.removeEventListener('pointermove', maus); window.removeEventListener('scroll', roll); if (bild) cancelAnimationFrame(bild); };
   }, []);
   return (
     <div ref={ref} className="lt-buehne" aria-hidden="true">

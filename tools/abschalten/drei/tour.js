@@ -64,7 +64,7 @@ function t3_fluegel(){ const B = new Bau(true); B.platte([[0, -7], [26, -3], [22
 
 DREI.tour = {
   bauen(){
-    const w = this.w = d3_welt({ sonne: [-260, 520, 330], kraft: 3, hemi: 1.25, himmel: '#EAF4FF', boden: '#A08A6C', schatten: 430, karte: 2048, umgebung: .45, nebel: ['#DDEBF0', 1500, 2900] }); w.sonne.target.position.set(0, -330, -260);
+    const w = this.w = d3_welt({ sonne: [-260, 520, 330], kraft: 3, hemi: 1.25, himmel: '#EAF4FF', boden: '#A08A6C', schatten: 430, karte: 1536, umgebung: .45, nebel: ['#DDEBF0', 1500, 2900] }); w.sonne.target.position.set(0, -330, -260);
     this.g = new THREE.Group(); w.szene.add(this.g); this.v = new Vorrat(this.g);
     this.wagen = t3_wagen(); this.sitz = new THREE.Group(); this.sitz.add(this.wagen); this.teigi = m3_teigi(52); this.g.add(this.sitz, this.teigi);
     this.koerner = new Schwarm(this.g, m3_korn(true, 1.35), 220);

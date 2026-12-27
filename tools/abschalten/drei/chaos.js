@@ -73,7 +73,7 @@ function c3_kunde(k){
 DREI.chaos = {
   schl: '', fest: null, leute: new Map(),
   bauen(){
-    const w = this.w = d3_welt({ sonne: [-150, 330, 420], kraft: 2.5, hemi: 1.3, schatten: 360, karte: 2048, umgebung: .5, himmelfarbe: '#A9DAF0' }); w.sonne.target.position.set(180, -210, -20); this.v = new Vorrat(w.szene); this.t = m3_teigi(58); this.t.visible = false; w.szene.add(this.t);
+    const w = this.w = d3_welt({ sonne: [-150, 330, 420], kraft: 2.5, hemi: 1.3, schatten: 360, karte: 1536, umgebung: .5, himmelfarbe: '#A9DAF0' }); w.sonne.target.position.set(180, -210, -20); this.v = new Vorrat(w.szene); this.t = m3_teigi(58); this.t.visible = false; w.szene.add(this.t);
     this.glut = Array.from({ length: 4 }, () => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, map: d3_textur(64, 64, (g) => { const v = g.createRadialGradient(32, 64, 2, 32, 60, 60); v.addColorStop(0, '#FFE08A'); v.addColorStop(.45, '#F58A2A'); v.addColorStop(1, '#6A2208'); g.fillStyle = v; g.fillRect(0, 0, 64, 64); }) })); m.material.toneMapped = false; w.szene.add(m); return m; }); this.schein = Array.from({ length: 4 }, () => { const s = d3_schein('#FF9A3C'); w.szene.add(s); return s; }); this.f1 = new THREE.Color(); this.f2 = new THREE.Color();
   },
   bild(s, t){

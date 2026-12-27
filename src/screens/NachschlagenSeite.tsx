@@ -10,7 +10,7 @@ import { SHOP_PRODUCTS } from '../daten/shopProducts';
 import { kleinesFoto } from '../daten/fotos';
 import { productImageKey, ProductImages } from '../ui/basis';
 import { SprachKnopf } from '../ui/sprachKnopf';
-import { suchNorm } from '../hilfen/suche';
+import { suchNorm, allergenFrage, ALLERGEN_HINWEIS } from '../hilfen/suche';
 import { zuletztLesen } from '../hilfen/steckbriefExtras';
 import { getProductEmoji } from '../components/karteikarten/daten';
 
@@ -39,9 +39,14 @@ export function NachschlagenSeite({ openSeasons, setOpenSeasons, setActiveTab, s
   const reiterDa = REITER.filter((r) => r === 'Alles' || produkte.some((p) => p.group === r));
   const zuletzt = useMemo(() => zuletztLesen(), []);
   const q = suchNorm(suche);
+  // Version 301: nach Allergenen suchen. „ohne Milch“ zeigt bewusst keine Produkte, sondern den Hinweis auf den Steckbrief
+  const allergen = allergenFrage(suche);
+  const enthaelt = (p: { allergens: string[] }) => !!allergen && p.allergens.some((a) => allergen.art.test(a));
   const gefiltert = produkte.filter((p) => {
+    if (allergen?.ohne) return false;
     if (reiter !== 'Alles' && p.group !== reiter) return false;
     if (!q) return true;
+    if (allergen) return enthaelt(p);
     const text = suchNorm([p.name, ...(p.aliases || []), p.group, p.shortIngredients, p.vegan ? 'vegan' : ''].join(' '));
     return q.split(' ').every((w) => text.includes(w));
   });
@@ -89,9 +94,14 @@ export function NachschlagenSeite({ openSeasons, setOpenSeasons, setActiveTab, s
         })}
       </div>
 
-      {liste.length === 0 ? (
+      {allergen?.ohne ? (
+        <div className="lt-allergen-hinweis" style={{ padding: '18px', borderRadius: '20px', backgroundColor: dc('#FFF5DC'), fontSize: '17px', lineHeight: 1.45 }}>
+          <strong>Ohne {allergen.name}?</strong> {ALLERGEN_HINWEIS}
+          <button onClick={() => setSuche(allergen.name)} className="lt-papier" style={{ display: 'block', marginTop: '10px', minHeight: '46px', padding: '0 16px', borderRadius: '14px', border: 'none', backgroundColor: '#3A1F0E', color: '#FFC72C', fontSize: '16px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>Zeigen, was {allergen.name} enthält</button>
+        </div>
+      ) : liste.length === 0 ? (
         <div style={{ padding: '18px', borderRadius: '20px', backgroundColor: dc('#FFF5DC'), fontSize: '17px', lineHeight: 1.45 }}>
-          Dazu gibt es kein Produkt. Probier ein anderes Wort, zum Beispiel einen Teil vom Namen.
+          Dazu gibt es kein Produkt. Probier ein anderes Wort, zum Beispiel einen Teil vom Namen. Die Lupe ganz oben sucht auch in Quizfragen und Hilfe.
           <button onClick={() => setActiveTab('kundenfragen')} className="lt-papier" style={{ display: 'block', marginTop: '10px', minHeight: '46px', padding: '0 16px', borderRadius: '14px', border: 'none', backgroundColor: '#3A1F0E', color: '#FFC72C', fontSize: '16px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>Den Ausbilder fragen</button>
         </div>
       ) : (
@@ -105,6 +115,7 @@ export function NachschlagenSeite({ openSeasons, setOpenSeasons, setActiveTab, s
                   : <span aria-hidden="true" style={{ width: '100%', aspectRatio: '1 / 1', borderRadius: '16px', backgroundColor: dc('#FFF3CF'), display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '42px' }}>{getProductEmoji(p.name, p.group)}</span>}
                 {p.price && <span className="lt-preisschild lt-papier" style={{ position: 'absolute', top: '6px', right: '-4px', padding: '4px 8px 4px 15px', backgroundColor: '#FFFCF5', color: '#2B170A', fontFamily: DISPLAY, fontWeight: 800, fontSize: '14px', clipPath: 'polygon(10px 0,100% 0,100% 100%,10px 100%,0 50%)', borderRadius: '0 7px 7px 0', boxShadow: '0 3px 6px rgba(0,0,0,.3)', transform: 'rotate(5deg)' }}>{preisKurz(p.price)}</span>}
                 <span style={{ fontSize: '15px', fontWeight: 700, lineHeight: 1.2, hyphens: 'auto', overflowWrap: 'anywhere' }} lang="de">{p.name}</span>
+                {allergen && <span className="lt-enthaelt" style={{ marginTop: '-3px', fontSize: '13px', fontWeight: 700, color: dc('#B23A1E') }}>enthält {allergen.name}</span>}
               </button>
             );
           })}

@@ -9,7 +9,7 @@ import { SHOP_PRODUCTS } from '../../daten/shopProducts';
 import { kleinesFoto } from '../../daten/fotos';
 import { getRightAnswerText } from '../../hilfen/allgemein';
 import { SEITEN } from '../../hilfen/nutzung';
-import { suchen } from '../../hilfen/suche';
+import { suchen, allergenFrage, ALLERGEN_HINWEIS } from '../../hilfen/suche';
 import { SprachKnopf } from '../../ui/sprachKnopf';
 import { useZurueckSchliesst } from '../../hilfen/zurueck';
 
@@ -42,7 +42,8 @@ export function SucheDialog({ fragen, images, hilfe, onClose, onSteckbrief, onSe
 
   const seiten = useMemo(() => Object.entries(SEITEN).filter(([k]) => !OHNE_SEITE.has(k)).map(([k, titel]) => ({ k, titel })), []);
   const s = q.trim();
-  const produkte = s.length >= 2 ? suchen(SHOP_PRODUCTS, s, (p) => `${p.group} ${(p.aliases || []).join(' ')} ${p.shortIngredients} ${p.allergens.join(' ')}`, (p) => p.name, 8) : [];
+  const allergen = allergenFrage(s); // Version 301: bei „ohne Milch“ keine Produkte vorschlagen
+  const produkte = allergen?.ohne ? [] : s.length >= 2 ? suchen(SHOP_PRODUCTS, s, (p) => `${p.group} ${(p.aliases || []).join(' ')} ${p.shortIngredients} ${p.allergens.join(' ')}`, (p) => p.name, 8) : [];
   const quiz = s.length >= 3 ? suchen(fragen.filter((x) => x && x.question), s, (x) => `${(x.options || []).join(' ')} ${x.category || ''} ${x.product || ''}`, (x) => x.question, 8) : [];
   const hilfeFunde = s.length >= 3 ? suchen(hilfeIndex, s, (h) => h.text, (h) => h.titel, 5) : [];
   const seitenFunde = s.length >= 2 ? suchen(seiten, s, () => '', (x) => x.titel, 4) : [];
@@ -68,7 +69,8 @@ export function SucheDialog({ fragen, images, hilfe, onClose, onSteckbrief, onSe
         </div>
         <div style={{ padding: '14px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '18px' }}>
           {s.length < 2 && <div style={{ fontSize: '16px', color: TH.muted, lineHeight: 1.5 }}>Suche nach einem Produkt („Dinkel“, „Mohn“), einer Zutat oder einem Allergen, nach Wissen aus dem Quiz („Sauerteig“) oder nach einer Funktion („Laden“, „Urlaub“). Mit dem Mikrofon kannst du auch sprechen.</div>}
-          {nichts && <div style={{ fontSize: '17px', color: TH.muted }}>Nichts gefunden zu „{s}“.</div>}
+          {allergen?.ohne && <div className="lt-allergen-hinweis" style={{ padding: '14px 16px', borderRadius: '16px', backgroundColor: TH.tintYellow, fontSize: '16px', lineHeight: 1.5 }}><strong>Ohne {allergen.name}?</strong> {ALLERGEN_HINWEIS}</div>}
+          {nichts && !allergen?.ohne && <div style={{ fontSize: '17px', color: TH.muted }}>Nichts gefunden zu „{s}“.</div>}
           {produkte.length > 0 && gruppe('Produkte', produkte.map((p) => {
             const bild = images[productImageKey(p.name)];
             return (

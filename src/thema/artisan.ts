@@ -108,7 +108,10 @@ ${M} .lt-b-staub{background:#FFF8E1;box-shadow:0 0 6px 1px rgba(255,255,255,.9)}
 .lt-b-staub{position:absolute;border-radius:50%;background:#FFF3D0;box-shadow:0 0 8px 1px rgba(253,230,138,.8);animation:ltStaub 8s ease-in-out infinite;bottom:auto}
 .lt-b-staub.lt-b-t1{filter:blur(1px)}
 .lt-b-staub.lt-b-t3{filter:none}
-@keyframes ltStaub{0%,100%{margin-top:0;margin-left:0;opacity:0}20%{opacity:.9}50%{margin-top:-26px;margin-left:10px;opacity:.55}80%{opacity:.85}}
+@keyframes ltStaub{0%,100%{translate:0 0;opacity:0}20%{opacity:.9}50%{translate:10px -26px;opacity:.55}80%{opacity:.85}}
+/* Version 301: Kopf ruht, wenn man ihn nicht sieht oder länger nichts passiert (spart Akku) */
+.lt-buehne.lt-ruht *{animation-play-state:paused !important}
+.lt-b-t1 .lt-b-aehre{animation:none}
 ${B} .lt-hdr-logo{transform:rotateY(calc(var(--px,0) * 10deg)) rotateX(calc(var(--py,0) * -7deg));transition:transform .45s cubic-bezier(.2,.8,.2,1)}
 /* Logo dreht sich beim Antippen: ohne preserve-3d, sonst schneidet der goldene Rahmen das Logo in der Mitte ab */
 ${B} .lt-hdr-logo{isolation:isolate}

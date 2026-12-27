@@ -47,50 +47,51 @@ export const putRemote = async (targetUrl: string, payload: CloudPayload): Promi
 // Wenn zwei Kollegen gleichzeitig speicherten, war die Änderung des einen weg.
 // Pro Person (progress/anna, lastSeen/anna …) wird jetzt einzeln geschrieben.
 const PER_KEY = ['progress', 'lastSeen', 'battles', 'wrongStats', 'tombstones', 'questionEdits', 'productFixes', 'pins'];
-export const buildPatch = (base: any, next: any): Record<string, any> => {
+const same = (a: any, b: any) => JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b);
+const isObj = (v: any) => !!v && typeof v === 'object' && !Array.isArray(v);
+/** Eigener Platz für jeden neuen Eintrag der Bestenliste: So können zwei Leute gleichzeitig speichern (Version 301).
+ *  Nur Ziffern, damit auch ältere App-Versionen den Eintrag lesen. */
+let letzterPlatz = 0;
+const neuerPlatz = () => { letzterPlatz = Math.max(letzterPlatz + 1, Date.now() * 1000 + Math.floor(Math.random() * 1000)); return String(letzterPlatz); };
+/** fein = nur einzelne Felder je Person und einzelne Einträge der Bestenliste schreiben */
+export const buildPatch = (base: any, next: any, fein = false): Record<string, any> => {
   const out: Record<string, any> = {};
-  const same = (a: any, b: any) => JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b);
-  const isObj = (v: any) => !!v && typeof v === 'object' && !Array.isArray(v);
   const keys = new Set([...Object.keys(base || {}), ...Object.keys(next || {})]);
   keys.forEach(k => {
     const a = base ? base[k] : undefined, b = next ? next[k] : undefined;
     if (same(a, b)) return;
+    if (fein && k === 'scores' && Array.isArray(a) && Array.isArray(b)) {
+      const alt = new Map(a.map((x: any) => [scoreKey(x), x]));
+      const neu = b.filter((x: any) => !alt.has(scoreKey(x)));
+      const rest = b.filter((x: any) => alt.has(scoreKey(x)));
+      if (rest.length === a.length && rest.every((x: any) => same(alt.get(scoreKey(x)), x))) { neu.forEach((x: any) => { out[`scores/${neuerPlatz()}`] = x; }); return; }
+    }
     if (PER_KEY.includes(k) && isObj(a) && isObj(b)) {
-      new Set([...Object.keys(a), ...Object.keys(b)]).forEach(ck => { if (!same(a[ck], b[ck])) out[`${k}/${ck}`] = b[ck] === undefined ? null : b[ck]; });
+      new Set([...Object.keys(a), ...Object.keys(b)]).forEach(ck => {
+        const x = a[ck], y = b[ck];
+        if (same(x, y)) return;
+        if (fein && k === 'progress' && isObj(x) && isObj(y)) new Set([...Object.keys(x), ...Object.keys(y)]).forEach(f => { if (!same(x[f], y[f])) out[`${k}/${ck}/${f}`] = y[f] === undefined ? null : y[f]; });
+        else out[`${k}/${ck}`] = y === undefined ? null : y;
+      });
     } else out[k] = b === undefined ? null : b;
   });
   return out;
 };
 
-export const patchRemote = async (targetUrl: string, base: CloudPayload, next: CloudPayload): Promise<boolean> => {
-  const fullPatch = buildPatch(base, next);
-  // Mitarbeiter schreiben keine Ausbilder-Bereiche (die Datenbankregeln würden sonst die ganze Änderung ablehnen)
-  const patch = hasAdminSession() ? fullPatch : stripAdminOnly(fullPatch);
-  if (Object.keys(patch).length === 0) return true;
-  if (isFirebaseUrl(targetUrl)) {
-    try {
-      const res = await fetch(await withAdminAuth(targetUrl), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) });
-      if (res.ok) {
-        // Bestenliste ist eine Liste: speichern zwei Leute im selben Moment, kann ein neuer Eintrag überschrieben werden.
-        // Darum kurz nachsehen, ob die eigenen neuen Einträge angekommen sind, sonst noch einmal anhängen.
-        const added = (next.scores || []).slice((base.scores || []).length);
-        const onlyAppended = 'scores' in patch && added.length > 0 && JSON.stringify((next.scores || []).slice(0, (base.scores || []).length)) === JSON.stringify(base.scores || []);
-        for (let tries = 0; onlyAppended && tries < 6; tries++) {
-          // kurz und zufällig warten, damit zwei Geräte nicht wieder genau gleichzeitig schreiben
-          await new Promise(r => window.setTimeout(r, 250 + Math.random() * 650));
-          const fresh = await getRemote(targetUrl);
-          if (!fresh) break;
-          // Vergleich über die Eintrags-ID: Firebase liefert die Felder alphabetisch sortiert zurück,
-          // ein Vergleich des ganzen Textes hätte jeden Eintrag fälschlich als „fehlt“ erkannt.
-          const have = new Set((fresh.scores || []).map(x => scoreKey(x)));
-          const missing = added.filter(x => !have.has(scoreKey(x)));
-          if (missing.length === 0) break;
-          const fix = await fetch(await withAdminAuth(targetUrl), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scores: [...(fresh.scores || []), ...missing] }) });
-          if (!fix.ok) break;
-        }
-        return true;
-      }
-    } catch { /* unten mit PUT versuchen */ }
+/** Speichert nur die geänderten Stellen. Antwort: 'ok', 'ungueltig' (Daten abgelehnt) oder 'fehler' (Netz, Anmeldung) */
+export const patchRemote = async (targetUrl: string, base: CloudPayload, next: CloudPayload): Promise<'ok' | 'ungueltig' | 'fehler'> => {
+  if (!isFirebaseUrl(targetUrl)) return (await putRemote(targetUrl, next)) ? 'ok' : 'fehler';
+  let status = 0;
+  // Erst ganz fein; lehnt die Datenbank das ab, wie früher je Person. Nie die ganze Datenbank überschreiben.
+  for (const fein of [true, false]) {
+    const voll = buildPatch(base, next, fein);
+    // Mitarbeiter schreiben keine Ausbilder-Bereiche (die Datenbankregeln würden sonst die ganze Änderung ablehnen)
+    const patch = hasAdminSession() ? voll : stripAdminOnly(voll);
+    if (Object.keys(patch).length === 0) return 'ok';
+    const res = await fetch(await withAdminAuth(targetUrl), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) });
+    if (res.ok) return 'ok';
+    status = res.status;
+    if (status !== 400 && status !== 401 && status !== 403) break;
   }
-  return putRemote(targetUrl, next);
+  return status === 400 ? 'ungueltig' : 'fehler';
 };

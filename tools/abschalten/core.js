@@ -12,8 +12,11 @@ const VOLL = () => x.fillRect(-12, -OBEN - 12, W + 24, H + OBEN + UNTEN + 24);
 /** Schärfe: ruckelt es auf einem älteren Handy, wird das Bild etwas gröber und dafür flüssig (Version 299) */
 let FEIN = 1; const bildZeit = { n: 0, summe: 0 };
 function flussPruefen(ms){
+  if (ms > 29 && ms < 38) bildZeit.dreissig = (bildZeit.dreissig || 0) + 1;
   if (ms > 200) return; bildZeit.n++; bildZeit.summe += ms; if (bildZeit.n < 90) return;
-  const m = bildZeit.summe / bildZeit.n; bildZeit.n = bildZeit.summe = 0; if (m < 27) return; if (D3.an) { d3_langsamer(); return; } if (FEIN < .6 || c.width / feld.clientWidth < 1.05) return; FEIN = FEIN > .9 ? .75 : .55; groesse();
+  const m = bildZeit.summe / bildZeit.n, gleichmaessig = (bildZeit.dreissig || 0) > 76; bildZeit.n = bildZeit.summe = bildZeit.dreissig = 0;
+  if (m < 27 || gleichmaessig) return; // gleichmäßig 30 Bilder: das Handy spart Strom, es ruckelt nicht (Version 301)
+  if (D3.an) { d3_langsamer(); return; } if (FEIN < .6 || c.width / feld.clientWidth < 1.05) return; FEIN = FEIN > .9 ? .75 : .55; groesse();
 }
 function groesse(){ const dpr = Math.min(2.5, devicePixelRatio || 1) * FEIN; c.width = Math.round(feld.clientWidth * dpr); c.height = Math.round(feld.clientHeight * dpr); SKAL = c.width / W;
   FELD_PX = Math.min(c.height, Math.round(H * SKAL)); const mehr = Math.max(0, c.height - FELD_PX) / SKAL; OBEN = mehr < 3 ? 0 : Math.round(mehr * .46); UNTEN = mehr < 3 ? 0 : mehr - OBEN;
@@ -236,12 +239,14 @@ const SYM = {
   welle: () => { x.strokeStyle = '#58B4FF'; x.lineWidth = 3; for (const yy of [-6, 4]) { x.beginPath(); x.moveTo(-15, yy); x.bezierCurveTo(-8, yy - 6, -2, yy + 6, 5, yy); x.bezierCurveTo(9, yy - 4, 13, yy - 3, 15, yy); x.stroke(); } },
   breit: () => { x.fillStyle = '#E3AE68'; rr(-14, -5, 28, 12, 6); x.fill(); x.strokeStyle = '#3DAA55'; x.lineWidth = 2.6; x.beginPath(); x.moveTo(-16, -12); x.lineTo(-10, -12); x.moveTo(-16, -12); x.lineTo(-13, -15); x.moveTo(-16, -12); x.lineTo(-13, -9); x.moveTo(16, -12); x.lineTo(10, -12); x.moveTo(16, -12); x.lineTo(13, -15); x.moveTo(16, -12); x.lineTo(13, -9); x.stroke(); },
 };
+/** Text von außen (Namen, Fragen) nie als Seiten-Code einsetzen (Version 301) */
+const sicher = (t) => String(t ?? '').replace(/[&<>"']/g, (z) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[z]);
 function frage(cb){
   frageOffen = true;
   const [q, opts, ok] = FRAGEN[Math.floor(Math.random() * FRAGEN.length)];
   const reihe = opts.map((t, i) => ({ t, ok: i === ok })).sort(() => Math.random() - .5);
   const d = document.createElement('div'); d.className = 'frage';
-  d.innerHTML = `<div class="frage-kopf"><span class="frage-marke">Bonus-Frage</span><span class="frage-hinweis">richtig = Extra-Punkte</span></div><p>${q}</p>` + reihe.map((o, i) => `<button class="opt" data-i="${i}">${o.t}</button>`).join('') + '<button class="weg">Überspringen und weiterspielen</button>';
+  d.innerHTML = `<div class="frage-kopf"><span class="frage-marke">Bonus-Frage</span><span class="frage-hinweis">richtig = Extra-Punkte</span></div><p>${sicher(q)}</p>` + reihe.map((o, i) => `<button class="opt" data-i="${i}">${sicher(o.t)}</button>`).join('') + '<button class="weg">Überspringen und weiterspielen</button>';
   feld.appendChild(d);
   const fertig = (r) => { d.classList.add('raus'); setTimeout(() => { d.remove(); frageOffen = false; cb(r); }, 220); };
   d.querySelectorAll('.opt').forEach((b) => b.addEventListener('click', () => {
@@ -254,8 +259,10 @@ function frage(cb){
 }
 
 // ── Rekord ──
-const rekordLesen = (k) => { try { return Number(localStorage.getItem('lt_abschalten_' + k)) || 0; } catch { return 0; } };
-const rekordSetzen = (k, v) => { try { if (v > rekordLesen(k)) localStorage.setItem('lt_abschalten_' + k, String(v)); } catch {} };
+// Je Person gemerkt (Version 301), damit auf einem gemeinsamen Gerät jeder seinen eigenen Rekord sieht
+const meinSchl = (k) => 'lt_abschalten_' + k + (typeof WER === 'string' && WER ? '_' + WER : '');
+const rekordLesen = (k) => { try { return Number(localStorage.getItem(meinSchl(k))) || 0; } catch { return 0; } };
+const rekordSetzen = (k, v) => { try { if (v > rekordLesen(k)) localStorage.setItem(meinSchl(k), String(v)); } catch {} };
 
 // ── Version 267: Vibration, Gemütlich-Modus, Pause, Kollegen-Ziel, Medaillen, Teigi mit Laden-Sachen ──
 /** Kurz brummen (Handy), z. B. brumm(25) bei Treffer, brumm(70) bei Fehler. Nicht bei „weniger Bewegung“. */
@@ -299,15 +306,19 @@ function zielMalen(){
 
 // ── Schleife, Start, Ende ──
 const SPIELE = {};
+let pauseBild = 0;
 let spiel = null, laeuft = false, last = 0, startZeit = 0, runde = 0, pausiert = false, spielZeit = 0;
 function schleife(t){
+  // Pause: Standbild. Startkarte: nur etwa 20 Bilder je Sekunde (Version 301, spart Akku)
+  if (pausiert && pauseBild === c.width * 10000 + c.height) { last = t; requestAnimationFrame(schleife); return; }
+  if (!laeuft && !frageOffen && t - last < 45) { requestAnimationFrame(schleife); return; }
   const dt = Math.min(0.04, (t - last) / 1000 || 0); if (laeuft && !pausiert) flussPruefen(t - last); last = t;
   if (kartenOffen && !pausiert) kartenTick(dt);
   if (laeuft && !frageOffen && !pausiert && !kartenOffen) { spielZeit += dt; spiel.tick(dt * sanftFaktor()); if (laeuft) zieleTick(dt); if (laeuft && spiel.aktuellePunkte) zielTick(spiel.aktuellePunkte()); }
   if (!frageOffen && !pausiert) fxTick(dt);
   x.save(); if (FX.wackel > 0 && !pausiert) x.translate(zufall(-FX.wackel, FX.wackel), zufall(-FX.wackel, FX.wackel));
   GEBACKEN = false; if (d3_malen(t / 1000, dt)) { /* Version 300: echtes 3D, darüber nur Anzeigen */ } else { if (OBEN) spiel.rand?.(t / 1000); spiel.malen(t / 1000); } if (GEBACKEN && OBEN) { RAND_BILD = {}; spiel.rand?.(t / 1000); spiel.malen(t / 1000); } fxMalen(); zielMalen(); x.restore(); if (kartenOffen) kartenMalen(t / 1000);
-  pauseKnopf.hidden = !laeuft || frageOffen || pausiert;
+  pauseKnopf.hidden = !laeuft || frageOffen || pausiert; pauseBild = pausiert ? c.width * 10000 + c.height : 0;
   requestAnimationFrame(schleife);
 }
 const ICON = {
@@ -352,7 +363,7 @@ function zeigeStart(){
   const r = rekordLesen(spiel.key);
   const ziel = naechstesZiel(r);
   const da = standLesen();
-  ueber.innerHTML = `<div class="karte"><h2>${spiel.name}</h2>${da ? `<p>Deine Runde wartet: ${da.text}.</p>` : `<p>${spiel.anleitung}</p>`}${medaillenHtml(spiel.key, r)}${r ? `<span class="rekord">${ICON.punkte}Dein Rekord: ${r.toLocaleString('de-DE')}</span>` : ''}${ziel && !da ? `<span class="zeile">Als Nächstes überholen: ${ziel.name} mit ${ziel.punkte.toLocaleString('de-DE')}</span>` : ''}${zieleHtml()}${aufgabeHtml()}<button class="schalter" type="button" aria-pressed="${GEMUETLICH}"><span class="spur"></span><span>Gemütlich spielen<small>Zählt nicht für den Rekord.</small></span></button>${da ? '<button class="los">Weiterspielen</button><button class="neu-an" type="button">Neue Runde anfangen</button>' : `<button class="los">Los geht's</button>`}</div>`;
+  ueber.innerHTML = `<div class="karte"><h2>${spiel.name}</h2>${da ? `<p>Deine Runde wartet: ${da.text}.</p>` : `<p>${spiel.anleitung}</p>`}${medaillenHtml(spiel.key, r)}${r ? `<span class="rekord">${ICON.punkte}Dein Rekord: ${r.toLocaleString('de-DE')}</span>` : ''}${ziel && !da ? `<span class="zeile">Als Nächstes überholen: ${sicher(ziel.name)} mit ${ziel.punkte.toLocaleString('de-DE')}</span>` : ''}${zieleHtml()}${aufgabeHtml()}<button class="schalter" type="button" aria-pressed="${GEMUETLICH}"><span class="spur"></span><span>Gemütlich spielen<small>Zählt nicht für den Rekord.</small></span></button>${da ? '<button class="los">Weiterspielen</button><button class="neu-an" type="button">Neue Runde anfangen</button>' : `<button class="los">Los geht's</button>`}</div>`;
   const sch = ueber.querySelector('.schalter');
   sch.addEventListener('click', () => { GEMUETLICH = !GEMUETLICH; sch.setAttribute('aria-pressed', String(GEMUETLICH)); try { localStorage.setItem('lt_abschalten_gemuetlich', GEMUETLICH ? '1' : '0'); } catch {} });
   ueber.querySelector('.los').addEventListener('click', () => (da ? fortsetzen() : starten()));
@@ -460,11 +471,11 @@ function aufgabeHeute(d = new Date()){
   const n = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
   return AUFGABEN[(n * 5) % AUFGABEN.length];
 }
-const aufgabeErledigt = () => { try { return AUFGABE_ERLEDIGT === tagKey() || localStorage.getItem('lt_abschalten_aufgabe') === tagKey(); } catch { return AUFGABE_ERLEDIGT === tagKey(); } };
+const aufgabeErledigt = () => { try { return AUFGABE_ERLEDIGT === tagKey() || localStorage.getItem(meinSchl('aufgabe')) === tagKey(); } catch { return AUFGABE_ERLEDIGT === tagKey(); } };
 function aufgabePruefen(){
   if (!laeuft || rundeGemuetlich || aufgabeErledigt()) return;
   const a = aufgabeHeute(); if (a.spiel !== spiel.key || (RUNDE_STAT[a.stat] || 0) < a.ziel) return;
-  AUFGABE_ERLEDIGT = tagKey(); try { localStorage.setItem('lt_abschalten_aufgabe', tagKey()); } catch {}
+  AUFGABE_ERLEDIGT = tagKey(); try { localStorage.setItem(meinSchl('aufgabe'), tagKey()); } catch {}
   schwebText('Tagesaufgabe geschafft!', W / 2, 180, '#2F9A47', 22); brumm(60);
   teilchen(W / 2, 180, { n: 30, form: 'stern', farben: ['#7DBE6E', '#FFC72C', '#FFFFFF'], tempo: 240 });
   nachAussen({ typ: 'lt-abschalten-aufgabe', tag: tagKey(), id: a.id });

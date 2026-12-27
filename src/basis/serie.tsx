@@ -63,7 +63,7 @@ export function stampInit(prog: any, days: string[]) {
   prog._stampV2 = 1;
 }
 
-/** Trägt den heutigen Tag als Lerntag ein (die letzten 90 Tage werden gemerkt) */
+/** Trägt den heutigen Tag als Lerntag ein (die letzten 400 Tage werden gemerkt) */
 export function markLearnDay(curr: CloudPayload, userKey: string, displayName: string) {
   if (!userKey || userKey === 'admin') return;
   if (!curr.progress[userKey]) curr.progress[userKey] = { _displayName: displayName };
@@ -79,7 +79,7 @@ export function markLearnDay(curr: CloudPayload, userKey: string, displayName: s
     const ym = today.slice(0, 7);
     if (days.filter(d => d.startsWith(ym)).length >= 15) prog._monthHero = { ...(prog._monthHero || {}), [ym]: 1 };
   }
-  prog._days = days.sort().slice(-90);
+  prog._days = days.sort().slice(-400);
   // Geheime Abzeichen nach Uhrzeit und Wochentag
   const now = new Date(); const hr = now.getHours();
   const sec = { ...(prog._secret || {}) };

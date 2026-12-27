@@ -37,6 +37,12 @@ export function scoreTime(s: ScoreEntry): number {
   return new Date(y, Number(d[2]) - 1, Number(d[1]), Number(d[4] || 0), Number(d[5] || 0)).getTime();
 }
 
+/** Gehört das Feld zum Lernstand? Nur das wird beim Zurücksetzen gelöscht, Trinkgeld, Gekauftes, Nachrichten usw. bleiben (Version 301) */
+export const istLernfeld = (feld: string) => !feld.startsWith("_") || ["_fehler", "_falschGewaehlt", "_qs", "_days", "_known", "_lernkasten"].includes(feld);
+export function lernstandLeeren(prog: any) {
+  Object.keys(prog || {}).forEach((k) => { if (istLernfeld(k)) delete prog[k]; });
+}
+
 export const MAX_TOMBSTONE_AGE = 1000 * 60 * 60 * 24 * 180;
 
  // nach einem halben Jahr vergessen
@@ -125,9 +131,12 @@ export function mergeProductFixes(a?: CloudPayload['productFixes'], b?: CloudPay
   return out;
 }
 
+/** nurPerson (Version 301): Fortschritt nur von dieser Person aus dem Gerät übernehmen, der Rest kommt aus der Cloud.
+ *  Wird nur noch für Geräte gebraucht, die mit einer älteren Version offline waren (sonst: cloud/aenderungen.ts). */
 export function mergePayloads(
   local: CloudPayload,
-  remote: CloudPayload
+  remote: CloudPayload,
+  nurPerson?: string
 ): CloudPayload {
   const scoreMap = new Map<string, ScoreEntry>();
   [...(remote.scores || []), ...(local.scores || [])].forEach((s) => {
@@ -149,6 +158,7 @@ export function mergePayloads(
     ...(remote.progress || {}),
   };
   Object.keys(local.progress || {}).forEach((userKey) => {
+    if (nurPerson !== undefined && userKey !== nurPerson) return;
     // Gerät kennt die Löschung / das Zurücksetzen noch nicht → seine alten Daten nicht zurückholen
     if (unseen("users", userKey) || unseen("progressReset", userKey)) return;
     const skipWrong = unseen("wrongReset", userKey);
@@ -157,6 +167,8 @@ export function mergePayloads(
     } else {
       Object.keys(local.progress[userKey] || {}).forEach((catKey) => {
         if (skipWrong && (catKey === "wrongStats" || catKey === "_fehler")) return;
+        // Schreibt auch der Ausbilder oder ein Kollege: der Stand aus der Cloud gilt
+        if (nurPerson !== undefined && ["_kfragen", "_nachrichten", "_postfach", "_role", "_lehrjahr", "_ideen", "_reports"].includes(catKey) && mergedProgress[userKey][catKey] !== undefined) return;
         if (catKey.startsWith("_")) {
           mergedProgress[userKey][catKey] = local.progress[userKey][catKey];
         } else if (catKey === "wrongStats") {

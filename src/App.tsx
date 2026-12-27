@@ -7,7 +7,7 @@ import { CATS, questions as rawQuestions, examQuestions } from './daten/question
 import { SHOP_PRODUCTS } from './daten/shopProducts';
 import { merkeFalsch, gewaehlterText } from './hilfen/falscheAntworten';
 // Versionsnummer, unten in der App sichtbar. So sieht man sofort, ob alle Dateien neu eingefügt wurden.
-const APP_VERSION: number = 300;
+const APP_VERSION: number = 301;
 /** Version 271: Seiten, auf denen Teigi mitkommt (dort reagiert er auf Antworten oder spricht beim Vorlesen mit) */
 const TEIGI_SEITEN = ['theke', 'telefon', 'ofen', 'rechnen', 'kassenblitz', 'tueten', 'ansturm', 'preisduell', 'bilderquiz', 'schneiden', 'allergene', 'alternativen', 'battle', 'advent', 'hoeren'];
 // Diese Bereiche werden erst geladen, wenn man sie öffnet (schnellerer Start)
@@ -19,6 +19,7 @@ const AlternativenJaegerView = lazy(() => import('./components/AlternativenJaege
 import { CloudPayload, PinEntry } from './types';
 import { useCloud } from './cloud/useCloud';
 import { alleKundenfragen, alleTipps, tippGeben } from './hilfen/kollegen';
+import { lernstandLeeren } from './hilfen/zusammenfuehren';
 import { gelesenAm, gelesenBestaetigen, offeneLobPunkte, lobPunkteGutschreiben, lobVon, LOB_PUNKTE, meineNotizen, notizSpeichern } from './hilfen/team';
 import { LobKarte } from './screens/LobKarte';
 import { IdeenSeite, KundenstimmenSeite, GeburtstagSeite, GeburtstagsKarte } from './screens/RueckmeldeSeiten';
@@ -194,11 +195,32 @@ export default function App() {
     window.addEventListener(ADMIN_EXPIRED_EVENT, onExpired);
     return () => window.removeEventListener(ADMIN_EXPIRED_EVENT, onExpired);
   }, [username]);
+  // Anmeldung stammt aus einer älteren Version: als Zeitpunkt gilt, wann die Person hier zuletzt da war (vor diesem Start)
+  useState(() => {
+    try {
+      const u = (localStorage.getItem('hinkel_username') || '').toLowerCase();
+      if (u && !localStorage.getItem('hinkel_login_ts')) localStorage.setItem('hinkel_login_ts', String(Number(cloudData.lastSeen?.[u]?.timestamp) || 1));
+    } catch {}
+    return 0;
+  });
   const finishLogin = (clean: string) => {
     resetLogin();
     setUsername(clean);
-    try { localStorage.setItem('hinkel_username', clean); } catch {}
+    try { localStorage.setItem('hinkel_username', clean); localStorage.setItem('hinkel_login_ts', String(Date.now())); } catch {}
   };
+  // Vom Ausbilder gelöscht (Version 301): dieses Gerät abmelden, sonst käme die Person beim nächsten Öffnen von selbst zurück
+  const geloeschtAm = username && username.toLowerCase() !== 'admin' ? Number(cloudData.tombstones?.users?.[username.toLowerCase()]) || 0 : 0;
+  useEffect(() => {
+    if (!geloeschtAm) return;
+    let seit = 0;
+    try {
+      seit = Number(localStorage.getItem('hinkel_login_ts')) || 0;
+    } catch { return; }
+    if (seit > geloeschtAm) return;
+    try { localStorage.removeItem('hinkel_username'); localStorage.removeItem('hinkel_login_ts'); } catch {}
+    setUsername(''); setTempUsername('');
+    window.setTimeout(() => alert('Dein Zugang wurde vom Ausbilder gelöscht. Du kannst dich neu anmelden.'), 50);
+  }, [geloeschtAm]);
 
   // ── Produktfotos: liegen in Firebase neben den App-Daten (hinkel_bilder) und werden pro Gerät zwischengespeichert ──
   const imagesUrl = (() => { const u = formatEndpointUrl(cloudUrl); return /hinkel_app\.json$/.test(u) ? u.replace(/hinkel_app\.json$/, 'hinkel_bilder') : ''; })();
@@ -425,7 +447,7 @@ export default function App() {
       const avg = prev.length ? prev.reduce((a, b) => a + b, 0) / prev.length : 0;
       return Math.max(500, Math.ceil((avg * 1.1) / 100) * 100);
     };
-    const wk = (w: number) => dayKey(new Date(start - w * 7 * 86400000));
+    const wk = (w: number) => { const d = new Date(start); d.setDate(d.getDate() - w * 7); return dayKey(d); }; // mit setDate, sonst stimmt es nach der Zeitumstellung nicht
     const goal = goalFor(0), lastGoal = goalFor(1);
     const daysLeft = 7 - ((now.getDay() + 6) % 7);
     return {
@@ -626,6 +648,7 @@ export default function App() {
   const [selectedSubfilter, setSelectedSubfilter] = useState<string>('all');
   const [selectedLevel, setSelectedLevel] = useState<string | null>(null);
   const [quizList, setQuizList] = useState<any[]>([]);
+  const uebungRef = useRef<any[] | null>(null); // Liste aus „Falsche Fragen direkt üben“
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null);
   const [selectedMulti, setSelectedMulti] = useState<number[]>([]);
@@ -660,7 +683,19 @@ export default function App() {
     if (activeTab !== 'quiz') return;
     const el = document.getElementById('lt-quiz-top');
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, [currentIndex, activeTab]);
+  }, [currentIndex, activeTab, quizFinished]);
+  useEffect(() => { if (quizFinished && activeTab === 'quiz') window.scrollTo(0, 0); }, [quizFinished]); // Auswertung von oben zeigen
+  // Doppeltipp auf „Nächste Frage“: der zweite Tipp darf nicht schon die neue Frage beantworten (Quiz und Spiele)
+  useEffect(() => {
+    let bis = 0;
+    const tipp = (e: MouseEvent) => {
+      if (!e.isTrusted) return;
+      if (e.timeStamp < bis) { e.preventDefault(); e.stopPropagation(); return; }
+      if ((e.target as HTMLElement)?.closest?.('.lt-sticky-next')) bis = e.timeStamp + 380;
+    };
+    document.addEventListener('click', tipp, true);
+    return () => document.removeEventListener('click', tipp, true);
+  }, []);
   const [examSim, setExamSim] = useState<boolean>(false);
   const [examPrev, setExamPrev] = useState<{ last: number | null; best: number | null; hist: number[] }>({ last: null, best: null, hist: [] });
 
@@ -694,28 +729,31 @@ export default function App() {
   const battleTimerRef = useRef<any>(null);
   // Zeitmessung fürs Battle: Start der aktuellen Frage und Summe aller Fragen (ms)
   const battleQStartRef = useRef<number>(0);
+  // Eigener Zustand (Version 301): eine Quizfrage zwischendurch darf das Battle nicht sperren
+  const [battleAnswered, setBattleAnswered] = useState(false);
+  const [battleChoice, setBattleChoice] = useState<number | null>(null);
   const battleElapsedRef = useRef<number>(0);
   const [battleElapsed, setBattleElapsed] = useState<number>(0);
   const stopBattleClock = () => { if (battleQStartRef.current) { battleElapsedRef.current += Math.max(0, Date.now() - battleQStartRef.current); battleQStartRef.current = 0; } };
 
   useEffect(() => {
-    if (activeTab === 'battle' && battleState === 'playing' && !isAnswered) {
+    if (activeTab === 'battle' && battleState === 'playing' && !battleAnswered) {
       battleTimerRef.current = window.setInterval(() => {
         setBattleTimeLeft((prev) => Math.max(0, prev - 1));
       }, 1000);
       return () => clearInterval(battleTimerRef.current);
     }
-  }, [battleState, battleIndex, activeTab, isAnswered]);
+  }, [battleState, battleIndex, activeTab, battleAnswered]);
 
   // Zeit pro Frage abgelaufen → Frage zählt als falsch, weiter zur nächsten
   useEffect(() => {
-    if (activeTab === 'battle' && battleState === 'playing' && !isAnswered && battleTimeLeft === 0) {
+    if (activeTab === 'battle' && battleState === 'playing' && !battleAnswered && battleTimeLeft === 0) {
       clearInterval(battleTimerRef.current);
       stopBattleClock();
-      setIsAnswered(true);
+      setBattleAnswered(true);
       window.setTimeout(() => nextBattleQuestion(battleCorrects), 1500);
     }
-  }, [battleTimeLeft, battleState, activeTab, isAnswered]);
+  }, [battleTimeLeft, battleState, activeTab, battleAnswered]);
 
   const createBattleChallenge = (opponentKey: string, opponentName: string, stake = 0) => {
     const battleId = `battle_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
@@ -731,12 +769,12 @@ export default function App() {
   };
 
   const acceptBattleChallenge = (battle: any) => {
-    setActiveBattleId(battle.id); setBattleQuestions(battle.questions); setBattleIndex(0); setBattleCorrects(0); setBattleTimeLeft(BATTLE_SEKUNDEN); setIsAnswered(false); setSelectedAnswer(null); setBattleState('playing');
+    setActiveBattleId(battle.id); setBattleQuestions(battle.questions); setBattleIndex(0); setBattleCorrects(0); setBattleTimeLeft(BATTLE_SEKUNDEN); setBattleAnswered(false); setBattleChoice(null); setBattleState('playing');
     battleElapsedRef.current = 0; battleQStartRef.current = Date.now(); setBattleElapsed(0);
   };
 
   const handleBattleAnswer = (idx: number) => {
-    if (isAnswered) return;
+    if (battleAnswered) return;
     clearInterval(battleTimerRef.current);
     stopBattleClock();
     const bq = battleQuestions[battleIndex];
@@ -747,7 +785,7 @@ export default function App() {
       const cat = bq.examGroup ? (bq.examGroup === 'ZP' ? 'Zwischenprüfungen' : 'Abschlussprüfungen') : bq.category;
       if (cat) recordAnsweredQuestion(cat, bq.level || 'easy', bq.id, isRight, gewaehlterText(bq, idx));
     }
-    setSelectedAnswer(idx); setIsAnswered(true);
+    setBattleChoice(idx); setBattleAnswered(true);
     setBattleCorrects(totalCorrect);
     // Der aktuelle Stand wird mitgegeben, sonst würde die letzte Antwort nicht mitgezählt
     window.setTimeout(() => nextBattleQuestion(totalCorrect), 1500);
@@ -755,7 +793,7 @@ export default function App() {
 
   const nextBattleQuestion = (totalCorrect: number) => {
     if (battleIndex + 1 < battleQuestions.length) {
-      setBattleIndex(prev => prev + 1); setBattleTimeLeft(BATTLE_SEKUNDEN); setSelectedAnswer(null); setIsAnswered(false);
+      setBattleIndex(prev => prev + 1); setBattleTimeLeft(BATTLE_SEKUNDEN); setBattleChoice(null); setBattleAnswered(false);
       battleQStartRef.current = Date.now();
     } else {
       const currentUsrKey = username.toLowerCase();
@@ -858,10 +896,17 @@ export default function App() {
     return fresh;
   };
 
+  // Rubbellos und Glücksrad (Version 301): der Gewinn ist sofort gespeichert, Zähler und Meldung verraten ihn aber erst danach
+  const zielRef = useRef({ punkte: 0, geld: 0 });
+  const [verdeckt, setVerdeckt] = useState<{ punkte: number; geld: number } | null>(null);
+  const spaeterRef = useRef<string[] | null>(null);
+  const aufdecken = () => { const l = spaeterRef.current; spaeterRef.current = null; setVerdeckt(null); if (l?.length) setToast(l[l.length - 1]); };
+  const verdecken = (ms = 0) => { spaeterRef.current = []; setVerdeckt({ ...zielRef.current }); if (ms) window.setTimeout(aufdecken, ms); };
   const saveScoreToLeaderboard = (finalScore: number, customCat?: string, allowZero = false) => {
     if (!username) return;
     const catName = customCat || currentQuizCategory || 'Quiz';
     if (isLeaderboardExcludedCategory(catName)) return;
+    if (!customCat && uebungRef.current && quizList === uebungRef.current) return; // Falsche nochmal üben zählt nie, auch nicht nach der Zurück-Taste
     if (username.toLowerCase() === 'admin') return; // Ausbilder taucht nicht in der Bestenliste auf
     const userKey = username.toLowerCase();
     const nowStr = new Date().toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
@@ -875,7 +920,7 @@ export default function App() {
     setLastComboExtra(comboExtra);
     // Version 199: auf alle positiven Punkte zusätzlich der Punkte-Faktor (×1,5)
     const withBonus = Math.round((finalScore + comboExtra) * mult * (finalScore > 0 ? PUNKTE_FAKTOR : 1));
-    if (withBonus > finalScore && activeTab !== 'quiz') setToast(`${comboExtra > 0 ? `Combo-Bonus +${comboExtra} · ` : ''}${mult > 1 ? `Serien-Bonus ×${mult.toFixed(1).replace('.', ',')} · ` : ''}Punkte-Bonus ×1,5: ${withBonus} statt ${finalScore} Punkte!`);
+    if (withBonus > finalScore && activeTab !== 'quiz') (spaeterRef.current ? (t: string) => { spaeterRef.current!.push(t); } : setToast)(`${comboExtra > 0 ? `Combo-Bonus +${comboExtra} · ` : ''}${mult > 1 ? `Serien-Bonus ×${mult.toFixed(1).replace('.', ',')} · ` : ''}Punkte-Bonus ×1,5: ${withBonus} statt ${finalScore} Punkte!`);
     finalScore = withBonus;
     // Willkommen zurück (Version 251): nach 7 Tagen Pause gibt es am ersten Tag zurück doppelte Punkte
     const pr0: any = (cloudData.progress || {})[userKey] || {};
@@ -887,9 +932,10 @@ export default function App() {
       && !['Rubbellos', 'Glücksrad', 'Bonus vom Ausbilder', 'Lob von Kollegen', 'Quiz Battle', TEAM_CAT].includes(catName);
     if (magnetDa) { const vorher = finalScore; finalScore = Math.round(finalScore * 1.25); window.setTimeout(() => setToast(`Punkte-Magnet: ${finalScore} statt ${vorher} Punkte!`), activeTab === 'quiz' ? 0 : 3200); }
     finalScore = sonderPunkte(userKey, finalScore); // Koni: doppelt (ohne Hinweis)
+    const eintragId = `${userKey}_${Date.now()}`; // vorher festlegen, damit die Runde nie zwei Nummern bekommt
     mutateCloudData((curr) => {
       if (magnetDa) { const p0 = curr.progress[userKey]; if (p0) p0._jokersMagnet = Math.max(0, (Number(p0._jokersMagnet) || 0) - 1); }
-      curr.scores.push({ id: `${userKey}_${Date.now()}`, username, score: finalScore, date: nowStr, category: catName });
+      curr.scores.push({ id: eintragId, username, score: finalScore, date: nowStr, category: catName });
       markLearnDay(curr, userKey, username);
       curr.scores.sort((a, b) => b.score - a.score);
       return curr;
@@ -1155,7 +1201,7 @@ export default function App() {
       return curr;
     });
     const pts = label.match(/\+(\d+) Punkte/);
-    if (pts) window.setTimeout(() => saveScoreToLeaderboard(Number(pts[1]), 'Glücksrad'), 4400);
+    if (pts) { verdecken(4400); saveScoreToLeaderboard(Number(pts[1]), 'Glücksrad'); } // sofort sichern, gezeigt wird es nach dem Drehen
     return idx;
   };
 
@@ -1196,6 +1242,7 @@ export default function App() {
     const pr = (cloudData.progress || {})[username.toLowerCase()] || {};
     if ((Number(pr._jokersLos) || 0) <= 0) return;
     const prize = drawLosPrize();
+    verdecken();
     setLosPrize(prize);
     claimLos(prize);
   };
@@ -1589,6 +1636,7 @@ export default function App() {
     const preparedList = shuffleArray(wrongQuestions).map(q => shuffleQuestionOptions(q));
     setCurrentQuizCategory('Wiederholung (Stolpersteine)');
     setSelectedLevel('mixed');
+    uebungRef.current = preparedList;
     setQuizList(preparedList);
     setCurrentIndex(0); setScore(0); setQuizRun(0); setCorrectCount(0); setWrongQuestions([]); setSelectedAnswer(null); setSelectedMulti([]); setIsAnswered(false); setQuizFinished(false);
   };
@@ -1715,10 +1763,10 @@ export default function App() {
   };
 
   const handleResetMyProgress = () => {
-    if (!confirm("Möchtest du deinen persönlichen Lernfortschritt wirklich komplett zurücksetzen? Alle gemeisterten Fragen, dein Fehler-Stapel und deine Serie werden gelöscht.")) return;
+    if (!confirm("Möchtest du deinen persönlichen Lernfortschritt wirklich komplett zurücksetzen? Gelernte Fragen, dein Fehler-Stapel und deine Serie werden gelöscht. Punkte, Trinkgeld, Gekauftes und Nachrichten bleiben.")) return;
     const userKey = username.toLowerCase();
     overwriteCloudDataDirectly((curr) => {
-      if (curr.progress && curr.progress[userKey]) curr.progress[userKey] = { _displayName: username, _pinSeen: curr.progress[userKey]._pinSeen, _onboarding: curr.progress[userKey]._onboarding, _role: curr.progress[userKey]._role, _ersteWocheFertig: curr.progress[userKey]._ersteWocheFertig };
+      if (curr.progress && curr.progress[userKey]) lernstandLeeren(curr.progress[userKey]);
       curr.tombstones = { ...(curr.tombstones || {}), progressReset: { ...(curr.tombstones?.progressReset || {}), [userKey]: Date.now() } };
       return curr;
     });
@@ -1772,7 +1820,8 @@ export default function App() {
       const hardArr = Array.isArray(userProgObj[`${cat}_hard`]) ? userProgObj[`${cat}_hard`] : [];
       [...easyArr, ...hardArr].forEach((id: number) => { if (validIds.has(id)) uniqueAnswered.add(id); });
     });
-    return Math.min(100, Math.round((uniqueAnswered.size / total) * 100));
+    // Abrunden: 100 % erst, wenn wirklich alles geschafft ist
+    return Math.min(100, Math.floor((uniqueAnswered.size / total) * 100));
   };
 
   const [favorites, setFavorites] = useState<number[]>(() => {
@@ -1825,9 +1874,11 @@ export default function App() {
 
   // ── Punkte-Zähler, Seitenrichtung, App-Symbol und Foto-Platzhalter ──
   const scoreTarget = username ? (cloudData.scores || []).filter(s => s.username?.toLowerCase() === username.toLowerCase()).reduce((sum, s) => sum + (Number(s.score) || 0), 0) : 0;
-  const shownScore = useCountUp(scoreTarget);
+  const shownScore = useCountUp(verdeckt ? verdeckt.punkte : scoreTarget);
+  zielRef.current.punkte = scoreTarget;
   const tipTarget = username ? (() => { const pr: any = ((cloudData as any).progress || {})[username.toLowerCase()] || {}; return Math.max(0, (Number(pr._tipCents) || 0) - (Number(pr._tipSpent) || 0)); })() : 0;
-  const shownTip = useCountUp(tipTarget);
+  const shownTip = useCountUp(verdeckt ? verdeckt.geld : tipTarget);
+  zielRef.current.geld = tipTarget;
   const [wrSlide, setWrSlide] = useState(0);
   const [resOpen, setResOpen] = useState<number | null>(null);
   // Version 295: mit gespeicherten Daten sofort starten (vorher bis 2,5 s Ladebild), oben kurz „Wird aktualisiert …“
@@ -2879,8 +2930,8 @@ export default function App() {
             myTime={battleElapsed} myBalance={ptsBalance} activeBattle={activeBattleId ? cloudBattles[activeBattleId] : null} levelOf={(uk: string) => { const pts = (cloudData.scores || []).filter(x => x.username?.toLowerCase() === uk).reduce((a, x) => a + (Number(x.score) || 0), 0); const l = levelFor(pts); return `${l.icon} Stufe ${l.no}: ${l.title}`; }} username={username} cloudBattles={cloudBattles} allKnownUserKeys={allKnownUserKeys}
             cloudLastSeen={cloudLastSeen} cloudProgress={cloudProgress} getUserMasteryPercent={getUserMasteryPercent}
             battleState={battleState} setBattleState={setBattleState} battleQuestions={battleQuestions}
-            battleIndex={battleIndex} battleTimeLeft={battleTimeLeft} selectedAnswer={selectedAnswer}
-            isAnswered={isAnswered} battleCorrects={battleCorrects} fetchCloudData={fetchCloudData}
+            battleIndex={battleIndex} battleTimeLeft={battleTimeLeft} selectedAnswer={battleChoice}
+            isAnswered={battleAnswered} battleCorrects={battleCorrects} fetchCloudData={fetchCloudData}
             timeJokers={isAdmin ? 0 : Number(myProg._jokersTime) || 0} onTimeJoker={applyTimeJoker}
             createBattleChallenge={createBattleChallenge} acceptBattleChallenge={acceptBattleChallenge}
             handleBattleAnswer={handleBattleAnswer}
@@ -3076,11 +3127,11 @@ export default function App() {
         </div>
       )}
       {losPrize && !isAdmin && (
-        <div className="lt-overlay" onClick={() => setLosPrize(null)} style={{ position: 'fixed', inset: 0, zIndex: 110, backgroundColor: 'rgba(43,23,10,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
+        <div className="lt-overlay" onClick={() => { aufdecken(); setLosPrize(null); }} style={{ position: 'fixed', inset: 0, zIndex: 110, backgroundColor: 'rgba(43,23,10,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
           <div className="lt-dialog" role="dialog" aria-modal="true" aria-label="Rubbellos" onClick={(e) => e.stopPropagation()} style={{ position: 'relative', width: '100%', maxWidth: '420px', backgroundColor: '#FFFBF2', borderRadius: '26px', padding: '24px 20px 22px', display: 'flex', flexDirection: 'column', gap: '16px', textAlign: 'center', boxShadow: '0 24px 60px rgba(0,0,0,.35)' }}>
             <h2 style={{ margin: 0, fontFamily: LT.serif, fontWeight: 400, fontSize: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px' }}><ShopIcon3D k="j_los" size={40} />Rubbellos</h2>
-            <ScratchCard prize={losPrize} onRevealed={() => {}} />
-            <button onClick={() => setLosPrize(null)} style={BTN_YELLOW}>Schließen</button>
+            <ScratchCard prize={losPrize} onRevealed={aufdecken} />
+            <button onClick={() => { aufdecken(); setLosPrize(null); }} style={BTN_YELLOW}>Schließen</button>
           </div>
         </div>
       )}
@@ -3098,7 +3149,7 @@ export default function App() {
         </div>
       )}
       {toast && (
-        <div role="status" style={{ position: 'fixed', left: '50%', bottom: '120px', transform: 'translateX(-50%)', zIndex: 1400, maxWidth: '90vw', padding: '14px 20px', borderRadius: '16px', backgroundColor: LT.ink, color: dc('#FFF6E0'), fontSize: '17px', fontWeight: 700, boxShadow: '0 12px 28px -8px rgba(0,0,0,.45)', animation: 'ltToast .3s cubic-bezier(.2,.8,.2,1)' }}>{toast}</div>
+        <div role="status" style={{ position: 'fixed', left: '50%', bottom: '120px', transform: 'translateX(-50%)', zIndex: 1400, width: 'max-content', maxWidth: 'min(90vw, 460px)', boxSizing: 'border-box', textAlign: 'center', padding: '14px 20px', borderRadius: '16px', backgroundColor: LT.ink, color: dc('#FFF6E0'), fontSize: '17px', fontWeight: 700, boxShadow: '0 12px 28px -8px rgba(0,0,0,.45)', animation: 'ltToast .3s cubic-bezier(.2,.8,.2,1)' }}>{toast}</div>
       )}
 
       {/* ── Pop-up: neues Abzeichen (nur wenn gerade keine Nachricht offen ist) ── */}

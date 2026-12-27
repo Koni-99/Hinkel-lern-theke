@@ -39,7 +39,7 @@ function s3_brett(art, w, tief){ const B = new Bau();
   return B.fertig(); }
 DREI.schleuder = {
   bauen(){
-    const w = this.w = d3_welt({ sonne: [-160, 420, 460], kraft: 2.7, hemi: 1.3, schatten: 400, karte: 2048, umgebung: .5, himmelfarbe: '#9FD2F2' }); w.sonne.target.position.set(190, -300, -20); w.szene.background = d3_textur(4, 128, (g) => { const v = g.createLinearGradient(0, 0, 0, 128); v.addColorStop(0, '#3F9AE4'); v.addColorStop(1, '#D9EFF6'); g.fillStyle = v; g.fillRect(0, 0, 4, 128); });
+    const w = this.w = d3_welt({ sonne: [-160, 420, 460], kraft: 2.7, hemi: 1.3, schatten: 400, karte: 1536, umgebung: .5, himmelfarbe: '#9FD2F2' }); w.sonne.target.position.set(190, -300, -20); w.szene.background = d3_textur(4, 128, (g) => { const v = g.createLinearGradient(0, 0, 0, 128); v.addColorStop(0, '#3F9AE4'); v.addColorStop(1, '#D9EFF6'); g.fillStyle = v; g.fillRect(0, 0, 4, 128); });
     this.orte = []; this.spiel = new THREE.Group(); w.szene.add(this.spiel); this.v = new Vorrat(this.spiel); this.v2 = new Vorrat(w.szene);
     // heller Dunst vor der Rückwand, damit sich der Turm gut abhebt
     this.dunst = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1500), new THREE.MeshBasicMaterial({ color: '#FFF2D8', transparent: true, opacity: .34, depthWrite: false })); this.dunst.position.set(180, 750 - SCHL_BODEN, -62); w.szene.add(this.dunst);

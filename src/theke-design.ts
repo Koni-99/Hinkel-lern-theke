@@ -468,8 +468,9 @@ body.lt-mit-teigi main{padding-bottom:100px}
 @media (prefers-reduced-motion:reduce){.lt-teigi-hops,.lt-teigi-traurig,.lt-teigi-dreh,.lt-teigi-tanz,.lt-teigi-salto{animation:none}}
 
 
-@keyframes ltDotPulse{0%{box-shadow:0 0 0 0 rgba(217,45,32,.6)}70%{box-shadow:0 0 0 10px rgba(217,45,32,0)}100%{box-shadow:0 0 0 0 rgba(217,45,32,0)}}
-.lt-dot-pulse{animation:ltDotPulse 1.6s ease-out infinite}
+/* Version 301: der rote Punkt meldet sich dreimal, danach ist er still (spart Akku) */
+@keyframes ltDotPulse{0%{transform:scale(1)}35%{transform:scale(1.35)}70%,100%{transform:scale(1)}}
+.lt-dot-pulse{animation:ltDotPulse 1.6s ease-out 3}
 .lt-tile{animation:ltTileIn .45s cubic-bezier(.2,.8,.2,1) backwards}
 .lt-tiles .lt-tile:nth-child(2){animation-delay:.05s}.lt-tiles .lt-tile:nth-child(3){animation-delay:.1s}.lt-tiles .lt-tile:nth-child(4){animation-delay:.15s}.lt-tiles .lt-tile:nth-child(5){animation-delay:.2s}.lt-tiles .lt-tile:nth-child(6){animation-delay:.25s}.lt-tiles .lt-tile:nth-child(7){animation-delay:.3s}
 @keyframes ltTileIn{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:none}}
@@ -678,7 +679,7 @@ html.lt-pt_mk_winter .lt-awning-edge{background-image:none !important;background
 .lt-cta-btn{position:relative;overflow:hidden}
 .lt-cta-btn::after{content:'';position:absolute;top:0;bottom:0;left:0;width:30%;background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.55),rgba(255,255,255,0));transform:translateX(-140%) skewX(-20deg);animation:ltCtaSheen 7s ease-in-out 1.5s infinite;pointer-events:none}
 @keyframes ltCtaSheen{0%,82%{transform:translateX(-140%) skewX(-20deg)}100%{transform:translateX(380%) skewX(-20deg)}}
-.lt-dot-pulse{animation:ltDotPulse 2.6s ease-out infinite !important}
+.lt-dot-pulse{animation:ltDotPulse 2s ease-out 3 !important}
 .lt-awning .lt-sway{animation:ltSway 6s ease-in-out infinite !important}
 .lt-shop-sign{animation:ltSignSwing 6s ease-in-out infinite !important}
 @keyframes ltKuekenUp{0%{transform:translateY(16px);opacity:0}60%{transform:translateY(-4px);opacity:1}100%{transform:none}}

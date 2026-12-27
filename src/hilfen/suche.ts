@@ -20,3 +20,20 @@ export function suchen<T>(liste: T[], suche: string, text: (x: T) => string, tit
   return liste.map((wert) => ({ wert, punkte: treffer(text(wert), suche, titel(wert)) })).filter((f) => f.punkte > 0)
     .sort((a, b) => b.punkte - a.punkte).slice(0, max).map((f) => f.wert);
 }
+
+// ── Version 301: Allergene in der Suche ──
+const ALLERGEN_WORTE: [RegExp, RegExp, string][] = [
+  [/^(gluten\w*|zoeliakie)$/, /gluten/i, 'Gluten'], [/^(milch\w*|laktose\w*|lactose\w*)$/, /milch/i, 'Milch'], [/^(ei|eier|eifrei|eierfrei)$/, /^eier/i, 'Ei'],
+  [/^(nuss|nuesse|nuessen|nussfrei|schalenfruechte|mandeln?|haselnuesse|walnuesse|pistazien?)$/, /schalenfr/i, 'Nüsse'], [/^(soja|sojafrei)$/, /soja/i, 'Soja'], [/^(sesam|sesamfrei)$/, /sesam/i, 'Sesam'],
+  [/^(senf|senffrei)$/, /senf/i, 'Senf'], [/^(sellerie|selleriefrei)$/, /sellerie/i, 'Sellerie'],
+];
+/** Fragt die Suche nach einem Allergen? ohne = „ohne Milch“, „laktosefrei“, „Zöliakie“, „Milchallergie“ */
+export function allergenFrage(suche: string): { name: string; art: RegExp; ohne: boolean } | null {
+  const w = suchNorm(suche).split(' ').filter((x) => x && !['hat', 'mit', 'enthaelt', 'was', 'ist', 'ein', 'eine', 'kein', 'keine', 'produkt', 'produkte'].includes(x) || /^kein/.test(x));
+  const ohne = w.some((x) => /^(ohne|frei|kein|keine|keinen|allergie|allergisch|unvertraeglich\w*)$/.test(x) || /(frei|allergie|unvertraeglichkeit|intoleranz)$/.test(x) || x === 'zoeliakie');
+  const rest = w.filter((x) => !/^(ohne|frei|kein|keine|keinen|allergie|allergisch|unvertraeglich\w*)$/.test(x));
+  if (rest.length !== 1) { if (!ohne) return null; const f = ALLERGEN_WORTE.find(([re]) => rest.some((x) => re.test(x))); return f ? { name: f[2], art: f[1], ohne } : null; }
+  const f = ALLERGEN_WORTE.find(([re]) => re.test(rest[0]));
+  return f ? { name: f[2], art: f[1], ohne } : null;
+}
+export const ALLERGEN_HINWEIS = 'Bei Allergien zeigen wir keine Liste, damit nichts Falsches empfohlen wird. Schau immer im Steckbrief unter „Allergene“ nach. Spuren sind in der Backstube überall möglich.';

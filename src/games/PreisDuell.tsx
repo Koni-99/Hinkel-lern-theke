@@ -144,8 +144,8 @@ export function PreisDuellView({ images, best = 0, onSaveScore, onFinished, onLe
           </div>
           {!guess && (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '12px' }}>
-              <button onClick={() => answer('up')} style={{ ...btnPrimary, minHeight: '70px', fontSize: '21px', backgroundColor: TH.green }}>▲ Teurer</button>
-              <button onClick={() => answer('down')} style={{ ...btnPrimary, minHeight: '70px', fontSize: '21px', backgroundColor: TH.red }}>▼ Billiger</button>
+              <button onClick={() => answer('up')} style={{ ...btnPrimary, minHeight: '70px', fontSize: '21px', backgroundColor: TH.green, color: dc('#FFFFFF'), boxShadow: '0 5px 0 #173A26' }}>▲ Teurer</button>
+              <button onClick={() => answer('down')} style={{ ...btnPrimary, minHeight: '70px', fontSize: '21px', backgroundColor: TH.red, color: dc('#FFFFFF'), boxShadow: '0 5px 0 #6E2410' }}>▼ Billiger</button>
             </div>
           )}
           {guess && !lost && <div style={{ textAlign: 'center', fontSize: '18px', color: TH.green, fontWeight: 700 }}>Richtig, {b.name} kostet {centsText(parseCents(b.price))}. Weiter geht’s …</div>}

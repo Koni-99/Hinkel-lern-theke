@@ -19,7 +19,7 @@ import { UmfragenVerwaltung } from '../admin/UmfragenVerwaltung';
 
 import { CloudPayload } from '../types';
 import { cleanStatNumber, getRightAnswerText } from '../hilfen/allgemein';
-import { scoreKey } from '../hilfen/zusammenfuehren';
+import { lernstandLeeren, scoreKey } from '../hilfen/zusammenfuehren';
 import { originalProductData } from '../hilfen/produkte';
 import { SHOP_PRODUCTS } from '../daten/shopProducts';
 import { CATS, questions as BUILTIN_QUESTIONS, examQuestions as BUILTIN_EXAMS } from '../daten/questions';
@@ -372,10 +372,10 @@ export function AdminView({
   };
 
   const adminResetUserProgress = (targetUserKey: string, dispName: string) => {
-    if (!confirm('Möchtest du den gesamten Lernfortschritt von "' + dispName + '" wirklich auf 0% zurücksetzen?')) return;
+    if (!confirm('Lernfortschritt von "' + dispName + '" wirklich auf 0 % zurücksetzen? Gelernte Fragen, Fehler-Stapel und Lerntage werden gelöscht. Punkte, Trinkgeld, Gekauftes und Nachrichten bleiben.')) return;
     overwriteCloudDataDirectly((curr) => {
       if (curr.progress && curr.progress[targetUserKey]) {
-        curr.progress[targetUserKey] = { _displayName: dispName, wrongStats: {}, _onboarding: curr.progress[targetUserKey]._onboarding, _role: curr.progress[targetUserKey]._role, _ersteWocheFertig: curr.progress[targetUserKey]._ersteWocheFertig };
+        lernstandLeeren(curr.progress[targetUserKey]);
       }
       markDeleted(curr, 'progressReset', targetUserKey);
       return curr;

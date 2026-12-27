@@ -46,7 +46,12 @@ const fakeToken = () => {
 };
 const db = async (method, path = '', body) => {
   const res = await fetch(`${EMU}/hinkel_app${path}.json?ns=${NS}`, { method, headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
-  return res.json();
+  const r = await res.json();
+  // Seit Version 301 hat jeder neue Punkte-Eintrag einen eigenen Platz, Firebase liefert dann ein Objekt statt einer Liste
+  const liste = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.values(v) : v);
+  if (method === 'GET' && path === '/scores') return liste(r);
+  if (method === 'GET' && !path && r && r.scores) r.scores = liste(r.scores);
+  return r;
 };
 
 const SAMPLE = (() => {
@@ -428,7 +433,9 @@ async function offlineTests() {
       const fs = require('fs'), path = require('path');
       const dir = path.resolve(__dirname, '../public/stimme');
       const liste = new Set(JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8')));
-      const fehlt = keys.filter((k) => !liste.has(k) || !fs.existsSync(path.join(dir, k + '.mp3')));
+      // Neue Texte ohne Tondatei (Google-Schlüssel ging am 27.12.2026 nicht): die App nimmt dafür die Stimme des Geräts
+      const spaeter = new Set(JSON.parse(fs.readFileSync(path.resolve(__dirname, '../tools/stimme/fehlt-noch.json'), 'utf8')));
+      const fehlt = keys.filter((k) => !spaeter.has(k) && (!liste.has(k) || !fs.existsSync(path.join(dir, k + '.mp3'))));
       ok(`Hör-Lernen: Tondateien für alle ${keys.length} Texte vorhanden`, fehlt.length === 0, `${fehlt.length} fehlen (Werkzeug: node tools/stimme/erzeugen.mjs)`);
     }
     const ctxRoute = async (ctx) => {
@@ -2728,6 +2735,44 @@ async function offlineTests() {
     }
     ok('Nacht-Modus: keine schlecht lesbare Schrift (Start, Lernpfad, Spiele, Nachschlagen, Statistik, Hilfe)', schlecht.length === 0, schlecht.slice(0, 4).join(' | '));
   }]);
+  // Version 301: Änderungen einzeln merken statt ganze Stände mischen
+  teile.push(['Version 301: Sicher speichern (Rechnung)', async () => {
+    const K = kompiliere(['src/cloud/aenderungen.ts', 'src/hilfen/zusammenfuehren.ts', 'src/hilfen/suche.ts', 'src/cloud/live.ts']);
+    const { unterschied, paketAnwenden, merkeGespeichert, schonDa } = K.cloud_aenderungen;
+    const kopie = (x) => JSON.parse(JSON.stringify(x));
+    const alt = { scores: [{ id: 'b1', username: 'Ben', score: 5 }], progress: { anna: { _displayName: 'Anna', _tipCents: 1000, _days: ['2026-12-01'], Brot_easy: [1, 2], _kfragen: { k1: { q: 'Milch?' } }, _nachrichten: [{ id: 'a', t: 'x' }] }, ben: { _tipCents: 1000 } }, tombstones: {} };
+    const meins = kopie(alt); const an = meins.progress.anna;
+    an._tipCents = 1300; an._days.push('2026-12-02'); an.Brot_easy.push(7); an._nachrichten[0].gelesen = true; meins.scores.unshift({ id: 'a1', username: 'Anna', score: 50 });
+    const x = { q: 'q', s: 5, ts: 1000, wer: 'anna', c: unterschied(alt, meins) };
+    const cloud = kopie(alt); cloud.progress.ben._tipCents = 5000; cloud.progress.anna._tipCents = 2000; cloud.progress.anna._kfragen.k1.a = 'Ja'; cloud.progress.anna._nachrichten.push({ id: 'b', t: 'y' }); cloud.scores.push({ id: 'b2', username: 'Ben', score: 9 }); cloud.progress.anna._days.push('2026-12-03');
+    const n = kopie(cloud); paketAnwenden(n, x, n.tombstones); merkeGespeichert(n, x);
+    ok('Speichern: Trinkgeld von zwei Geräten zählt zusammen, Ben bleibt unberührt', n.progress.anna._tipCents === 2300 && n.progress.ben._tipCents === 5000);
+    ok('Speichern: Lernstand, Lerntage und Nachrichten beider Geräte bleiben', n.progress.anna.Brot_easy.join() === '1,2,7' && n.progress.anna._days.length === 3 && n.progress.anna._nachrichten.length === 2 && n.progress.anna._nachrichten[0].gelesen === true && n.progress.anna._kfragen.k1.a === 'Ja');
+    ok('Speichern: Punkte von beiden bleiben, nichts doppelt', n.scores.map((y) => y.id).sort().join() === 'a1,b1,b2');
+    ok('Speichern: schon Gespeichertes wird erkannt', schonDa(n, x) && !schonDa(cloud, x));
+    const um = [3, 1, 2]; const c2 = unterschied({ pinboard: { l: [1, 2, 3] } }, { pinboard: { l: um } }); const z = { pinboard: { l: [1, 2, 3] } }; paketAnwenden(z, { ...x, c: c2 }, {});
+    ok('Speichern: umsortierte Liste bleibt umsortiert', z.pinboard.l.join() === '3,1,2');
+    const re = kopie(cloud); re.tombstones = { progressReset: { anna: 2000 } }; paketAnwenden(re, x, re.tombstones);
+    ok('Speichern: vom Ausbilder zurückgesetzter Lernstand kommt nicht zurück, Trinkgeld schon', re.progress.anna.Brot_easy.join() === '1,2' && re.progress.anna._tipCents === 2300);
+    const baum = K.cloud_live.setAtPath({ scores: [{ id: 'b1' }] }, 'scores/1798336000000123', { id: 'neu' });
+    ok('Speichern: neuer Punkte-Eintrag kommt live an', Object.values(JSON.parse(JSON.stringify(baum)).scores).length === 2);
+    const pr = { _displayName: 'A', Brot_easy: [1], wrongStats: { 1: 2 }, _fehler: { 1: 1 }, _days: ['x'], _tipCents: 5, _geburtstag: '01-02', _kfragen: { a: 1 } }; K.hilfen_zusammenfuehren.lernstandLeeren(pr);
+    ok('Zurücksetzen löscht nur den Lernstand', Object.keys(pr).sort().join() === '_displayName,_geburtstag,_kfragen,_tipCents');
+    const f = K.hilfen_suche.allergenFrage;
+    ok('Suche versteht Allergene', f('ohne Milch').ohne && f('laktosefrei').name === 'Milch' && f('laktosefrei').ohne && f('Zöliakie').name === 'Gluten' && !f('Nüsse').ohne && f('Schweineohr ohne Schokolade') === null && f('Sauermilchbrot') === null);
+  }]);
+  teile.push(['Version 301: kleine Fehler behoben', async () => {
+    const d = await device({ user: 'Anna', viewport: { width: 390, height: 844 }, backup: SAMPLE });
+    await clearPopups(d.page); await click(nav(d.page).nth(3)); await settle(d.page, 500);
+    const feld = d.page.getByLabel('Produkt suchen'); await feld.waitFor({ timeout: 10000 }).catch(() => {});
+    await feld.fill('ohne Milch'); await sleep(250);
+    ok('Theke-Suche „ohne Milch“: Hinweis statt Produkte', (await d.page.locator('.lt-allergen-hinweis').count()) === 1 && (await d.page.locator('.lt-theke-ware').count()) === 0);
+    await feld.fill('Nüsse'); await sleep(250);
+    const w = await d.page.locator('.lt-theke-ware').count(), e = await d.page.locator('.lt-enthaelt').count();
+    ok('Theke-Suche „Nüsse“: alle Produkte mit Nüssen, gekennzeichnet', w > 40 && w === e, `${w}/${e}`);
+    ok('Version 301: keine Fehler', d.errors.length === 0, d.errors[0]);
+    await d.ctx.close();
+  }]);
   return teile;
 }
 
@@ -3069,6 +3114,34 @@ async function cloudTests() {
     ok('Ersatzweg: ohne Live-Verbindung werden die Daten trotzdem geladen', ok1);
     ok('Ersatzweg: keine Fehler', A.errors.length === 0, A.errors[0]);
     await A.ctx.close();
+  }]);
+  // Version 301: Sicher speichern bei schlechtem Netz, zwei Geräten und gelöschten Personen
+  teile.push(['Version 301: Sicher speichern', async () => {
+    const pr = (n) => ({ _displayName: n, _role: 'azubi', _intro: true, _levelSeen: 9, _tipCents: 1000, _tipSpent: 0 });
+    await db('PATCH', '/progress', { nele: { ...pr('Nele'), _kfragen: { k1: { q: 'Ist da Milch drin?', ts: 1 } } }, tom: pr('Tom') });
+    const A = await device({ cloud: true, user: 'Nele' }); await clearPopups(A.page); await sleep(1500);
+    await A.ctx.setOffline(true); await sleep(300);
+    await click(nav(A.page).nth(1)); await settle(A.page); await click(A.page.locator('button.lt-card:visible').first()); await settle(A.page); await click(A.page.locator('button.lt-card:visible').first()); await settle(A.page);
+    for (let i = 0; i < 20; i++) { const o = A.page.locator('button.lt-qopt:visible'); if (!(await o.count())) break; await click(o.nth(i % 2)); await sleep(250); const w = A.page.locator('button.lt-sticky-next:visible'); if (!(await w.count())) break; await click(w.first()); await sleep(250); }
+    await sleep(600);
+    const lern = (p) => JSON.stringify([Object.entries(p || {}).filter(([k, v]) => Array.isArray(v) && /_(easy|hard)$/.test(k)).map(([, v]) => v.length), Object.keys((p || {})._fehler || {}).length, (p || {})._days]);
+    const handy = await A.page.evaluate(() => { const b = JSON.parse(localStorage.getItem('hinkel_cloud_backup')); return { p: b.progress.nele, n: b.scores.filter((x) => x.username === 'Nele').length, offen: JSON.parse(localStorage.getItem('hinkel_offen') || '[]').length }; });
+    ok('Offline gelernt: steht auf dem Gerät und wartet aufs Speichern', handy.offen > 3 && /[1-9]/.test(lern(handy.p)), `${handy.offen} offen`);
+    await db('PATCH', '/progress/tom', { _tipSpent: 900, _tipCents: 5000 }); await db('PATCH', '/progress/nele/_kfragen/k1', { a: 'Nein' });
+    await A.ctx.setOffline(false);
+    let n = {}; for (let i = 0; i < 200; i++) { n = (await db('GET', '/progress/nele')) || {}; if (lern(n) === lern(handy.p)) break; await sleep(100); }
+    ok('Wieder online: Lernstand komplett in der Cloud', lern(n) === lern(handy.p), `${lern(n)} statt ${lern(handy.p)}`);
+    const tom = await db('GET', '/progress/tom');
+    ok('Wieder online: Trinkgeld vom Kollegen und Antwort vom Ausbilder unverändert', tom._tipCents === 5000 && tom._tipSpent === 900 && n._kfragen.k1.a === 'Nein');
+    const sc = (await db('GET', '/scores')).filter((x) => x.username === 'Nele');
+    ok('Wieder online: Runde zählt genau einmal', sc.length === handy.n && new Set(sc.map((x) => x.id)).size === sc.length, `${sc.length} statt ${handy.n}`);
+    // Vom Ausbilder gelöscht: das Gerät wird abgemeldet
+    A.page.on('dialog', (x) => x.accept().catch(() => {}));
+    await db('PATCH', '/tombstones', { 'users/nele': Date.now() + 1000 });
+    let weg = false; for (let i = 0; i < 150 && !weg; i++) { weg = !(await A.page.evaluate(() => localStorage.getItem('hinkel_username'))); if (!weg) await sleep(100); }
+    ok('Gelöschte Person wird abgemeldet', weg);
+    ok('Sicher speichern: keine Fehler', A.errors.length === 0, A.errors[0]);
+    await A.ctx.close(); await db('PUT', '/tombstones/users/nele', null);
   }]);
   await abarbeiten(teile.filter(([n]) => !process.env.NUR_CLOUD || new RegExp(process.env.NUR_CLOUD, 'i').test(n)), 1);
 }

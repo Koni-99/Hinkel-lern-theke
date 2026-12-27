@@ -40,7 +40,7 @@ export function todayLocal(): string {
 
 /** Firebase erlaubt in Schlüsseln kein . $ # [ ] /, Namen mit diesen Zeichen würden die ganze Synchronisation blockieren. */
 export function sanitizeUsername(name: string): string {
-  return name.replace(/[.$#[\]/]/g, "").trim();
+  return name.replace(/[.$#[\]/<>]/g, "").trim();
 }
 
 /** Richtige Antwort(en) einer Frage als Text. */
