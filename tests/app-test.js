@@ -1311,6 +1311,11 @@ async function offlineTests() {
     let da = false; for (let w = 0; w < 150 && !da; w++) { da = await fr.evaluate(() => !!D3.da); if (!da) await sleep(100); }
     const b = da ? await fr.evaluate(() => { const aus = []; for (const a of ['laib', 'krusti', 'baguette', 'stuten', 'broetchen', 'brezel']) { const g = new THREE.Group(); l3_kleinbrot(g, a, 0, 50, 0, .3, .8); g.updateMatrixWorld(true); aus.push(new THREE.Box3().setFromObject(g, true).min.y); } return aus; }) : [];
     ok('3D: Brote liegen auf, keins schwebt oder steckt im Brett', b.length === 6 && b.every((v) => Math.abs(v - 50) < 1), JSON.stringify(b));
+    const v5 = da ? await fr.evaluate(() => { const kiste = (o) => { o.updateMatrixWorld(true); return new THREE.Box3().setFromObject(o, true); }, h = LAUF_MASSE.aufsteller, tafel = L3_HIND.aufsteller(h[0], h[1]); tafel.updateMatrixWorld(true);
+      const schild = tafel.children[tafel.children.length - 1], um = schild.matrixWorld.clone().invert(), v = new THREE.Vector3(); let vor = -99; // ragt das Brett vor die Schrift?
+      tafel.children.slice(0, -1).forEach((o) => o.traverse((q) => { const g = q.geometry && q.geometry.attributes.position; if (g) for (let i = 0; i < g.count; i++) vor = Math.max(vor, v.fromBufferAttribute(g, i).applyMatrix4(q.matrixWorld).applyMatrix4(um).z); }));
+      const bg = kiste(t3_bogen()); return { tafel: vor > -20 && vor < -.1, vor, bogen: bg.min.y < -50 && bg.max.y > 330 && Math.abs(bg.min.x + bg.max.x) < 1 }; }) : {};
+    ok('3D: Tafel ist lesbar, Brückenbogen hat beide Pfosten', v5.tafel && v5.bogen, JSON.stringify(v5));
     ok('Version 304: keine Fehler', d.errors.length === 0, d.errors[0]); await d.ctx.close();
   }]);
   // Version 299: Vollbild am Handy, später weiterspielen, Ziele, Texte nicht übereinander, Himmel im Stapler früher
@@ -3220,9 +3225,9 @@ async function cloudTests() {
     await click(nav(A.page).nth(1)); await settle(A.page); await click(A.page.locator('button.lt-card:visible').first()); await settle(A.page); await click(A.page.locator('button.lt-card:visible').first()); await settle(A.page);
     for (let i = 0; i < 20; i++) { const o = A.page.locator('button.lt-qopt:visible'); if (!(await o.count())) break; await click(o.nth(i % 2)); await sleep(250); const w = A.page.locator('button.lt-sticky-next:visible'); if (!(await w.count())) break; await click(w.first()); await sleep(250); }
     await sleep(600);
-    const lern = (p) => JSON.stringify([Object.entries(p || {}).filter(([k, v]) => Array.isArray(v) && /_(easy|hard)$/.test(k)).map(([, v]) => v.length), Object.keys((p || {})._fehler || {}).length, (p || {})._days]);
+    const lern = (p) => JSON.stringify([Object.entries(p || {}).filter(([k, v]) => Array.isArray(v) && /_(easy|hard)$/.test(k)).map(([k, v]) => `${k}:${v.length}`).sort(), Object.keys((p || {})._fehler || {}).length, (p || {})._days]);
     const handy = await A.page.evaluate(() => { const b = JSON.parse(localStorage.getItem('hinkel_cloud_backup')); return { p: b.progress.nele, n: b.scores.filter((x) => x.username === 'Nele').length, offen: JSON.parse(localStorage.getItem('hinkel_offen') || '[]').length }; });
-    ok('Offline gelernt: steht auf dem Gerät und wartet aufs Speichern', handy.offen > 3 && /[1-9]/.test(lern(handy.p)), `${handy.offen} offen`);
+    ok('Offline gelernt: steht auf dem Gerät und wartet aufs Speichern', handy.offen > 3 && /:[1-9]/.test(lern(handy.p)), `${handy.offen} offen`);
     await db('PATCH', '/progress/tom', { _tipSpent: 900, _tipCents: 5000 }); await db('PATCH', '/progress/nele/_kfragen/k1', { a: 'Nein' });
     await A.ctx.setOffline(false);
     let n = {}; for (let i = 0; i < 200; i++) { n = (await db('GET', '/progress/nele')) || {}; if (lern(n) === lern(handy.p)) break; await sleep(100); }
