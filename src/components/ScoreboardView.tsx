@@ -15,7 +15,7 @@ const C = {
   cream: dc('#FFFBF2'),
   line: dc('#E3D3B6'),
   yellow: dc('#FFF0C2'),
-  serif: "'Fredoka', Georgia, serif",
+  serif: "'Fraunces', 'Plus Jakarta Sans', Georgia, serif",
   mono: "'Courier Prime', 'Courier New', monospace",
 };
 

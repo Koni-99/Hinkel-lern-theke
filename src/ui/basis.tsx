@@ -19,7 +19,7 @@ export const TH = {
   tintBlue: dc('#F6EFE2'),
   green: dc('#2F5D3A'),
   red: dc('#9A3412'),
-  serif: "'Fredoka', Georgia, serif",
+  serif: "'Fraunces', 'Plus Jakarta Sans', Georgia, serif",
 };
 
 /** Weiße Karte mit hellem Rand */

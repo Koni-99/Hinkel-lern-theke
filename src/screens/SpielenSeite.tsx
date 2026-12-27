@@ -70,7 +70,7 @@ export function SpielenSeite({ fetchCloudData, cloudData, isAdmin, setActiveTab,
   const card = (k: string, _tint: string, ink: string) => {
     const g = games[k];
     return (
-      <button key={k} onClick={g.action} className="lt-card" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '8px', padding: '16px', minWidth: 0, borderRadius: '20px', border: 'none', backgroundColor: dc('#FFFFFF'), boxShadow: '0 1px 2px rgba(31,20,12,.05), 0 10px 24px -16px rgba(31,20,12,.4)', color: LT.ink, textAlign: 'left', cursor: 'pointer' }}>
+      <button key={k} onClick={g.action} className="lt-card lt-zeile" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '8px', padding: '16px', minWidth: 0, borderRadius: '20px', border: 'none', backgroundColor: dc('#FFFFFF'), boxShadow: '0 1px 2px rgba(31,20,12,.05), 0 10px 24px -16px rgba(31,20,12,.4)', color: LT.ink, textAlign: 'left', cursor: 'pointer' }}>
         <span style={{ position: 'relative', width: '48px', height: '48px', borderRadius: '14px', backgroundColor: g.duel ? dc('#FFFFFF') : '#1F140C', display: 'flex', alignItems: 'center', justifyContent: 'center', ...(g.duel ? {} : { boxShadow: 'inset 0 1px 0 rgba(255,216,107,.18), 0 4px 10px -6px rgba(31,20,12,.6)' }) }}>
           {g.duel ? <><DuelSwords size={34} /><DuelBadge n={g.duel} /></> : <span style={{ color: '#FFD86B', display: 'flex' }} aria-hidden="true"><LtIcon paths={GAME_ICON[g.title] || ICON.game} size={25} width={1.9} /></span>}
         </span>
@@ -89,7 +89,7 @@ export function SpielenSeite({ fetchCloudData, cloudData, isAdmin, setActiveTab,
     <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
       <div>
         <h1 style={{ margin: 0, fontFamily: TH.serif, fontWeight: 400, fontSize: '42px', lineHeight: 1.05 }}>Spielen</h1>
-        <p style={{ margin: '6px 0 0', fontSize: '18px', color: LT.brown }}>Die Spiele bringen Punkte für die Bestenliste, „Zum Abschalten“ ganz unten ist nur zum Entspannen. Spiele mit „zählt fürs Lernen“ haken nebenbei auch Lernfragen ab.</p>
+        <p style={{ margin: '6px 0 0', fontSize: '18px', color: LT.brown }}>Punkte sammeln und nebenbei lernen. Ganz unten: „Zum Abschalten“.</p>
       </div>
       {lastKey && lastGroup && (
         <button onClick={games[lastKey].action} className="lt-card" style={{ display: 'flex', alignItems: 'center', gap: '14px', padding: '14px 16px', borderRadius: '20px', border: 'none', backgroundColor: LT.brown, color: dc('#FFF6E0'), textAlign: 'left', cursor: 'pointer' }}>
@@ -110,7 +110,7 @@ export function SpielenSeite({ fetchCloudData, cloudData, isAdmin, setActiveTab,
             <h2 id="lt-focus-h" style={{ margin: 0, fontFamily: LT.serif, fontWeight: 400, fontSize: '24px' }}>Dein Schwachstellen-Training</h2>
             {tw.length > 0 ? (
               <>
-                <p style={{ margin: 0, fontSize: '16px', color: LT.brown, lineHeight: 1.45 }}>Diese Produkte kommen in „Welches Brot ist das?“, Allergene-Training, „Teurer oder billiger?“, Schneide-Profi und Alternativen-Jäger jetzt öfter dran, bis du sie sicher kannst:</p>
+                <p style={{ margin: 0, fontSize: '16px', color: LT.brown, lineHeight: 1.45 }}>Diese Produkte kommen in den Spielen jetzt öfter dran, bis du sie sicher kannst:</p>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
                   {tw.map(x => <span key={x.name} style={{ padding: '6px 12px', borderRadius: '999px', backgroundColor: x.level >= 4 ? dc('#FCE1D2') : dc('#FFF0C2'), color: x.level >= 4 ? dc('#9A3412') : dc('#6B4A12'), fontWeight: 700, fontSize: '15px' }}>{x.name}</span>)}
                 </div>

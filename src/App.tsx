@@ -7,8 +7,10 @@ import { CATS, questions as rawQuestions, examQuestions } from './daten/question
 import { SHOP_PRODUCTS } from './daten/shopProducts';
 import { merkeFalsch, gewaehlterText } from './hilfen/falscheAntworten';
 // Versionsnummer, unten in der App sichtbar. So sieht man sofort, ob alle Dateien neu eingefügt wurden.
-const APP_VERSION: number = 301;
+const APP_VERSION: number = 302;
 /** Version 271: Seiten, auf denen Teigi mitkommt (dort reagiert er auf Antworten oder spricht beim Vorlesen mit) */
+/** Version 302: Ruhe-Modus am Handy und Tablet: beim Spielen nur eine schmale Leiste statt Kopf und Menü */
+const RUHE_SEITEN = ['theke', 'telefon', 'ofen', 'rechnen', 'kassenblitz', 'tueten', 'ansturm', 'preisduell', 'bilderquiz', 'schneiden', 'allergene', 'alternativen', 'battle'];
 const TEIGI_SEITEN = ['theke', 'telefon', 'ofen', 'rechnen', 'kassenblitz', 'tueten', 'ansturm', 'preisduell', 'bilderquiz', 'schneiden', 'allergene', 'alternativen', 'battle', 'advent', 'hoeren'];
 // Diese Bereiche werden erst geladen, wenn man sie öffnet (schnellerer Start)
 const FlashcardView = lazy(() => import('./components/FlashcardView').then((m) => ({ default: m.FlashcardView })));
@@ -30,7 +32,7 @@ import { TeigiBegleiter } from './ui/teigiBegleiter';
 import { lernkastenVon, karteBewerten } from './hilfen/lernkasten';
 import { geschenkeSchicken, anzahlVon, geschenkeHeute, offeneGeschenke, geschenkAnnehmen, jokerVon, schutzNoetig, schutzEinsetzen } from './hilfen/geschenke';
 import { alleRanglisten, abNeustart, ausgabenInWertung, neustartVon, sonderPunkte, serieSchutzTage } from './hilfen/wertungen';
-import { zaehleSeite, offeneNutzung, hatOffeneNutzung, leereNutzung, addiereNutzung } from './hilfen/nutzung';
+import { SEITEN, zaehleSeite, offeneNutzung, hatOffeneNutzung, leereNutzung, addiereNutzung } from './hilfen/nutzung';
 import { neuerMonatSnap } from './hilfen/meinMonat';
 import { zurueckVerbraucht } from './hilfen/zurueck';
 import { UmfrageKarten } from './screens/UmfrageKarten';
@@ -2652,13 +2654,17 @@ export default function App() {
 
   const GAME_TABS = ['spielen', 'ansturm', 'battle', 'kassenblitz', 'tueten', 'alternativen', 'theke', 'bilderquiz', 'allergene', 'preisduell', 'schneiden', 'advent', 'telefon', 'ofen', 'rechnen'];
   const myRoleEarly = ((cloudData.progress || {})[username.toLowerCase()] || {})._role;
-  const navItems = [
+  // Version 302: Ruhe-Modus (nur CSS bis 1050 px Breite, am PC bleibt alles wie es ist)
+  const quizLaeuft = activeTab === 'quiz' && selectedLevel !== null && quizList.length > 0 && !quizFinished;
+  const ruhe = !!username && (quizLaeuft || RUHE_SEITEN.includes(activeTab));
+  const ruheZu = () => { if (quizLaeuft) { setCurrentQuizCategory(null); setSelectedLevel(null); } else setActiveTab('spielen'); window.scrollTo(0, 0); };
+  const navItems: { id: string; label: string; kurz?: string; icon: string[]; active: boolean; action: () => void; mobile: boolean }[] = [
     { id: 'home', label: 'Start', icon: ICON.home, active: activeTab === 'home', action: () => setActiveTab('home'), mobile: true },
     { id: 'quiz', label: 'Lernen', icon: ICON.book, active: activeTab === 'quiz' || activeTab === 'pfad', action: goLernen, mobile: true },
     { id: 'spielen', label: 'Spielen', icon: ICON.game, active: GAME_TABS.includes(activeTab), action: () => setActiveTab('spielen'), mobile: true },
-    { id: 'nachschlagen', label: 'Nachschlagen', icon: ICON.search, active: activeTab === 'nachschlagen' || activeTab === 'flashcards', action: () => setActiveTab('nachschlagen'), mobile: true },
-    ...(myRoleEarly === 'azubi' || isAdmin ? [{ id: 'ausbildung', label: 'Ausbildung', icon: ICON.cap, active: activeTab === 'ausbildung', action: () => setActiveTab('ausbildung'), mobile: myRoleEarly === 'azubi' }] : []),
-    { id: 'scoreboard', label: 'Bestenliste', icon: ICON.trophy, active: activeTab === 'scoreboard', action: () => { setActiveTab('scoreboard'); fetchCloudData(); }, mobile: true },
+    { id: 'nachschlagen', label: 'Nachschlagen', kurz: 'Theke', icon: ICON.bread, active: activeTab === 'nachschlagen' || activeTab === 'flashcards', action: () => setActiveTab('nachschlagen'), mobile: true },
+    ...(myRoleEarly === 'azubi' || isAdmin ? [{ id: 'ausbildung', label: 'Ausbildung', kurz: 'Azubi', icon: ICON.cap, active: activeTab === 'ausbildung', action: () => setActiveTab('ausbildung'), mobile: myRoleEarly === 'azubi' }] : []),
+    { id: 'scoreboard', label: 'Bestenliste', kurz: 'Rangliste', icon: ICON.trophy, active: activeTab === 'scoreboard', action: () => { setActiveTab('scoreboard'); fetchCloudData(); }, mobile: true },
     ...(isAdmin ? [{ id: 'admin', label: 'Ausbilder', icon: ICON.sliders, active: activeTab === 'admin', action: () => { setActiveTab('admin'); fetchCloudData(); }, mobile: true }] : [])
   ];
 
@@ -2699,11 +2705,17 @@ export default function App() {
   );
 
   return (
-    <div className={`lt-root lt-shell${modusKlassen(kopf)}${myProg._theme ? ` lt-${String(myProg._theme).replace('th_', 'th-')}` : ''}`} style={{ minHeight: '100vh', backgroundColor: LT.cream, color: LT.ink, paddingBottom: '56px', display: 'flex', flexDirection: 'column', alignItems: 'center', zoom: bigFont ? 1.15 : 1 }}>
+    <div className={`lt-root lt-shell${ruhe ? ' lt-ruhe' : ''}${modusKlassen(kopf)}${myProg._theme ? ` lt-${String(myProg._theme).replace('th_', 'th-')}` : ''}`} style={{ minHeight: '100vh', backgroundColor: LT.cream, color: LT.ink, paddingBottom: '56px', display: 'flex', flexDirection: 'column', alignItems: 'center', zoom: bigFont ? 1.15 : 1 }}>
       <style>{LT_CSS}</style>
       {bootWait && !cloudConnected && (typeof navigator === 'undefined' || navigator.onLine) && <div className="lt-boot" role="status"><img src={HINKEL_KUEKEN} alt="" className="lt-loaded lt-boot-kueken" style={{ height: '110px', width: 'auto' }} /><div className="lt-boot-bar" aria-hidden="true"><i /></div><strong style={{ fontSize: '18px', color: LT.brown }}>Frische Daten werden geholt …</strong></div>}
 
       {aktualisiertZeit && !bootWait && !cloudConnected && !!username && (typeof navigator === 'undefined' || navigator.onLine) && <div className="lt-aktualisiert lt-papier" role="status" style={{ position: 'fixed', top: 'calc(env(safe-area-inset-top, 0px) + 8px)', left: '50%', transform: 'translateX(-50%)', zIndex: 1100, padding: '6px 14px', borderRadius: '999px', backgroundColor: '#FFF3CF', color: '#2B170A', fontSize: '14px', fontWeight: 700, boxShadow: '0 6px 16px -8px rgba(31,20,12,.5)', pointerEvents: 'none' }}>Wird aktualisiert …</div>}
+      {ruhe && (
+        <div className="lt-ruhe-leiste">
+          <button type="button" className="lt-ruhe-zu" onClick={ruheZu} aria-label={quizLaeuft ? 'Quiz beenden' : 'Spiel beenden'}><LtIcon paths={['M6 6l12 12', 'M18 6 6 18']} size={20} width={2.6} /></button>
+          <span className="lt-ruhe-titel"><strong>{quizLaeuft ? (currentQuizCategory === 'Alle' ? 'Alle Bereiche' : currentQuizCategory) : SEITEN[activeTab]}</strong>{!isAdmin && <span>{shownScore.value.toLocaleString('de-DE')} Punkte</span>}</span>
+        </div>
+      )}
       {/* ── Gelbe Markise mit Logo ── */}
       <div className="lt-awnwrap" style={{ width: '100%' }}>
         <div className={`${activeTab === 'home' ? 'lt-awning' : 'lt-awning lt-awning-sm'}${skySky ? ' lt-wx-on' : ''}`} style={{ position: 'relative', overflow: 'hidden', backgroundColor: LT.yellow, backgroundImage: 'linear-gradient(180deg, rgba(75,42,20,0.12) 0px, rgba(75,42,20,0) 18px)', display: 'flex', alignItems: 'center', justifyContent: 'center', paddingTop: 'env(safe-area-inset-top)' }}>
@@ -2839,7 +2851,7 @@ export default function App() {
         {activeTab === 'nachschlagen' && <NachschlagenSeite kundenfragenNeu={kfNeu.length} images={productImages} zeigeSteckbrief={zeigeSteckbrief} {...{ openSeasons, setOpenSeasons, setActiveTab, setSpickArea, setSpickView, fullSeasonalMap }} />}
 
         {/* ═════════ LERNEN-ÜBERSICHT ═════════ */}
-        {activeTab === 'quiz' && currentQuizCategory === null && <QuizCategories {...{ username, fetchCloudData, questions, isAdmin, setActiveTab, setPfadMsg, setCurrentQuizCategory, setSelectedSubfilter, setSelectedLevel, setBattleState, EXPERT_MIN, launchMeisterRunde, launchExpertQuiz, launchDailyChallenge, launchPersonalWeaknessQuiz, launchSonderverkaufTrainer, getCategoryProgress, overallPercent, myWrongCount, fehlerDue, isDailyDone, isMeister, meisterLeft, myProg, onboarding, showErsteWoche, appWeek, showAppWeek, nowMonth, learnableCount, examSection }}  lieblingsZahl={isAdmin ? 0 : lieblingsFragen().length} onLieblings={launchLieblingsQuiz} />}
+        {activeTab === 'quiz' && currentQuizCategory === null && <QuizCategories {...{ username, questions, isAdmin, setActiveTab, setPfadMsg, setCurrentQuizCategory, setSelectedSubfilter, setSelectedLevel, EXPERT_MIN, launchMeisterRunde, launchExpertQuiz, launchDailyChallenge, launchPersonalWeaknessQuiz, launchSonderverkaufTrainer, getCategoryProgress, overallPercent, myWrongCount, fehlerDue, isDailyDone, isMeister, meisterLeft, myProg, onboarding, showErsteWoche, appWeek, showAppWeek, learnableCount, examSection }}  lieblingsZahl={isAdmin ? 0 : lieblingsFragen().length} onLieblings={launchLieblingsQuiz} />}
 
         {/* ═════════ SCHWIERIGKEIT WÄHLEN ═════════ */}
         {activeTab === 'quiz' && currentQuizCategory !== null && selectedLevel === null && <QuizLevels {...{ questions, isAdmin, currentQuizCategory, setCurrentQuizCategory, selectedSubfilter, setSelectedSubfilter, onlyNew, toggleOnlyNew, quizPool, launchQuizWithLevel, overallPercent, myProg }} />}
@@ -2985,7 +2997,7 @@ export default function App() {
       {/* ── Versionsanzeige ── */}
       {(() => {
         return (
-          <div style={{ marginTop: '40px', fontSize: '14px', color: LT.muted, fontWeight: 400, textAlign: 'center', padding: '0 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
+          <div className="lt-seitenfuss" style={{ marginTop: '40px', fontSize: '14px', color: LT.muted, fontWeight: 400, textAlign: 'center', padding: '0 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
             {username && <button onClick={() => setActiveTab('hilfe')} style={{ minHeight: '44px', padding: '0 16px', borderRadius: '999px', border: 'none', backgroundColor: LT.yellow, color: LT.ink, fontSize: '15px', fontWeight: 800, cursor: 'pointer' }}>So funktioniert die Lern-Theke</button>}
                         {activeTab === 'home' && <button onClick={toggleSky} aria-pressed={!skyOn} style={{ minHeight: '44px', padding: '0 14px', borderRadius: '999px', border: `2px solid ${LT.line}`, backgroundColor: dc('#FFFFFF'), color: LT.muted, fontSize: '14px', fontWeight: 700, cursor: 'pointer' }}>
               {skyOn ? 'Markise wieder gelb' : 'Markise zeigt das Wetter'}
@@ -3013,7 +3025,7 @@ export default function App() {
               ? <span style={{ position: 'relative', display: 'inline-flex' }}><DuelSwords size={36} /><DuelBadge n={duelInvites} /></span>
               : item.id === 'scoreboard' && overtaken ? <span style={{ position: 'relative', display: 'inline-flex' }}><LtIcon paths={item.icon} size={25} width={item.active ? 2.4 : 2} /><span className="lt-dot-pulse" aria-hidden="true" style={{ position: 'absolute', top: '-3px', right: '-5px', width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#D92D20' }} /></span>
               : <LtIcon paths={item.icon} size={25} width={item.active ? 2.4 : 2} />}
-            <span className="lt-nav-lbl" aria-hidden="true">{item.label}</span>
+            <span className="lt-nav-lbl" aria-hidden="true"><span className="lt-nav-lang">{item.label}</span><span className="lt-nav-kurz">{item.kurz || item.label}</span></span>
           </button>
         ))}
       </nav>); })()}

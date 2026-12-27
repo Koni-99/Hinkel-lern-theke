@@ -27,7 +27,7 @@ export type NachschlagenSeiteProps = {
   zeigeSteckbrief?: (name: string) => void;
 };
 
-const DISPLAY = "'Bricolage Grotesque', 'Atkinson Hyperlegible', sans-serif";
+const DISPLAY = "'Bricolage Grotesque', 'Atkinson Hyperlegible', sans-serif"; // nur noch für die Preisschilder
 const REITER = ['Alles', 'Brot', 'Brötchen', 'Kleingebäck', 'Feingebäck', 'Kuchen', 'Stuten & Brioche', 'Herzhafte Snacks', 'Weihnachtsgebäck', 'Saisongebäck'];
 const AUF_EINEN_BLICK = 9;
 const preisKurz = (p?: string) => (p || '').replace(/\s*€\s*$/, '').trim();
@@ -64,7 +64,7 @@ export function NachschlagenSeite({ openSeasons, setOpenSeasons, setActiveTab, s
 
   // Version 287: Karten wie auf der Lernen-Seite (weiß, dunkles Symbol-Kästchen, Serif-Überschrift), Wunsch des Nutzers
   const bereich = (opt: { titel: string; text: string; icon: string[]; onClick: () => void; neu?: string }) => (
-    <button key={opt.titel} onClick={opt.onClick} className="lt-card lt-theke-bereich" style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '8px', padding: '22px', borderRadius: '22px', border: 'none', backgroundColor: dc('#FFFFFF'), boxShadow: '0 1px 2px rgba(31,20,12,.05), 0 10px 24px -16px rgba(31,20,12,.4)', color: LT.ink, textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit' }}>
+    <button key={opt.titel} onClick={opt.onClick} className="lt-card lt-theke-bereich lt-zeile" style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '8px', padding: '22px', borderRadius: '22px', border: 'none', backgroundColor: dc('#FFFFFF'), boxShadow: '0 1px 2px rgba(31,20,12,.05), 0 10px 24px -16px rgba(31,20,12,.4)', color: LT.ink, textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit' }}>
       {opt.neu && <span style={{ position: 'absolute', top: '18px', right: '18px', padding: '4px 12px', borderRadius: '999px', backgroundColor: LT.yellow, color: '#2B170A', fontSize: '14px', fontWeight: 800 }} className="lt-papier">{opt.neu}</span>}
       <span aria-hidden="true" style={{ display: 'flex', width: '44px', height: '44px', borderRadius: '12px', backgroundColor: '#1F140C', color: '#FFD86B', alignItems: 'center', justifyContent: 'center', boxShadow: 'inset 0 1px 0 rgba(255,216,107,.18), 0 4px 10px -6px rgba(31,20,12,.6)' }}><LtIcon paths={opt.icon} size={24} /></span>
       <span style={{ fontFamily: LT.serif, fontSize: '24px', lineHeight: 1.1 }}>{opt.titel}</span>
@@ -75,7 +75,7 @@ export function NachschlagenSeite({ openSeasons, setOpenSeasons, setActiveTab, s
   return (
     <div className="lt-theke-seite" style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
       <div>
-        <h1 style={{ margin: 0, fontFamily: DISPLAY, fontWeight: 800, fontSize: '40px', letterSpacing: '-1px', lineHeight: 1 }}>Unsere Theke</h1>
+        <h1 style={{ margin: 0, fontFamily: LT.serif, fontWeight: 400, fontSize: '42px', lineHeight: 1.05 }}>Unsere Theke</h1>
         <p style={{ margin: '8px 0 0', fontSize: '18px', color: LT.brown }}>Der Kunde fragt, du schlägst es hier nach.</p>
       </div>
 
@@ -127,7 +127,7 @@ export function NachschlagenSeite({ openSeasons, setOpenSeasons, setActiveTab, s
         </button>
       )}
 
-      <h2 style={{ margin: '10px 0 -4px', fontFamily: DISPLAY, fontWeight: 700, fontSize: '24px' }}>Mehr nachschlagen</h2>
+      <h2 style={{ margin: '10px 0 -4px', fontFamily: LT.serif, fontWeight: 400, fontSize: '30px' }}>Mehr nachschlagen</h2>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
         {bereich({ titel: 'Spickzettel Fachwissen', text: 'Sauerteig, Mehl, Frische, Schnittgrößen', icon: ICON.book, onClick: () => { setSpickArea('fach'); setSpickView(undefined); setActiveTab('flashcards'); } })}
         {bereich({ titel: 'Das hat ein Kunde gefragt', text: 'Fragen von der Theke mit Antwort', icon: ICON.chat, onClick: () => setActiveTab('kundenfragen'), neu: kundenfragenNeu > 0 ? (kundenfragenNeu === 1 ? 'Neue Antwort' : `${kundenfragenNeu} neu`) : undefined })}
@@ -137,7 +137,7 @@ export function NachschlagenSeite({ openSeasons, setOpenSeasons, setActiveTab, s
       </div>
 
       <section style={{ padding: '18px', borderRadius: '22px', backgroundColor: dc('#FFFFFF'), border: `1px solid ${LT.line}`, display: 'flex', flexDirection: 'column', gap: '10px' }}>
-        <h2 style={{ margin: 0, fontFamily: DISPLAY, fontWeight: 700, fontSize: '24px', display: 'flex', alignItems: 'center', gap: '10px' }}><LtIcon paths={ICON.leaf} size={24} />Saisonkalender</h2>
+        <h2 style={{ margin: 0, fontFamily: LT.serif, fontWeight: 400, fontSize: '24px', display: 'flex', alignItems: 'center', gap: '10px' }}><LtIcon paths={ICON.leaf} size={24} />Saisonkalender</h2>
         <p style={{ margin: 0, fontSize: '16px', color: LT.brown }}>Was gibt es wann? Tippe auf eine Jahreszeit.</p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
           {[

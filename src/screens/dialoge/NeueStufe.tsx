@@ -17,15 +17,20 @@ const CSS = `
   background:radial-gradient(ellipse at 50% 38%,#6A3F1E 0%,#2B170A 62%,#1A0D05 100%);animation:ltSfEin .35s ease both}
 .lt-sf-strahlen{position:absolute;left:50%;top:38%;width:220vmax;height:220vmax;transform:translate(-50%,-50%);pointer-events:none;
   background:repeating-conic-gradient(from 0deg,rgba(255,199,44,.16) 0deg 8deg,rgba(255,199,44,0) 8deg 20deg);
-  -webkit-mask:radial-gradient(circle,#000 0%,transparent 55%);mask:radial-gradient(circle,#000 0%,transparent 55%);animation:ltSfDrehen 24s linear infinite}
+  -webkit-mask:radial-gradient(circle,#000 0%,transparent 55%);mask:radial-gradient(circle,#000 0%,transparent 55%);animation:ltSfDrehen 24s linear 1}
 .lt-sf-regen{position:absolute;inset:0;pointer-events:none;z-index:0}
-.lt-sf-brezel{position:absolute;top:-60px;animation:ltSfFallen linear infinite;opacity:.55;filter:saturate(.9)}
+.lt-sf-brezel{position:absolute;top:-60px;animation:ltSfFallen linear 1 both;opacity:.55;filter:saturate(.9)}
 .lt-sf-karte{position:relative;z-index:1;width:100%;max-width:400px;text-align:center;color:#FFF6E0;display:flex;flex-direction:column;align-items:center;gap:14px}
 .lt-sf-ueber{font-size:14px;font-weight:700;letter-spacing:.22em;text-transform:uppercase;color:#FFE27A;animation:ltSfHoch .5s cubic-bezier(.2,.8,.2,1) .25s both}
-.lt-sf-medaille{position:relative;width:160px;height:160px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:80px;line-height:1;
-  background:radial-gradient(circle at 35% 30%,#FFF3C4,#FFC72C 45%,#C9971C 100%);box-shadow:0 0 0 8px rgba(255,199,44,.25),0 0 60px rgba(255,199,44,.55),inset 0 -8px 16px rgba(120,80,0,.35);
-  animation:ltSfPop .9s cubic-bezier(.2,1.6,.4,1) .35s both}
-.lt-sf-medaille::after{content:"";position:absolute;inset:-14px;border-radius:50%;border:2px dashed rgba(255,226,122,.6);animation:ltSfKreis 14s linear infinite reverse}
+.lt-sf-medaille{position:relative;width:160px;height:160px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:80px;line-height:1;perspective:700px;filter:drop-shadow(0 18px 22px rgba(0,0,0,.45))}
+.lt-sf-medaille::before{content:"";position:absolute;inset:-30px;border-radius:50%;background:radial-gradient(circle,rgba(255,199,44,.5),rgba(255,199,44,0) 68%)}
+.lt-sf-muenze{position:relative;width:160px;height:160px;transform-style:preserve-3d;animation:ltSfMuenze 2.6s cubic-bezier(.15,.7,.2,1) .3s both}
+.lt-sf-muenze>i{position:absolute;inset:0;border-radius:50%;background:linear-gradient(90deg,#8A5A00,#E8B62C 30%,#FFE79A 50%,#C98F10 70%,#7A4E00)}
+.lt-sf-vorn,.lt-sf-hinten{position:absolute;inset:0;border-radius:50%;display:flex;align-items:center;justify-content:center;backface-visibility:hidden;-webkit-backface-visibility:hidden;
+  background:radial-gradient(circle at 34% 28%,#FFF6CF,#FFD04A 42%,#D79F1C 100%);box-shadow:inset 0 0 0 7px #E9B62E,inset 0 0 0 9px rgba(122,78,0,.45),inset 0 -10px 18px rgba(120,80,0,.35)}
+.lt-sf-vorn{transform:translateZ(9px)}
+.lt-sf-hinten{transform:rotateY(180deg) translateZ(9px);font-family:'Fraunces',Georgia,serif;font-weight:700;color:#7A4E00;text-shadow:0 2px 0 #FFEFB0}
+.lt-sf-medaille::after{content:"";position:absolute;inset:-14px;border-radius:50%;border:2px dashed rgba(255,226,122,.6);animation:ltSfKreis 14s linear 1 reverse}
 .lt-sf-titel{font-family:'Bricolage Grotesque','Atkinson Hyperlegible',Verdana,sans-serif;font-weight:800;font-size:clamp(32px,10vw,46px);line-height:1.02;color:#FFE27A;text-shadow:0 2px 0 #8A5A00,0 10px 30px rgba(0,0,0,.45);animation:ltSfHoch .6s cubic-bezier(.2,.8,.2,1) .8s both}
 .lt-sf-stufe{font-size:18px;font-weight:700;animation:ltSfHoch .5s ease 1s both}
 .lt-sf-weg{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;font-size:15px;color:#F0D9AE;animation:ltSfHoch .5s ease 1.1s both}
@@ -38,7 +43,7 @@ const CSS = `
 @keyframes ltSfEin{from{opacity:0}to{opacity:1}}
 @keyframes ltSfDrehen{to{transform:translate(-50%,-50%) rotate(360deg)}}
 @keyframes ltSfKreis{to{transform:rotate(360deg)}}
-@keyframes ltSfPop{0%{transform:scale(0) rotate(-30deg);opacity:0}60%{transform:scale(1.15) rotate(6deg);opacity:1}100%{transform:scale(1) rotate(0)}}
+@keyframes ltSfMuenze{0%{transform:translateY(-70vh) rotateX(-20deg) rotateY(-1080deg)}35%{transform:translateY(0) rotateX(14deg) rotateY(-560deg)}48%{transform:translateY(-26px) rotateX(8deg) rotateY(-380deg)}62%{transform:translateY(0) rotateX(6deg) rotateY(-210deg)}100%{transform:none}}
 @keyframes ltSfHoch{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
 @keyframes ltSfFuellen{to{width:var(--ziel)}}
 @keyframes ltSfFallen{0%{transform:translateY(0) rotate(0)}100%{transform:translateY(115vh) rotate(540deg)}}
@@ -61,7 +66,11 @@ export function NeueStufe({ username, myTotalScore, myLevel, markLevelSeen }: Ne
       </div>
       <div className="lt-sf-karte">
         <div className="lt-sf-ueber">Neue Stufe erreicht</div>
-        <div className="lt-sf-medaille" aria-hidden="true">{myLevel.icon}</div>
+        <div className="lt-sf-medaille" aria-hidden="true"><div className="lt-sf-muenze">
+          {/* Dicke der Münze: Scheiben hintereinander, vorne das neue Zeichen, hinten die Stufe */}
+          {Array.from({ length: 9 }, (_, i) => <i key={i} style={{ transform: `translateZ(${i * 2 - 8}px)` }} />)}
+          <span className="lt-sf-vorn">{myLevel.icon}</span><span className="lt-sf-hinten">{myLevel.no}</span>
+        </div></div>
         <div className="lt-sf-titel">{myLevel.title}</div>
         <div className="lt-sf-stufe">Stufe {myLevel.no} von {LEVELS.length} · Glückwunsch, {username}!</div>
         {vorher && <div className="lt-sf-weg"><span>{vorher.title}</span><span aria-hidden="true">→</span><b>{myLevel.title}</b></div>}

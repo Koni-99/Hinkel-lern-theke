@@ -212,13 +212,13 @@ body.lt-hot::after{content:'';position:fixed;inset:0;pointer-events:none;z-index
 @keyframes ltPopIn{from{transform:scale(.3);opacity:0}to{transform:none;opacity:1}}
 .lt-foot{padding:10px 0 0;text-align:center;font-size:12px;font-weight:700;letter-spacing:.16em;color:#9A8370}
 /* v135 */
-.lt-basket{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:20px;background:#FFFFFF;box-shadow:0 1px 2px rgba(31,20,12,.05),0 8px 20px -14px rgba(31,20,12,.3)}
+.lt-basket{display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:14px 16px;border-radius:20px;background:#FFFFFF;box-shadow:0 1px 2px rgba(31,20,12,.05),0 8px 20px -14px rgba(31,20,12,.3)}
 .lt-basket b{display:block;font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:19px}
 .lt-basket span>span{display:block;font-size:15px;color:#7A6553;margin-top:2px;line-height:1.35}
 .lt-basket .lt-basket-lvl{height:6px;margin:8px 0 4px;border-radius:9px;background:#F3EBDB;overflow:hidden}
 .lt-basket .lt-basket-lvl i{display:block;height:100%;border-radius:9px;background:#FFC72C}
-.lt-bread{transform-box:fill-box;transform-origin:center;animation:ltBreadDrop .7s cubic-bezier(.3,1.3,.5,1) both}
-@keyframes ltBreadDrop{0%{transform:translateY(-40px) rotate(-20deg);opacity:0}60%{opacity:1}100%{transform:none}}
+.lt-bread-neu{transform-box:fill-box;transform-origin:center;animation:ltBreadDrop 1s cubic-bezier(.3,1.3,.5,1) .5s both}
+@keyframes ltBreadDrop{0%{transform:translateY(-70px) rotate(-40deg);opacity:0}25%{opacity:1}62%{transform:translateY(5px) rotate(6deg)}80%{transform:translateY(-4px)}100%{transform:none}}
 .lt-root .lt-menu{background:#FFFFFF !important;border:none !important;border-radius:22px !important;box-shadow:0 1px 2px rgba(31,20,12,.05),0 10px 24px -16px rgba(31,20,12,.4) !important}
 /* Produkt des Tages: Foto scharf und ganz zu sehen */
 .lt-pod{background:#3A2210}
@@ -670,7 +670,7 @@ html.lt-pt_mk_winter .lt-awning-edge{background-image:none !important;background
 .lt-root h1{line-height:1.1 !important}
 .lt-root h2{line-height:1.15 !important}
 /* Begrüßung etwas dünner als die übrigen Überschriften */
-.lt-root .lt-h1{font-family:'Bricolage Grotesque',sans-serif !important;font-weight:700 !important;letter-spacing:-0.025em !important}
+.lt-root .lt-h1{font-family:'Fraunces','Plus Jakarta Sans',Georgia,serif !important;font-weight:500 !important;letter-spacing:-0.01em !important}
 /* Brotkorb fällt beim Öffnen der Startseite auf, das Küken guckt einmal hoch */
 .lt-basket-hello svg{animation:ltBasketHello .8s cubic-bezier(.16,1,.3,1) .4s both}
 @keyframes ltBasketHello{0%{transform:translateY(-16px) scale(.9);opacity:0}55%{transform:translateY(3px) scale(1.05);opacity:1}100%{transform:none}}
@@ -797,6 +797,49 @@ html .lt-root svg.lt-wheel-spin,html.lt-noanim svg.lt-wheel-spin,html.lt-noanim 
    dort bleibt die Reihenfolge wie bisher. Erst am PC werden daraus zwei Spalten. */
 .lt-home-main,.lt-home-side,.lt-statbon{display:contents}
 .lt-nav-lbl{display:none}
+.lt-nav-kurz,.lt-ruhe-leiste{display:none}
+/* v302: Menü unten auch am Handy mit Wörtern */
+@media (max-width:639px){
+  .lt-bottomnav button{flex-direction:column;gap:3px;min-height:58px;padding:0}
+  .lt-nav-lbl{display:block;max-width:100%;overflow:hidden;white-space:nowrap;font-size:clamp(10.5px,3vw,12px);font-weight:700;line-height:1.15;letter-spacing:-.01em}
+  .lt-nav-lang{display:none}.lt-nav-kurz{display:inline}
+}
+/* v302: flache Zeilen am Handy (Symbol links, Text rechts), damit die Seiten kürzer sind */
+@media (max-width:640px){
+  .lt-root .lt-zeile{display:grid !important;grid-template-columns:44px minmax(0,1fr);column-gap:14px !important;row-gap:3px !important;align-items:center;align-content:center;padding:13px 16px !important;min-height:74px;border-radius:18px !important}
+  .lt-root .lt-zeile>span{grid-column:2}
+  .lt-root .lt-zeile>span:first-of-type:not([class]){grid-column:1;grid-row:1/span 3;width:44px !important;height:44px !important}
+  .lt-root .lt-zeile>span[style*="24px"]{font-size:20px !important}.lt-root .lt-zeile>span[style*="21px"]{font-size:19px !important}
+  .lt-root .lt-zeile>span[style*="17px"]{font-size:15px !important;line-height:1.35}
+  .lt-root .lt-bereich-karte{padding:14px 16px !important;gap:9px !important;border-radius:18px !important}
+}
+@media (max-width:1050px){.lt-root .lt-aktualisiert{top:auto !important;bottom:calc(env(safe-area-inset-bottom, 0px) + 98px);font-size:13px !important;padding:5px 12px !important;pointer-events:none}.lt-ruhe .lt-aktualisiert{display:none !important}}
+/* v302: Ruhe-Modus beim Quiz und Spielen: kein Kopf, kein Menü, keine Fußzeile, nur eine schmale Leiste */
+@media (max-width:1050px){
+  .lt-ruhe>.lt-awnwrap,.lt-ruhe>.lt-bottomnav,.lt-ruhe>.lt-desknav,.lt-ruhe>.lt-seitenfuss{display:none !important}
+  .lt-root.lt-shell.lt-ruhe{padding-bottom:20px !important}
+  body.lt-mit-teigi .lt-ruhe main{padding-bottom:12px}
+  .lt-ruhe>main{margin-top:14px !important}
+  .lt-ruhe-leiste{position:sticky;top:0;z-index:60;box-sizing:border-box;width:100%;min-height:calc(60px + env(safe-area-inset-top, 0px));padding:calc(env(safe-area-inset-top, 0px) + 6px) 124px 6px 10px;display:flex;align-items:center;gap:12px;background:#3A1F0E;color:#FFF6E0;box-shadow:0 6px 18px -10px rgba(31,20,12,.7)}
+  .lt-ruhe-zu{flex:0 0 46px;height:46px;border-radius:50%;border:none;background:rgba(255,246,224,.14);color:#FFF6E0;display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .lt-ruhe-titel{min-width:0;display:flex;flex-direction:column;line-height:1.2;font-size:13.5px;color:#F0D9AE}
+  .lt-ruhe-titel strong{font-size:16.5px;color:#FFF6E0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lt-ruhe .lt-float-report{top:calc(env(safe-area-inset-top, 0px) + 8px) !important;bottom:auto !important;right:12px !important;z-index:61 !important}
+  body.lt-mit-teigi .lt-ruhe .lt-float-report{right:70px !important}
+  .lt-ruhe .lt-teigi-begleiter{left:auto;right:6px;top:calc(env(safe-area-inset-top, 0px) + 2px);bottom:auto;flex-direction:row;align-items:center;z-index:62}
+  .lt-ruhe .lt-papier.lt-teigi-begleiter>button{width:58px;height:56px;overflow:visible}
+  .lt-ruhe .lt-teigi-begleiter>button svg.lt-teigi{width:58px !important;height:auto !important}
+  .lt-ruhe .lt-papier .lt-teigi-sprech{max-width:min(230px,58vw);margin:0;padding:6px 10px;font-size:13px;border-radius:14px 14px 4px 14px}
+  .lt-ruhe .lt-sticky-next{bottom:calc(12px + env(safe-area-inset-bottom, 0px)) !important}
+  .lt-ruhe #lt-quiz-top>button,.lt-ruhe #lt-quiz-top>span{display:none !important}
+  .lt-ruhe #lt-quiz-top{justify-content:flex-end !important}
+  .lt-ruhe #lt-quiz-top:not(:has(div>span)){display:none !important}
+}
+@media (max-width:640px){
+  .lt-ruhe .lt-qcard{padding:18px 16px 16px !important;gap:14px !important}
+  .lt-ruhe .lt-qcard h2.lt-frage{font-size:22px !important}
+  .lt-ruhe .lt-qopt{min-height:54px !important;padding:8px 12px !important;gap:12px !important}
+}
 @media (max-width:1179px){
   .lt-home-main>*,.lt-home-side>*,.lt-statbon>*{order:2}
   .lt-home .lt-teamgoal{order:1}

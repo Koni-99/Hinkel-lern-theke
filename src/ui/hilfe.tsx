@@ -70,7 +70,8 @@ export function HilfeView({ levels, jokers, onTour, onBack, onInstall, thema }: 
         <span aria-hidden="true" style={{ fontSize: '22px' }}>›</span>
       </button>
       {box(boxIcon(ICON.home), 'Wo finde ich was?', <>
-        {ort('Hauptseiten', 'am Handy und Tablet unten, am Computer als Leiste links')}
+        {ort('Hauptseiten', 'am Handy und Tablet unten, am Computer als Leiste links. „Theke“ am Handy ist die Seite Nachschlagen, „Rangliste“ die Bestenliste, „Azubi“ die Ausbildung')}
+        {ort('Ruhe-Modus', 'beim Quiz und bei den Spielen verschwinden am Handy und Tablet Kopf und Menü, damit alles aufs Bild passt. Oben bleibt eine schmale Leiste: mit dem X kommst du raus, rechts sitzen Teigi und das Fähnchen zum Melden')}
         {ort('Start', 'Tages-Challenge, Team-Challenge, Lob der Woche, Umfragen, Geburtstage. Ganz unten zum Aufklappen: „Deine Zahlen“ mit Statistik, Lern-Bon, Serie und Abzeichen')}
         {ort('Lernen', 'Quiz nach Themen, Fehler-Stapel, Lieblingsfragen, Hör-Lernen, Lernpfad')}
         {ort('Spielen', 'Theken-Simulator, Telefon-Bestellung, Bilderquiz, Ofen-Kette, Rechen-Trainer, Quiz Battle und mehr; ganz unten „Zum Abschalten“ mit sechs Spielen zum Entspannen')}

@@ -16,6 +16,7 @@ import { productImageKey, TH, cardStyle, ProductImages } from '../ui/basis';
 import { ONBOARDING_DAYS, APP_WEEK_DAYS } from '../ui/lernstand';
 import { OSTER_TABS, monthLabel } from '../ui/kalender';
 import { LT } from '../basis/marke';
+import { KorbBild } from '../ui/brotkorb';
 import { LtIcon, ICON, MENU_ICON } from '../basis/symbole';
 import { KuekenFact } from '../basis/fakten';
 import { BonLine, TEAM_REWARD, weekIdNow, dayKey, streakMultFor, mondayOf, parseBonDate, BON_DIVIDER } from '../basis/serie';
@@ -198,22 +199,10 @@ export function HomeScreen({ username, fetchCloudData, todayDayNum, selectedBake
   const basketBlock = !isAdmin && (() => {
         const n = Math.floor(masteredNow / 10);
         const rest = 10 - (masteredNow % 10);
-        const breads = [
-          { d: 'M22 26a12 9 0 1 0 24 0a12 9 0 1 0-24 0z', c: '#B9773A' },
-          { d: 'M48 24a14 11 0 1 0 28 0a14 11 0 1 0-28 0z', c: '#D9A066' },
-          { d: 'M36 30c2-12 22-12 24 0z', c: '#8A4F22' },
-          { d: 'M64 30a10 7 0 1 0 20 0a10 7 0 1 0-20 0z', c: '#C98345' },
-          { d: 'M14 32a9 6 0 1 0 18 0a9 6 0 1 0-18 0z', c: '#E7B271' },
-        ].slice(0, Math.min(5, n));
         const teigi = !isAdmin && !myProg?._teigiAus ? teigiStand([...(myDays || []), ...urlaubsTage(myProg, dayKey(new Date()))], Math.max(0, (Number(myProg._stamps) || 0) - (Number(myProg._teigiStart) || 0))) : null;
         return (
           <section className="lt-basket" aria-label="Dein Brotkorb">
-            <svg width="104" height="64" viewBox="0 0 104 64" aria-hidden="true" style={{ flex: '0 0 auto', overflow: 'visible' }}>
-              {breads.map((b, i) => <path key={i} className="lt-bread" d={b.d} fill={b.c} style={{ animationDelay: `${0.25 + i * 0.18}s` }} />)}
-              <path d="M6 30h92l-8 30a3 3 0 0 1-3 2H17a3 3 0 0 1-3-2z" fill="#C88A4A" />
-              <path d="M6 30h92" stroke="#8B5A2B" strokeWidth="5" strokeLinecap="round" />
-              <path d="M18 38l4 20M32 38l2 20M46 38v20M60 38v20M74 38l-2 20M88 38l-4 20M12 46h80" stroke="#A26A33" strokeWidth="2.4" />
-            </svg>
+            <KorbBild anzahl={n} wer={username.toLowerCase()} />
             <span style={{ flex: 1, minWidth: 0 }}>
               <b>Dein Brotkorb</b>
               <span>{n === 0 ? `Noch leer. Nach ${rest} gemeisterten ${rest === 1 ? 'Frage' : 'Fragen'} kommt das erste Gebäck rein.` : `${n} Gebäck im Korb · noch ${rest} ${rest === 1 ? 'Frage' : 'Fragen'} bis zum nächsten`}</span>
@@ -221,8 +210,9 @@ export function HomeScreen({ username, fetchCloudData, todayDayNum, selectedBake
               <span style={{ fontSize: '13px' }}>Stufe {shownLevel.no} · {shownLevel.title}{shownLevel.next ? ` · noch ${shownLevel.toNext.toLocaleString('de-DE')} P. bis ${shownLevel.next.title}` : ' · höchste Stufe'}</span>
               {isMeister && <span style={{ fontSize: '13px', fontWeight: 800, color: '#8A6A00' }}>Alles gemeistert! Die Meister-Runde wartet unter Lernen.</span>}
               {meisterLeft > 0 && <span style={{ fontSize: '13px', fontWeight: 700, color: '#8A6A00' }}>Noch {meisterLeft} {meisterLeft === 1 ? 'Frage' : 'Fragen'} bis zum Hinkel-Meister</span>}
+            </span>
               {teigi && (
-                <span className="lt-teigi-zeile" style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '6px', paddingTop: '8px', borderTop: '1px dashed rgba(139,90,43,.35)' }}>
+                <span className="lt-teigi-zeile" style={{ flex: '1 0 100%', display: 'flex', alignItems: 'center', gap: '8px', marginTop: '6px', paddingTop: '8px', borderTop: '1px dashed rgba(139,90,43,.35)' }}>
                   <TeigiGlas stufe={teigi.stufe} laune={teigi.laune} size={72} hut={myProg._teigiHut} glas={myProg._teigiGlas} />
                   <span style={{ display: 'flex', flexDirection: 'column', fontSize: '13px', lineHeight: 1.3 }}>
                     <b style={{ fontSize: '14px' }}>{myProg._teigiName ? `${myProg._teigiName} (${teigi.name})` : teigi.name}</b>
@@ -237,7 +227,6 @@ export function HomeScreen({ username, fetchCloudData, todayDayNum, selectedBake
                   </span>
                 </span>
               )}
-            </span>
           </section>
         );
       })();

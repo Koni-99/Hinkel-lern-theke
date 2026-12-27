@@ -57,7 +57,7 @@ export const BERUFSSCHUL_KARTEN: BegriffKarte[] = [
   { id: 'h12', fach: 'Hygiene und Recht', begriff: 'Preisangabenverordnung', erklaerung: 'Preise müssen gut sichtbar und als Endpreis (mit Mehrwertsteuer) angegeben sein. Bei Ware nach Gewicht auch der Grundpreis, z. B. pro Kilo.' },
   { id: 'h13', fach: 'Hygiene und Recht', begriff: 'Grundpreis', erklaerung: 'Preis pro Kilogramm (oder 100 g, Liter). Damit kann der Kunde verschiedene Packungsgrößen vergleichen.' },
   // Rechnen und Wirtschaft
-  { id: 'r1', fach: 'Rechnen und Wirtschaft', begriff: 'Mehrwertsteuer bei Backwaren', erklaerung: '7 %, zum Mitnehmen und seit 1.1.2026 auch zum Essen vor Ort. Für Getränke gelten 19 %.' },
+  { id: 'r1', fach: 'Rechnen und Wirtschaft', begriff: 'Mehrwertsteuer bei Backwaren', erklaerung: '7 %, zum Mitnehmen und seit 1.1.2026 auch zum Essen vor Ort.' },
   { id: 'r2', fach: 'Rechnen und Wirtschaft', begriff: 'Brutto und Netto (Preis)', erklaerung: 'Brutto = mit Mehrwertsteuer (was der Kunde zahlt). Netto = ohne Steuer. Netto = Brutto : 1,07 (bei 7 %).' },
   { id: 'r3', fach: 'Rechnen und Wirtschaft', begriff: 'Dreisatz', erklaerung: 'Erst auf 1 rechnen, dann auf die gesuchte Menge. 6 Brötchen kosten 3,00 €, 1 kostet 0,50 €, also kosten 10 genau 5,00 €.' },
   { id: 'r4', fach: 'Rechnen und Wirtschaft', begriff: 'Prozentrechnung', erklaerung: 'Prozentwert = Grundwert × Prozentsatz : 100. 20 % von 5,00 € sind 1,00 €.' },

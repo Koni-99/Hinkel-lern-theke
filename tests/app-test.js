@@ -113,6 +113,8 @@ function stimmeKeys() {
   [...(Q.questions || []), ...(Q.examQuestions || [])].forEach((q) => { const t = hoerTexte(q); keys.add(stimmeKey(t.frage)); keys.add(stimmeKey(t.antwort)); });
   return [...keys];
 }
+/** Neue Texte ohne Tondatei (Google-Schlüssel ging am 27.12.2026 nicht), erzeugt mit tools/stimme/fehlt-noch.mjs: die App nimmt dafür die Stimme des Geräts */
+const tonFehltNoch = () => new Set(JSON.parse(require('fs').readFileSync(require('path').resolve(__dirname, '../tools/stimme/fehlt-noch.json'), 'utf8')));
 /** 0,3 Sekunden Stille als WAV (Ersatz für eine echte Tondatei) */
 function stilleWav() {
   const n = 2400, b = Buffer.alloc(44 + n * 2);
@@ -129,7 +131,8 @@ async function settle(page, ms = 800) {
     await page.waitForTimeout(150);
   }
 }
-const nav = (page) => page.locator('[aria-label="Hauptmenü"] button:visible');
+// Version 302: im Ruhe-Modus (Quiz, Spiele am Handy) ist das Menü ausgeblendet, darum nicht nur sichtbare Knöpfe
+const nav = (page) => page.locator('.lt-bottomnav button');
 /** Version 285: Nachschlagen heißt „Unsere Theke“; dort geht es mit „Alle … Produkte“ zur Steckbrief-Liste mit Filter */
 const zuDenSteckbriefen = async (page) => { await click(nav(page).nth(3)); await settle(page, 500); const b = page.locator('.lt-alle-produkte').first(); for (let i = 0; i < 30 && !(await b.count()); i++) await sleep(100); await click(b); await settle(page, 800); };
 /** Bereich auf „Unsere Theke“ öffnen (Kachel unter „Mehr nachschlagen“) */
@@ -433,8 +436,7 @@ async function offlineTests() {
       const fs = require('fs'), path = require('path');
       const dir = path.resolve(__dirname, '../public/stimme');
       const liste = new Set(JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8')));
-      // Neue Texte ohne Tondatei (Google-Schlüssel ging am 27.12.2026 nicht): die App nimmt dafür die Stimme des Geräts
-      const spaeter = new Set(JSON.parse(fs.readFileSync(path.resolve(__dirname, '../tools/stimme/fehlt-noch.json'), 'utf8')));
+      const spaeter = tonFehltNoch();
       const fehlt = keys.filter((k) => !spaeter.has(k) && (!liste.has(k) || !fs.existsSync(path.join(dir, k + '.mp3'))));
       ok(`Hör-Lernen: Tondateien für alle ${keys.length} Texte vorhanden`, fehlt.length === 0, `${fehlt.length} fehlen (Werkzeug: node tools/stimme/erzeugen.mjs)`);
     }
@@ -756,9 +758,9 @@ async function offlineTests() {
     ok('Natürliche Stimme: Steckbrief und Bilderquiz, alle Sätze vorhanden', fehlt.length === 0, fehlt.slice(0, 2).join(' | '));
     const fehltK = []; for (const sp of P) V.saetze(V.produktKarteVorne(sp.name)).forEach((x) => { if (!idx.has(V.satzKey(x))) fehltK.push(x); });
     ok('Natürliche Stimme: Lernkarte vorne (Name und Frage), alle Sätze vorhanden, ohne „…“', fehltK.length === 0 && !/…/.test(V.produktKarteVorne('Test')), fehltK.slice(0, 2).join(' | '));
-    const Qz = kompiliere(['src/daten/questions.ts']).daten_questions;
+    const Qz = kompiliere(['src/daten/questions.ts']).daten_questions; const spaeter = tonFehltNoch();
     const fehltQ = [];
-    [...(Qz.questions || []), ...(Qz.examQuestions || [])].forEach((q) => V.saetze(V.quizVorherText(q.question, q.options)).forEach((x) => { if (!idx.has(V.satzKey(x))) fehltQ.push(x); }));
+    [...(Qz.questions || []), ...(Qz.examQuestions || [])].forEach((q) => V.saetze(V.quizVorherText(q.question, q.options)).forEach((x) => { if (!idx.has(V.satzKey(x)) && !spaeter.has(V.satzKey(x))) fehltQ.push(x); }));
     ok('Natürliche Stimme: Quiz vorlesen (Frage und Antwort-Möglichkeiten), alle Sätze vorhanden', fehltQ.length === 0, `${fehltQ.length} fehlen: ${fehltQ.slice(0, 2).join(' | ')}`);
     ok('Vorlesen: Sätze ohne Satzzeichen am Ende', V.saetze('Das ist Feinbrot. Warengruppe: Brot.').join('|') === 'Das ist Feinbrot|Warengruppe: Brot');
   }]);
@@ -2771,6 +2773,26 @@ async function offlineTests() {
     const w = await d.page.locator('.lt-theke-ware').count(), e = await d.page.locator('.lt-enthaelt').count();
     ok('Theke-Suche „Nüsse“: alle Produkte mit Nüssen, gekennzeichnet', w > 40 && w === e, `${w}/${e}`);
     ok('Version 301: keine Fehler', d.errors.length === 0, d.errors[0]);
+    await d.ctx.close();
+  }]);
+  teile.push(['Version 302: Ruhe-Modus, Menü mit Wörtern, Brotkorb', async () => {
+    const viele = JSON.parse(JSON.stringify(SAMPLE)); viele.progress.anna['Sortiment & Warenkunde_easy'] = Array.from({ length: 24 }, (_, i) => 4001 + i);
+    const d = await device({ user: 'Anna', viewport: { width: 390, height: 844 }, backup: viele });
+    await clearPopups(d.page);
+    const woerter = await d.page.locator('.lt-bottomnav .lt-nav-kurz:visible').allInnerTexts();
+    const passt = await d.page.evaluate(() => [...document.querySelectorAll('.lt-bottomnav .lt-nav-lbl')].every((e) => e.scrollWidth <= e.clientWidth + 1));
+    ok('Menü am Handy hat Wörter, nichts abgeschnitten', woerter.includes('Theke') && woerter.includes('Rangliste') && passt, woerter.join(', '));
+    ok('Brotkorb zeigt zwei Gebäcke und bleibt ohne Zuwachs still', (await d.page.locator('.lt-korb .lt-bread').count()) === 2 && (await d.page.locator('.lt-bread-neu').count()) === 0);
+    const sichtbar = () => d.page.evaluate(() => { const s = (q) => { const e = document.querySelector(q); return !!e && getComputedStyle(e).display !== 'none'; }; return { kopf: s('.lt-awnwrap'), menue: s('.lt-bottomnav'), leiste: s('.lt-ruhe-leiste') }; });
+    await click(nav(d.page).nth(1)); await settle(d.page); await click(d.page.locator('button.lt-card:visible').nth(4)); await settle(d.page); await click(d.page.locator('button.lt-card:visible').first()); await settle(d.page);
+    const q = await sichtbar();
+    ok('Ruhe-Modus im Quiz: Kopf und Menü weg, Leiste da', !q.kopf && !q.menue && q.leiste, JSON.stringify(q));
+    const frei = await d.page.evaluate(() => { const t = document.querySelector('.lt-teigi-begleiter')?.getBoundingClientRect(); return !!t && [...document.querySelectorAll('.lt-qopt')].every((e) => { const r = e.getBoundingClientRect(); return r.top >= t.bottom - 4 || r.right <= t.left; }); });
+    ok('Ruhe-Modus: Teigi sitzt oben und verdeckt keine Antwort', frei);
+    await d.page.locator('.lt-ruhe-zu').click(); await settle(d.page, 500);
+    const r = await sichtbar();
+    ok('Ruhe-Modus: X führt zurück, Menü ist wieder da', r.menue && r.kopf && !r.leiste, JSON.stringify(r));
+    ok('Version 302: keine Fehler', d.errors.length === 0, d.errors[0]);
     await d.ctx.close();
   }]);
   return teile;
