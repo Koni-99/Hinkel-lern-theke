@@ -1167,7 +1167,9 @@ async function offlineTests() {
       const blase = d.page.locator('.lt-teigi-sprech');
       for (let w = 0; w < 30 && !(await blase.count()); w++) await sleep(50);
       const bb = await blase.boundingBox(), tb = await teigi.locator('button').boundingBox();
-      ok('Teigis Sprechblase steht über Teigi, nicht daneben', bb && tb && bb.y + bb.height <= tb.y + 4, JSON.stringify([bb, tb]));
+      // seit 302 sitzt Teigi im Quiz oben in der Leiste, die Blase links neben ihm
+      const ersteAntwort = await opt.first().boundingBox();
+      ok('Teigis Sprechblase bleibt in der Leiste und verdeckt weder Teigi noch Antworten', bb && tb && bb.x >= 0 && bb.x + bb.width <= tb.x + 8 && bb.y + bb.height <= ersteAntwort.y, JSON.stringify([bb, tb]));
     }
     ok('Version 270: keine Fehler', d.errors.length === 0, d.errors[0]);
     await d.ctx.close();
@@ -1884,6 +1886,7 @@ async function offlineTests() {
     for (let w = 0; w < 30 && m; w++) { m = await mund(); if (m) await sleep(100); }
     ok('Teigi: hört auf, wenn die Stimme fertig ist', m === 0);
     // Seit Version 271 ist Teigi im Steckbrief nicht mehr dabei (verdeckte dort Text)
+    if (await d.page.locator('.lt-ruhe-zu:visible').count()) { await click(d.page.locator('.lt-ruhe-zu')); await settle(d.page, 500); } // seit 302: Suche ist im Ruhe-Modus ausgeblendet
     await click(d.page.getByRole('button', { name: 'Suchen' }).first()); await settle(d.page, 400);
     await d.page.getByLabel('Suchbegriff').fill('laugenbrezel');
     for (let w = 0; w < 30 && !(await d.page.locator('.lt-suche-produkt').count()); w++) await sleep(100);

@@ -4,9 +4,9 @@
 export const THEMEN: { name: string; re: RegExp }[] = [
   { name: 'Rechnen und Kalkulation', re: /fachrechn|dreisatz|mehrwert|mwst|umsatzsteuer|kalkul|rabatt|grundpreis|\d+[,.]\d\d\s*€|kilopreis|kosten|gewinn|umsatz/i },
   { name: 'Hygiene und Lebensmittelrecht', re: /hygien|laktose|unverträglich|haccp|infektion|kühl|mhd|haltbar|kennzeichn|allergen|lebensmittelverderb|verderb|keim|bakter|reinig|schädling|desinfekt|lmiv|zusatzstoff|preisangabe|verordnung/i },
-  { name: 'Arbeit, Recht und Wirtschaft', re: /lohn|sicherheitszeichen|gebotszeichen|lösch|fettbrand|feuer|sozialversich|versicherung|steuer|vertrag|urlaub|kündig|arbeitszeit|ausbildung|berufsschul|jugendarbeitsschutz|betriebsrat|gewerkschaft|unfall|arbeitsschutz|probezeit/i },
-  { name: 'Verkauf und Beratung', re: /kund|verkauf|beratung|reklam|gespräch|präsent|werbung|schaufenster|bedien|einwand|zusatzverkauf|kasse|geldschein|bon\b|retoure|filiale/i },
-  { name: 'Warenkunde', re: /mehl|teig|brot|getreide|back|sauerteig|gebäck|hefe|zutat|roggen|weizen|dinkel|kuchen|stollen|lagerung|grünkern|masse|korn|marzipan|persipan|ölsaat|kakao|kuvertüre|schokolade|lebensmittel/i },
+  { name: 'Arbeit, Recht und Wirtschaft', re: /lohn|sicherheitszeichen|gebotszeichen|lösch|fettbrand|feuer|sozialversich|versicherung|steuer|vertrag|urlaub|kündig|arbeitszeit|ausbildung|berufsschul|jugendarbeitsschutz|betriebsrat|gewerkschaft|unfall|arbeitsschutz|probezeit|händler gesetzlich|verbraucherkauf|wie ist es rechtlich|taschengeld/i },
+  { name: 'Verkauf und Beratung', re: /kund|verkauf|beratung|reklam|gespräch|präsent|werbung|schaufenster|bedien|einwand|zusatzverkauf|kasse|geldschein|bon\b|retoure|filiale|marketing|impulskauf|münzen|falschgeld/i },
+  { name: 'Warenkunde', re: /mehl|teig|brot|getreide|back|sauerteig|gebäck|hefe|zutat|roggen|weizen|dinkel|kuchen|stollen|lagerung|grünkern|masse|korn|marzipan|persipan|ölsaat|kakao|kuvertüre|schokolade|lebensmittel|stückgare/i },
 ];
 export const SONST = 'Weitere Themen';
 
