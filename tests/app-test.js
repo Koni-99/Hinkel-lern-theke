@@ -2922,11 +2922,14 @@ async function cloudTests() {
   // Version 222: „überholt“ auch in den einzelnen Wertungen (hier Tüten-Blitz), nicht nur in den Gesamtpunkten
   teile.push(['Version 222: „überholt“ auch in den einzelnen Wertungen (hier Tüten-Blitz), nicht nur in den Gesamtpunkten', async () => {
     await db('PATCH', '', { scores: [{ id: 'b1', username: 'Ben', score: 50, date: '12.11.26, 08:00', category: 'Quiz' }, { id: 'l1', username: 'Lena', score: 450, date: '12.11.26, 09:00', category: 'Quiz' }, { id: 't1', username: 'Lena', score: 30, date: '13.11.26, 09:00', category: 'Tüten-Blitz 🛍️' }, { id: 't2', username: 'Ben', score: 60, date: '13.11.26, 10:00', category: 'Tüten-Blitz 🛍️' }] });
-    const L = await device({ cloud: true, user: 'Lena', vorher: async (ctx) => ctx.addInitScript(() => { try { localStorage.setItem('lt_rang2_lena', JSON.stringify({ 'cat:Tüten-Blitz': { place: 1, above: [] } })); localStorage.setItem('hinkel_lvl_seen_lena', '9'); } catch {} }) });
+    const L = await device({ cloud: true, user: 'Lena', vorher: async (ctx) => ctx.addInitScript(() => { try { localStorage.setItem('lt_rang2_lena', JSON.stringify({ 'cat:Tüten-Blitz': { place: 1, above: [] } })); localStorage.setItem('hinkel_lvl_seen_lena', '9'); } catch {}
+      // Die Meldung steht nur 3 Sekunden da. Auf langsamen Rechnern schaute der Test manchmal zu spät hin, darum schreibt die Seite sie selbst mit.
+      new MutationObserver(() => { const m = (document.body?.innerText || '').match(/[^\n]*dich bei „Tüten-Blitz“ überholt[^\n]*/); if (m) window.__ueberholt = m[0]; }).observe(document, { childList: true, subtree: true, characterData: true });
+    }) });
     let meldung = '';
     for (let k = 0; k < 45 && !meldung; k++) {
       await sleep(700);
-      const t = await L.page.getByText(/dich bei „Tüten-Blitz“ überholt/).first().innerText({ timeout: 500 }).catch(() => '');
+      const t = await L.page.evaluate(() => window.__ueberholt || '').catch(() => '');
       if (t) { meldung = t; break; }
       const pinFelder = L.page.locator('input[placeholder="4 bis 6 Ziffern"]:visible');
       const n = await pinFelder.count();
