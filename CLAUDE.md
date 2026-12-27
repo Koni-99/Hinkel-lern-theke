@@ -38,6 +38,8 @@ Mehr zum Aufbau: `README.md`.
   Datenbank könnten abgelehnt werden und dann auch das Speichern von Punkten blockieren.
   Nur der Ausbilder schreibt in fremde Fortschritte und in `customQuestions`, `customProducts`, `pinboard` usw.
 - Speichern immer über `mutateCloudData(curr => …)` (siehe `src/cloud/useCloud.ts`).
+- Seit 301 merkt sich die App jede Änderung als kleines Paket (`src/cloud/aenderungen.ts`, `hinkel_offen` im Gerätespeicher, `progress/<name>/_sync` gegen Doppelzählen). Zähler-Felder dort bei `istZaehler` eintragen. `scores` kommt aus Firebase als Objekt, in der App als Liste.
+- Gehört ein neues Feld zum Lernstand, in `istLernfeld` (`hilfen/zusammenfuehren.ts`) eintragen, sonst bleibt es beim Zurücksetzen stehen.
 - **Hooks nie hinter `if (!username) return <LoginScreen …>`** in `App.tsx` (sonst Absturz beim An-/Abmelden).
 - Große Excel-/Zusatz-Bibliotheken nur per `await import(...)` im Ausbilder-Bereich laden.
 - Neue Pakete: exakte Version, mindestens 2 Wochen alt.
@@ -80,6 +82,8 @@ Mehr zum Aufbau: `README.md`.
 - Dunkles Design: Inline-Farben werden umgerechnet; echte Farben (Papier, gelbe Flächen mit Text) mit Klasse `lt-papier` + dunkler Schrift. CSS in `theke-design.ts` wird auch umgerechnet, außer der Selektor enthält `lt-papier`.
 - Spiel-Namen in `scores` (z. B. 'Kassenblitz ⚡') nie ändern (Bestenliste). Emojis nur noch als Spiel-Inhalt (Laden-Zeichen, Abzeichen, Adventskalender, Platzhalter ohne Foto).
 - Natürliche Stimmen (Google TTS, Schlüssel als Network secret für `texttospeech.googleapis.com`, Header `X-Goog-Api-Key`; Umgebung „Hinkel-lern-theke“ gibt es zur Zeit NICHT, Nutzer wollte am 21.11. keine neue): `tools/stimme/erzeugen.mjs` (Hör-Lernen/Quiz), `saetze.mjs` (Vorlesen + Wörterbuch Englisch), `bausteine.mjs` (Simulator/Telefon) erzeugen nur Fehlendes und schneiden die Stille weg (`stille.mjs`). Nach neuen Fragen oder Simulator-Texten laufen lassen, sonst schlagen Tests fehl. Tondatei-Abspieler immer mit `merkeAudio` anmelden (Teigi spricht mit).
+- Geht der Google-Schlüssel nicht, nach neuen Fragen `node tools/stimme/fehlt-noch.mjs` laufen lassen (merkt fehlende Tondateien, Tests überspringen sie, die App nimmt die Gerätestimme).
+- Ruhe-Modus (302): im Quiz und in Spielen sind Kopf und Menü am Handy ausgeblendet (`RUHE_SEITEN` in App.tsx, Klasse `lt-ruhe`).
 - „Zum Abschalten“: Quellen in `tools/abschalten/`, bauen mit `python3 tools/abschalten/baue.py` → `public/abschalten/index.html` (nicht von Hand ändern). 3D: je Spiel `drei/<spiel>.js`, Three.js-Bündel mit `node tools/abschalten/drei/bau-engine.mjs` → `public/abschalten/drei.js`; Regeln und 2D-Fassung bleiben in `spiele/`, Unterschiede dort über `this.drei`. Medaillen in `spiele/*.js` und `hilfen/abschalten.ts` gleich halten.
 - Teigi-Begleiter nur auf `TEIGI_SEITEN` (App.tsx) und im laufenden Quiz. `AnswerFx` = eine Plakette ohne Emoji.
 - Quiz-Tests: gleiche Fragetexte gibt es mehrfach mit anderen Antworten → passende Frage über die sichtbaren Antworten finden.

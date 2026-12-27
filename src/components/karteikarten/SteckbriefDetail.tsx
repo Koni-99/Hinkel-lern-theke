@@ -2,6 +2,7 @@
 // Vorher mitten in components/FlashcardView.tsx. Der Inhalt ist unverändert übernommen, die Werte kommen als Props.
 import { useState, useRef } from 'react';
 import { steckbriefText } from '../../hilfen/vorlesen';
+import { zuhauseTipp } from '../../daten/zuhause';
 import type { Dispatch, SetStateAction } from 'react';
 import { dc } from '../../daten/data';
 import { TH, productImageKey, ProductImages } from '../../ui/basis';
@@ -92,6 +93,7 @@ export function SteckbriefDetail({ favorites, toggleFavorite, images, setOpenPro
   const goTo = (p: Profile | null) => { if (p) { setSchickenAuf(false); setGeschickt(''); setOpenProfileKey(`${p.name}_${p.ids[0]}`); } };
   const pName = sp ? sp.name : prod.name;
   const backtage = backtageVon(pName);
+  const zuhause = sp ? zuhauseTipp(sp.name, sp.group) : null;
   const preisNeu = sp ? preisGeaendert(sp.name) : null;
   const datumKurz = (ts: number) => new Date(ts).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric' });
   return (
@@ -187,6 +189,13 @@ export function SteckbriefDetail({ favorites, toggleFavorite, images, setOpenPro
                 {sp.allergenNote && <div style={{ display: "flex", gap: "8px", alignItems: "flex-start", padding: "10px 14px", borderRadius: "14px", backgroundColor: TH.tintPeach, fontSize: "16px", color: TH.red, lineHeight: 1.45 }}><LtIcon paths={ICON.flag} size={18} />{sp.allergenNote}</div>}
               </div>
               {sp.description && <p style={{ margin: 0, fontSize: "18px", lineHeight: 1.55 }}>{sp.description}</p>}
+              {zuhause && (
+                <div className="lt-zuhause" style={{ padding: "14px 16px", borderRadius: "16px", backgroundColor: TH.tintYellow, color: TH.ink, fontSize: "17px", lineHeight: 1.45, display: "flex", flexDirection: "column", gap: "6px" }}>
+                  <div style={{ fontFamily: "'Bricolage Grotesque', sans-serif", fontWeight: 700, fontSize: "20px" }}>Zu Hause</div>
+                  <div><strong>Aufbewahren:</strong> {zuhause.aufbewahren}</div>
+                  {zuhause.aufbacken && <div><strong>Aufbacken:</strong> {zuhause.aufbacken}</div>}
+                </div>
+              )}
               {sp.flour && <div style={{ fontSize: "17px", lineHeight: 1.45 }}><strong>Mehl:</strong> {sp.flour}</div>}
               {sp.note && <div style={{ fontSize: "17px", lineHeight: 1.45, color: TH.brown }}>{sp.note}</div>}
               <details style={{ backgroundColor: TH.white, border: `2px solid ${TH.line}`, borderRadius: "16px", padding: "12px 16px" }}>

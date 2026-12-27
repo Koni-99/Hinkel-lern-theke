@@ -3,11 +3,12 @@ const isStandaloneNow = () => { try { return window.matchMedia('(display-mode: s
 import { useState, useEffect, useMemo, useRef, useCallback, lazy, Suspense } from 'react';
 import type { SetStateAction } from 'react';
 import { dc, BASE_BAKING_SCHEDULE, BASE_SEASONAL_MAP } from './daten/data';
+import { nachAntwort, wiederDran } from './hilfen/auffrischen';
 import { CATS, questions as rawQuestions, examQuestions } from './daten/questions';
 import { SHOP_PRODUCTS } from './daten/shopProducts';
 import { merkeFalsch, gewaehlterText } from './hilfen/falscheAntworten';
 // Versionsnummer, unten in der App sichtbar. So sieht man sofort, ob alle Dateien neu eingefügt wurden.
-const APP_VERSION: number = 302;
+const APP_VERSION: number = 303;
 /** Version 271: Seiten, auf denen Teigi mitkommt (dort reagiert er auf Antworten oder spricht beim Vorlesen mit) */
 /** Version 302: Ruhe-Modus am Handy und Tablet: beim Spielen nur eine schmale Leiste statt Kopf und Menü */
 const RUHE_SEITEN = ['theke', 'telefon', 'ofen', 'rechnen', 'kassenblitz', 'tueten', 'ansturm', 'preisduell', 'bilderquiz', 'schneiden', 'allergene', 'alternativen', 'battle'];
@@ -826,6 +827,7 @@ export default function App() {
     if (!curr.progress[userKey]) curr.progress[userKey] = { _displayName: username };
     const key = `${cat}_${level}`;
     const existing: number[] = Array.isArray(curr.progress[userKey][key]) ? curr.progress[userKey][key] : [];
+    const warGelernt = existing.includes(questionId);
     if (isCorrect && !existing.includes(questionId)) curr.progress[userKey][key] = [...existing, questionId];
     if (!curr.progress[userKey].wrongStats) curr.progress[userKey].wrongStats = {};
     if (!isCorrect) curr.progress[userKey].wrongStats[questionId] = (curr.progress[userKey].wrongStats[questionId] || 0) + 1;
@@ -849,6 +851,7 @@ export default function App() {
       } else fs[questionId] = { l: lvl, d: shiftDayKey(lvl === 1 ? 3 : lvl === 2 ? 7 : 14) };
     }
     curr.progress[userKey]._fehler = fs;
+    curr.progress[userKey]._wieder = nachAntwort(curr.progress[userKey]._wieder, questionId, isCorrect, warGelernt && !entry, !!fs[questionId]); // Version 303: nach Wochen wieder fragen
     // Richtig/falsch pro Frage, für die Schwachstellen-Übersicht im Ausbilder-Bereich
     const qs: Record<string, number[]> = { ...(curr.progress[userKey]._qs || {}) };
     const cur = Array.isArray(qs[questionId]) ? qs[questionId] : [0, 0];
@@ -1489,6 +1492,9 @@ export default function App() {
     const fs: Record<string, { l: number; d: string }> = prog._fehler || {};
     const single = questions.filter(q => !(Array.isArray(q.correctMulti) && q.correctMulti.length > 1));
     const due = shuffleArray(single.filter(q => fs[String(q.id)] && String(fs[String(q.id)].d) <= today)).slice(0, 3);
+    // Version 303: bis zu 2 längst gelernte Fragen zum Auffrischen („Weißt du das noch?“)
+    const wieder = shuffleArray(single.filter(q => ok.has(q.id) && !fs[String(q.id)] && wiederDran(prog._wieder, q.id, today))).slice(0, 2);
+    const platz = 8 - due.length - wieder.length;
     const openAll = single.filter(q => !ok.has(q.id) && !due.includes(q));
     // Am Anfang lieber leichte Fragen, damit der Einstieg nicht frustriert
     const openEasy = openAll.filter(q => q.level === 'easy');
@@ -1496,9 +1502,9 @@ export default function App() {
     const byCat: Record<string, number[]> = {};
     single.forEach(q => { const c = String(q.category || ''); if (!byCat[c]) byCat[c] = [0, 0]; byCat[c][1]++; if (ok.has(q.id)) byCat[c][0]++; });
     const weakCats = Object.keys(byCat).filter(c => byCat[c][0] < byCat[c][1]).sort((a, b) => byCat[a][0] / byCat[a][1] - byCat[b][0] / byCat[b][1]).slice(0, 2);
-    const weak = shuffleArray(open.filter(q => weakCats.includes(String(q.category)))).slice(0, 8 - due.length);
-    const fill = shuffleArray((open.length ? open : single).filter(q => !weak.includes(q) && !due.includes(q))).slice(0, 8 - due.length - weak.length);
-    return { list: [...due, ...weak, ...fill], due: due.length, cats: weakCats };
+    const weak = shuffleArray(open.filter(q => weakCats.includes(String(q.category)))).slice(0, platz);
+    const fill = shuffleArray((open.length ? open : single).filter(q => !weak.includes(q) && !due.includes(q) && !wieder.includes(q))).slice(0, platz - weak.length);
+    return { list: [...due, ...wieder.map(q => ({ ...q, wieder: true })), ...weak, ...fill], due: due.length, cats: weakCats };
   };
   const launchHeuteDran = () => {
     const plan = heutePlan();
@@ -1620,12 +1626,18 @@ export default function App() {
     setQuizList(beratungsPool); setCurrentIndex(0); setScore(0); setQuizRun(0); setCorrectCount(0); setWrongQuestions([]); setSelectedAnswer(null); setSelectedMulti([]); setIsAnswered(false); setQuizFinished(false);
   };
 
+  // Version 303: noch nie beantwortete Prüfungsfragen zuerst, dann die übrigen; am Ende gemischt
+  const neueZuerst = (list: typeof examQs, n: number) => {
+    const qs = (((cloudData.progress || {})[String(username || '').toLowerCase()] || {}) as any)._qs || {};
+    const gesehen = (q: any) => Array.isArray(qs[q.id]);
+    return shuffleArray([...shuffleArray(list.filter(q => !gesehen(q))), ...shuffleArray(list.filter(gesehen))].slice(0, n));
+  };
   const launchSpecificExam = (group: 'ZP' | 'AP', num?: number) => {
     setExamSim(false);
     let list = examQs.filter(q => q.examGroup === group);
     let title = group === 'ZP' ? 'Zwischenprüfung (Mix)' : 'Abschlussprüfung (Mix)';
     if (num) { list = list.filter(q => q.examNumber === num); title = list[0]?.examTitle || `${group} ${num}`; }
-    else list = shuffleArray(list).slice(0, 10);
+    else list = neueZuerst(list, 10);
     setCurrentQuizCategory(title); setSelectedLevel('exam'); setExamSecondsLeft(900);
     setQuizList(list.map(q => shuffleQuestionOptions(q)));
     setCurrentIndex(0); setScore(0); setQuizRun(0); setCorrectCount(0); setWrongQuestions([]); setSelectedAnswer(null); setSelectedMulti([]); setIsAnswered(false); setQuizFinished(false);
@@ -1704,7 +1716,7 @@ export default function App() {
   };
 
   const launchExamSimulation = (group: 'ZP' | 'AP') => {
-    const list = shuffleArray(examQs.filter(q => q.examGroup === group)).slice(0, 20);
+    const list = neueZuerst(examQs.filter(q => q.examGroup === group), 20);
     setExamSim(true);
     setCurrentQuizCategory(group === 'ZP' ? 'Simulation Zwischenprüfung' : 'Simulation Abschlussprüfung');
     setSelectedLevel('exam'); setExamSecondsLeft(30 * 60);
@@ -2674,7 +2686,7 @@ export default function App() {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
                 <div>
                   <h2 style={{ margin: 0, fontFamily: LT.serif, fontWeight: 400, fontSize: '32px' }}>Prüfungen</h2>
-                  <div style={{ fontSize: '17px', color: LT.muted }}>{examQs.length} echte Prüfungsfragen</div>
+                  <div style={{ fontSize: '17px', color: LT.muted }}>{examQs.length} Prüfungsfragen</div>
                 </div>
                 <label style={{ display: 'flex', alignItems: 'center', gap: '10px', minHeight: '50px', padding: '0 16px', borderRadius: '14px', backgroundColor: examTimerEnabled ? TH.tintYellow : LT.cream, border: `2px solid ${LT.line}`, fontSize: '17px', fontWeight: 700, cursor: 'pointer' }}>
                   <input type="checkbox" checked={examTimerEnabled} onChange={(e) => setExamTimerEnabled(e.target.checked)} style={{ width: '22px', height: '22px', accentColor: LT.brown }} />
@@ -2683,8 +2695,8 @@ export default function App() {
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
                 {[
-                  { group: 'ZP' as const, title: 'Zwischenprüfung', tint: '#F6EFE2', items: ['Rohstoffe, Getreide & Müllerei', 'Warenkunde Brot & Gebäck', 'Hygiene & Arbeitssicherheit', 'Verkaufskunde & Fachrechnen'] },
-                  { group: 'AP' as const, title: 'Abschlussprüfung', tint: '#F6EFE2', items: ['Lebensmittelrecht & Leitsätze', 'Kalkulation & Fachrechnen', 'Verkauf, Reklamation & Marketing', 'Wirtschafts- & Sozialkunde'] }
+                  { group: 'ZP' as const, title: 'Zwischenprüfung', tint: '#F6EFE2', items: ['Rohstoffe, Getreide & Müllerei', 'Warenkunde Brot & Gebäck', 'Hygiene & Arbeitssicherheit', 'Verkaufskunde & Fachrechnen', 'Kennzeichnung & Lagerung', 'Teige, Massen & Backen'] },
+                  { group: 'AP' as const, title: 'Abschlussprüfung', tint: '#F6EFE2', items: ['Lebensmittelrecht & Leitsätze', 'Kalkulation & Fachrechnen', 'Verkauf, Reklamation & Marketing', 'Wirtschafts- & Sozialkunde', 'Kasse, Kauf & Recht', 'Rechnen wie in der Prüfung'] }
                 ].map(part => (
                   <div key={part.group} style={{ backgroundColor: part.tint, borderRadius: '20px', padding: '18px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                     <div style={{ fontWeight: 700, fontSize: '19px', marginBottom: '4px' }}>{part.title}</div>

@@ -2775,6 +2775,48 @@ async function offlineTests() {
     ok('Version 301: keine Fehler', d.errors.length === 0, d.errors[0]);
     await d.ctx.close();
   }]);
+  // Version 303: Auffrischen, neue Fragen, Zu Hause
+  teile.push(['Version 303: Auffrischen, neue Fragen, Zu Hause', async () => {
+    const M = kompiliere(['src/hilfen/auffrischen.ts', 'src/daten/questions.ts', 'src/daten/zuhause.ts', 'src/daten/shopProducts.ts', 'src/daten/neueFragen.ts']);
+    const A = M.hilfen_auffrischen, Q = M.daten_questions, N = M.daten_neueFragen, Z = M.daten_zuhause;
+    const plus = (n) => { const x = new Date(); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+    const neu = A.nachAntwort({}, 5, true, false, false);
+    const alt = A.nachAntwort({ 5: '2020-01-01|0' }, 5, true, true, false);
+    ok('Auffrischen: neu gelernt nach 30, danach nach 90 Tagen', neu[5] === plus(30) + '|0' && alt[5] === plus(90) + '|1', JSON.stringify([neu, alt]));
+    ok('Auffrischen: früher gelernte sind dran, frisch gelernte nicht, falsch löscht den Merker', A.wiederDran({}, 5) && !A.wiederDran(neu, 5) && !A.nachAntwort(neu, 5, false, true, true)[5] && A.nachAntwort(neu, 5, true, true, false)[5] === neu[5]);
+    const alle = [...N.ALLTAG.map((x) => [x[0], x[3], x[4], x[5], x[6]]), ...N.PRUEFUNG_NEU.map((x) => [x[0], x[3], x[4], x[5], x[6]])];
+    const krumm = alle.filter(([, f, o, r, e]) => o.length !== 4 || new Set(o).size !== 4 || !o[r] || !f || !e || /–/.test(f + o.join() + e) || /Torte|Getränk|belegte/.test(f + o.join() + e)).map((x) => x[0]);
+    const ids = [...Q.questions, ...Q.examQuestions].map((q) => q.id);
+    ok('Neue Fragen: vollständig, 4 verschiedene Antworten, Nummern eindeutig', krumm.length === 0 && new Set(ids).size === ids.length, krumm.join());
+    const laengste = alle.filter(([, , o, r]) => o.every((x, i) => i === r || x.length < o[r].length)).length;
+    ok('Neue Fragen: richtige Antwort ist nicht meist die längste', laengste < alle.length * 0.5, `${laengste} von ${alle.length}`);
+    ok('Prüfung: je 60 Fragen, 6 Teile mit 10', ['ZP', 'AP'].every((g) => [1, 2, 3, 4, 5, 6].every((n) => Q.examQuestions.filter((q) => q.examGroup === g && q.examNumber === n).length === 10)));
+    const P = Object.values(M.daten_shopProducts).find((x) => Array.isArray(x) && x[0] && x[0].group);
+    const ohne = P.filter((p) => !Z.zuhauseTipp(p.name, p.group)).map((p) => p.name);
+    ok('Zu Hause: Tipp für jedes Produkt', ohne.length === 0, ohne.join());
+    const viele = JSON.parse(JSON.stringify(SAMPLE)); const gelernt = Q.questions.filter((q) => q.category === 'Service & Verkauf' && q.level === 'easy').map((q) => q.id).slice(0, 12);
+    viele.progress.anna['Service & Verkauf_easy'] = gelernt; viele.progress.anna._wieder = Object.fromEntries(gelernt.slice(3).map((id) => [id, '2099-01-01|1']));
+    const d = await device({ user: 'Anna', viewport: { width: 390, height: 844 }, backup: viele });
+    await clearPopups(d.page);
+    await click(d.page.locator('button:visible', { hasText: 'Heute dran' }).first()); await settle(d.page, 800);
+    let n = 0, fragen = 0;
+    for (let i = 0; i < 8; i++) {
+      for (let w = 0; w < 30 && !(await d.page.locator('.lt-qopt').count()); w++) await sleep(100);
+      if (!(await d.page.locator('.lt-qopt').count())) break;
+      fragen++; n += await d.page.locator('.lt-wieder').count();
+      await click(d.page.locator('.lt-qopt').first()); await settle(d.page, 500);
+      const w = d.page.getByRole('button', { name: /Nächste Frage|Weiter|Auswertung|Ergebnis/ }).first(); if (await w.count()) await click(w); await settle(d.page, 700);
+    }
+    ok('Heute dran: 8 Fragen, davon 2 zum Auffrischen', fragen === 8 && n === 2, `${fragen} Fragen, ${n} Auffrischungen`);
+    ok('Version 303: keine Fehler', d.errors.length === 0, d.errors[0]);
+    await d.ctx.close();
+    const e = await device({ user: 'Anna', viewport: { width: 390, height: 844 }, backup: SAMPLE });
+    await clearPopups(e.page); await zuDenSteckbriefen(e.page);
+    await click(e.page.locator('button:visible, [role=button]:visible', { hasText: 'Münsterländer' }).first());
+    for (let w = 0; w < 30 && !(await e.page.locator('.lt-zuhause').count()); w++) await sleep(100);
+    ok('Steckbrief: „Zu Hause“ mit Aufbewahren und Aufbacken', /Aufbewahren:.*Brotdose[\s\S]*Aufbacken:.*100 °C/.test(await e.page.locator('.lt-zuhause').innerText().catch(() => '')));
+    await e.ctx.close();
+  }]);
   teile.push(['Version 302: Ruhe-Modus, Menü mit Wörtern, Brotkorb', async () => {
     const viele = JSON.parse(JSON.stringify(SAMPLE)); viele.progress.anna['Sortiment & Warenkunde_easy'] = Array.from({ length: 24 }, (_, i) => 4001 + i);
     const d = await device({ user: 'Anna', viewport: { width: 390, height: 844 }, backup: viele });

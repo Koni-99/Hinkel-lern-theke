@@ -1,3 +1,4 @@
+import { ALLTAG, PRUEFUNG_NEU, PRUEFUNG_TITEL } from './neueFragen';
 import { ALT_MAP } from './data';
 import { SHOP_PRODUCTS } from './shopProducts';
 
@@ -1412,9 +1413,11 @@ const fixDuplicateOptions = (list: Question[]): Question[] => {
     return { ...q, options: opts };
   });
 };
-export const questions: Question[] = fixDuplicateOptions([...rawQuestions, ...SORTIMENT_QUESTIONS, ...EXTRA_QUESTIONS].filter(ohneSoja).map(tidyQuestion).map(tidyBeschreibung));
+// Version 303: Alltagsfragen aus neueFragen.ts
+const ALLTAG_FRAGEN: Question[] = ALLTAG.map(([id, bereich, schwer, question, options, correct, explanation]) => ({ id, category: bereich ? 'Service & Verkauf' : 'Arbeit & Hygiene', level: schwer ? 'hard' : 'easy', question, options, correct, explanation }));
+export const questions: Question[] = fixDuplicateOptions([...rawQuestions, ...SORTIMENT_QUESTIONS, ...EXTRA_QUESTIONS, ...ALLTAG_FRAGEN].filter(ohneSoja).map(tidyQuestion).map(tidyBeschreibung));
 
-export const examQuestions: Question[] = compactExams
+export const examQuestions: Question[] = [...compactExams, ...PRUEFUNG_NEU.map(([id, g, nr, ...rest]): (typeof compactExams)[number] => [id, g, nr, PRUEFUNG_TITEL[g + nr], ...rest])]
   .filter((e): e is [number, 'ZP' | 'AP', number, string, string, string[], number, string] => Array.isArray(e) && e.length > 0 && e[0] !== undefined)
   .map(e => ({
     id: e[0],

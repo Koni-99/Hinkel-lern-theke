@@ -101,6 +101,11 @@ export function QuizQuestion({ chanceOn, setChanceOn, username, mutateCloudData,
             <span><strong style={{ display: 'block', fontSize: '17px' }}>Glücksfrage!</strong>5 richtig in Folge: diese Frage zählt dreifach, falsch gibt keinen Abzug.</span>
           </div>
         )}
+        {currentQ.wieder && !examSim && (
+          <div className="lt-wieder" style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 14px', borderRadius: '14px', backgroundColor: TH.tintYellow, color: TH.brown, fontSize: '16px', fontWeight: 700, lineHeight: 1.35 }}>
+            <span style={{ flex: '0 0 auto', display: 'inline-flex' }}><LtIcon paths={ICON.repeat} size={20} /></span><span>Weißt du das noch? Diese Frage hattest du schon einmal richtig.</span>
+          </div>
+        )}
         {isAnswered && !examSim && (quizBonus === 'comeback' || quizBonus === 'beides') && (
           <div className="lt-comeback" role="status" style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 14px', borderRadius: '14px', backgroundColor: TH.tintSage, color: TH.green, fontSize: '16px', fontWeight: 700 }}>
             <LtIcon paths={ICON.repeat} size={20} />Comeback-Bonus: eine Frage aus deinem Fehler-Stapel geschafft, doppelte Punkte!

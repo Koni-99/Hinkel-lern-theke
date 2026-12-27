@@ -38,7 +38,7 @@ export function scoreTime(s: ScoreEntry): number {
 }
 
 /** Gehört das Feld zum Lernstand? Nur das wird beim Zurücksetzen gelöscht, Trinkgeld, Gekauftes, Nachrichten usw. bleiben (Version 301) */
-export const istLernfeld = (feld: string) => !feld.startsWith("_") || ["_fehler", "_falschGewaehlt", "_qs", "_days", "_known", "_lernkasten"].includes(feld);
+export const istLernfeld = (feld: string) => !feld.startsWith("_") || ["_fehler", "_falschGewaehlt", "_qs", "_days", "_known", "_lernkasten", "_wieder"].includes(feld);
 export function lernstandLeeren(prog: any) {
   Object.keys(prog || {}).forEach((k) => { if (istLernfeld(k)) delete prog[k]; });
 }
