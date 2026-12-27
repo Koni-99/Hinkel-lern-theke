@@ -2825,7 +2825,15 @@ async function offlineTests() {
     const d = await device({ user: 'Anna', viewport: { width: 390, height: 844 }, backup: viele });
     await clearPopups(d.page);
     const woerter = await d.page.locator('.lt-bottomnav .lt-nav-kurz:visible').allInnerTexts();
-    const passt = await d.page.evaluate(() => [...document.querySelectorAll('.lt-bottomnav .lt-nav-lbl')].every((e) => e.scrollWidth <= e.clientWidth + 1));
+    // auch mit breiter Handy-Schrift: nichts abgeschnitten, kein Wort stößt ans nächste oder an den Rand
+    const passtJetzt = () => d.page.evaluate(() => {
+      const nav = document.querySelector('.lt-bottomnav').getBoundingClientRect(), el = [...document.querySelectorAll('.lt-bottomnav .lt-nav-lbl')], r = el.map((e) => e.getBoundingClientRect());
+      return el.every((e) => e.scrollWidth <= e.clientWidth + 1) && r.every((x, i) => x.left >= nav.left + 3 && x.right <= nav.right - 3 && (!i || x.left >= r[i - 1].right + 2));
+    });
+    let passt = await passtJetzt();
+    const breit = await d.page.addStyleTag({ content: '.lt-bottomnav *{font-family:"DejaVu Sans",Verdana,sans-serif !important}' });
+    for (const width of [390, 360, 320]) { await d.page.setViewportSize({ width, height: 844 }); passt = (await passtJetzt()) && passt; }
+    await breit.evaluate((e) => e.remove()); await d.page.setViewportSize({ width: 390, height: 844 });
     ok('Menü am Handy hat Wörter, nichts abgeschnitten', woerter.includes('Theke') && woerter.includes('Rangliste') && passt, woerter.join(', '));
     ok('Brotkorb zeigt zwei Gebäcke und bleibt ohne Zuwachs still', (await d.page.locator('.lt-korb .lt-bread').count()) === 2 && (await d.page.locator('.lt-bread-neu').count()) === 0);
     const sichtbar = () => d.page.evaluate(() => { const s = (q) => { const e = document.querySelector(q); return !!e && getComputedStyle(e).display !== 'none'; }; return { kopf: s('.lt-awnwrap'), menue: s('.lt-bottomnav'), leiste: s('.lt-ruhe-leiste') }; });

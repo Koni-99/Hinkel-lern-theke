@@ -801,7 +801,7 @@ html .lt-root svg.lt-wheel-spin,html.lt-noanim svg.lt-wheel-spin,html.lt-noanim 
 /* v302: Menü unten auch am Handy mit Wörtern */
 @media (max-width:639px){
   .lt-bottomnav button{flex-direction:column;gap:3px;min-height:58px;padding:0}
-  .lt-nav-lbl{display:block;max-width:100%;overflow:hidden;white-space:nowrap;font-size:clamp(10.5px,3vw,12px);font-weight:700;line-height:1.15;letter-spacing:-.01em}
+  .lt-nav-lbl{display:block;flex:0 0 auto;white-space:nowrap;font-size:clamp(10.5px,3vw,12px);font-weight:700;line-height:1.15;letter-spacing:-.01em}
   .lt-nav-lang{display:none}.lt-nav-kurz{display:inline}
 }
 /* v302: flache Zeilen am Handy (Symbol links, Text rechts), damit die Seiten kürzer sind */
