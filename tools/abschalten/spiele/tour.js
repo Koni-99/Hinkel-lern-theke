@@ -30,7 +30,11 @@ SPIELE.tour = {
   zielY: 58,
   key: 'tour', name: 'Lieferwagen-Tour', kurz: 'Fahren', medaillen: [800, 2000, 4000],
   anleitung: 'Wische zur Seite für die Spur, nach oben zum Springen, nach unten zum Ducken. Sammle Körner und Brot-Kisten und beliefere die Filialen.',
+  meisterText: 'Gleich schnell und voll, nur 2 Herzen, kein Schutzschild. Eigener Meister-Rekord.',
+  dauerText(){ const st = erfStufe('tour', 3, 2, 20); return `Dein Wagen: Stufe ${st} von 20. ${st > 1 ? `Kisten zählen +${(st - 1) * 2}, der Magnet hält länger.` : 'Beliefere Filialen, dann wird er besser.'} Zählt nicht für den Rekord.`; },
+  startKnopf: ['Garage', () => tour_garageZeigen()],
   bilder(){
+    const gk = tour_garage(); if (this.bild && this.bild.wagenKey !== gk.w + gk.l) Object.assign(this.bild, tour_wagenBilder());
     if (this.bild) return this.bild;
     this.bild = tour_alleBilder();
     if (document.fonts && !this.schriftDa) { this.schriftDa = true; document.fonts.ready.then(() => { this.bild = null; }); }
@@ -38,17 +42,18 @@ SPIELE.tour = {
   },
   start(){
     this.spur = 1; this.xs = 0; this.vx = 0; this.y = 0; this.vy = 0; this.boden = 0; this.amBoden = true; this.duck = 0; this.federn = 0; this.stauch = 0;
-    this.dinge = []; this.weg = 0; this.tempo = 260; this.fahrzeit = 0; this.zeit = 0; this.kurve = 0;
-    this.leben = 3; this.maxLeben = 3; this.kisten = 0; this.kombi = 0; this.koerner = 0; this.filialen = 0; this.bonus = 0; this.schutz = 0; this.rutsch = 0; this.tauben = 0;
+    this.dinge = []; this.weg = 0; this.meister = !GEMUETLICH && !!MEISTER; this.tempo = this.meister ? 420 : 260; this.fahrzeit = 0; this.zeit = 0; this.kurve = 0;
+    this.leben = this.maxLeben = this.meister ? 2 : 3; this.kisten = 0; this.kombi = 0; this.koerner = 0; this.filialen = 0; this.bonus = 0; this.schutz = 0; this.rutsch = 0; this.tauben = 0;
     this.modus = 'fahrt'; this.aus = 0; this.endeGerufen = false; this.szene = 9; this.fliegen = []; this.wackelRot = 0; this.tipp = null;
     this.gemuetlich = typeof GEMUETLICH !== 'undefined' && GEMUETLICH;
     const mo = new Date().getMonth(); this.winter = mo >= 10 || mo <= 1; this.himmel = this.stimmungZiel(0); this.nieder = 0; this.wetterHinweis = null;
-    this.ziel = 5200; this.zielAlt = -9e9; this.abschnittStart = 0; this.orte = [{ ab: -9e9, ort: 'altstadt' }, { ab: this.ziel + 250, ort: 'laden' }];
+    this.ziel = 5200; this.zielAlt = -9e9; this.abschnittStart = 0; this.orte = [{ ab: -9e9, ort: 'altstadt' }, { ab: this.ziel + 250, ort: TOUR_ORTE[1] }];
     // Bauplan: pfad = Spur, auf der es immer weitergeht; belegt = bis wohin dort ein langer Laster steht; leer = hier darf nichts stehen (fahrender Verkehr kommt durch)
     this.bauZ = 1500; this.pfad = 1; this.belegt = [0, 0, 0]; this.leer = [0, 0, 0]; this.reihe = 0; this.buchstabe = 0;
     this.goldPaket = null; this.goldZeit = zufall(15, 42); this.folge = 0; this.abschnittUnfall = false; this.letzteFrage = 0; this.karteFaellig = 0;
     this.letztePower = 0; this.buchstabeDa = false; this.rempler = 0; this.vonSpur = undefined; this.sprungWunsch = 0; this.verb = {}; this.magnet = 0; this.schild = 0; this.zeitlupe = 0; this.flug = 0; this.feder = 0; this.doppel = 0; this.powerMax = {};
     this.st = { koerner: 0, sprung: 0, kisten: 0, duck: 0, dach: 0, knapp: 0 }; this.faktor = 1; this.auftrag = null; this.auftragIn = 4; this.letzterAuftrag = '';
+    this.adr = null; this.eier = 0; this.gabel = null; this.route = null; this.wagenStufe = this.gemuetlich ? erfStufe('tour', 3, 2, 20) : 1; this.meldung = null;
     this.tipps = {}; this.hinweis = { t: 'Wische links oder rechts', art: 'quer', z: 3.4 };
     Object.assign(TOUR_CAM, { x: 0, lift: 0, bogen: 0, huegel: 1.4 });
   },
@@ -58,7 +63,10 @@ SPIELE.tour = {
   ortBei(d){ const o = this.orte; if (!o) return 'altstadt'; for (let i = o.length - 1; i > 0; i--) if (d >= o[i].ab) return o[i].ort; return o[0].ort; },
   /** Tageszeit und Wetter je Abschnitt: Morgen, Tag, Tag mit Regen (Winter: Schnee), Abend, Abend mit Regen/Schnee */
   stimmungZiel(n){ const i = n % 5, nass = i === 2 || i === 4; return { morgen: i === 0 ? 1 : 0, dunkel: i >= 3 ? 1 : 0, regen: nass && !this.winter ? 1 : 0, schnee: nass && this.winter ? 1 : 0 }; },
-  zielTempo(){ if (this.gemuetlich) return 390; return Math.min(1180, 480 + Math.min(this.fahrzeit, 100) * 6 + this.filialen * 26); },
+  zielTempo(){ if (this.gemuetlich) return 390; if (this.meister) return Math.min(1300, 760 + Math.min(this.fahrzeit, 100) * 5 + this.filialen * 26); return Math.min(1180, 480 + Math.min(this.fahrzeit, 100) * 6 + this.filialen * 26); },
+  /** Was unterwegs doppelt zählt: auf der Abkürzung */
+  aufRoute(z = this.weg){ return this.route && z >= this.route.von && z < this.route.bis ? this.route.art : ''; },
+  sagen(t, gut = true){ this.meldung = { t, gut, z: 1.8 }; },
   rest(){ return this.ziel - this.weg; },
   tiefe(){ return this.spur; },
 
@@ -92,18 +100,25 @@ SPIELE.tour = {
   kornReihe(s, z, n, { bogen = 0, y = 0, abst = 62 } = {}){ for (let i = 0; i < n; i++) { const u = n > 1 ? i / (n - 1) : .5; this.neu('korn', s, z + (i - (n - 1) / 2) * abst, { y: y + bogen * 4 * u * (1 - u) }); } },
   bauen(){
     while (this.bauZ < this.weg + 2900) {
-      const z = this.bauZ, v = Math.max(this.zielTempo(), 430), frei = z > this.ziel - 420 && z < this.ziel + 640;
+      const z = this.bauZ, v = Math.max(this.zielTempo(), 430), frei = z > this.ziel - (this.adr ? 640 : 420) && z < this.ziel + 640;
       if (frei) { // rund um die Filiale bleibt es ruhig, dort liegt eine lange Körner-Spur
         if (z < this.ziel - 100) this.kornReihe(this.pfad, this.ziel - 60, 8);
         this.bauZ = this.ziel + 645; continue;
       }
+      this.gabelBauen(z);
       this.reiheBauen(z, v); this.reihe++;
-      const eng = this.gemuetlich ? 1.35 : Math.max(.6, 1.1 - this.fahrzeit * .0072 - this.filialen * .03);
+      const eng = this.gemuetlich ? 1.35 : Math.max(.6, 1.1 - this.fahrzeit * .0072 - this.filialen * .03) * ({ ruhig: 1.4, eng: .85 }[this.aufRoute(z)] || 1);
       this.bauZ = z + v * eng * zufall(.92, 1.12);
     }
   },
+  /** Gabelung: links der ruhige Umweg, rechts die Abkürzung mit doppelten Punkten (jeder 2. Abschnitt) */
+  gabelBauen(z){ if (this.gabel || this.gemuetlich || this.filialen < 1 || this.filialen % 2 === 0 || this.gabelWar === this.filialen || z < this.abschnittStart + 3300) return; this.gabelWar = this.filialen; this.gabel = { z }; },
+  gabelTick(){
+    const g = this.gabel; if (!g || g.z - this.weg > 40) return; this.gabel = null; if (this.spur === 1) { this.sagen('Geradeaus: alles wie immer'); return; }
+    this.route = { art: this.spur ? 'eng' : 'ruhig', von: this.weg, bis: this.bauZ + 3800 }; this.sagen(this.spur ? 'Abkürzung: alles zählt doppelt' : 'Umweg: ruhige Straße'); brumm(20);
+  },
   reiheBauen(z, v){
-    const t = this.fahrzeit, schwer = this.gemuetlich ? 0 : klemm((t - 6) / 55, 0, 1), n = this.reihe;
+    const t = this.meister ? this.fahrzeit + 30 : this.fahrzeit, ro = this.aufRoute(z), schwer = this.gemuetlich ? 0 : klemm(this.meister ? 1 : (t - 6) / 55 + (ro === 'eng' ? .25 : ro === 'ruhig' ? -.6 : 0), 0, 1), n = this.reihe;
     // Weg wählen: höchstens eine Spur weiter, und nicht in einen Laster hinein
     const kann = [this.pfad, this.pfad - 1, this.pfad + 1].filter((s) => s >= 0 && s <= 2 && this.belegt[s] < z - 60), fest = !kann.length || this.belegt[this.pfad] > z - 200;
     const p = fest ? this.pfad : kann[ganz(0, kann.length - 1)]; const altP = this.pfad; this.pfad = p;
@@ -130,16 +145,18 @@ SPIELE.tour = {
         const f = this.gemuetlich ? .25 : .5, lang = 520; this.neu('bahn', s, z + 1250 * f, { h: 100, lang, f, an: 1250, ziel: z }); this.leer[s] = z + 1250 * f + lang + 60; this.belegt[s] = z + lang / (1 + f);
       } else if (n > 3 && u < .38) { const lang = ganz(1, 2) * 300; this.neu('laster', s, z, { h: 100, lang, bild: ganz(0, 1) }); this.belegt[s] = z + lang; this.leer[s] = z + lang; }
       else if (u < .72) { const f = t > 10 && Math.random() < .6 ? .28 : 0; this.neu('auto', s, z + 900 * f, { h: 58, lang: 118, bild: ganz(0, 5), f, an: 900 }); this.leer[s] = z + 900 * f + 170; }
+      else if (n > 6 && u < .79) this.neu('loch', s, z, {});
       else if (u < .87 || t < 10) this.neu('bau', s, z, { h: 43 }); else this.neu('schranke', s, z, { h: 112 });
     }
   },
   /** Belohnung auf freiem Weg */
   beute(s, z, v, alt){
     const nass = this.himmel.regen + this.himmel.schnee, g = 1 + .5 * (this.verb.glueck || 0);
-    if (this.reihe > 5 && Math.random() < .13 * g && z - (this.letztePower || -9e9) > 5200) { const a = Object.keys(TOUR_POWER); this.neu('power', s, z, { pw: a[ganz(0, a.length - 1)] }); this.letztePower = z; return; }
+    if (this.reihe > 5 && Math.random() < .13 * g && z - (this.letztePower || -9e9) > 5200) { const a = Object.keys(TOUR_POWER).filter((k) => !this.meister || k !== 'schild'); this.neu('power', s, z, { pw: a[ganz(0, a.length - 1)] }); this.letztePower = z; return; }
     if (this.reihe > 4 && Math.random() < .2 && !this.buchstabeDa) { this.neu('buch', s, z, {}); this.buchstabeDa = true; return; }
     if (Math.random() < .42) { this.neu('kiste', s, z, {}); return; }
     if (nass > .5 && Math.random() < .3) { this.neu('pfuetze', s, z, {}); return; }
+    if (this.reihe > 8 && !this.gemuetlich && Math.random() < .16) { this.neu('loch', s, z, {}); this.kornReihe(s, z, 5, { bogen: 70, abst: v * .1 }); return; }
     // Körner: Schlange von der alten in die neue Spur
     if (alt !== s) { this.kornReihe(alt, z - v * .42, 4); this.kornReihe(s, z + 30, 4); } else this.kornReihe(s, z, 7);
   },
@@ -147,17 +164,18 @@ SPIELE.tour = {
   tick(dt){
     this.zeit += dt; this.schutz -= dt; this.tauben = Math.max(0, this.tauben - dt); this.stauch = Math.max(0, this.stauch - dt); this.szene += dt;
     const tz = this.zeitlupe > 0 && this.modus === 'fahrt' ? .62 : 1;
+    if (this.meldung) { this.meldung.z -= dt; if (this.meldung.z <= 0) this.meldung = null; }
     if (this.wetterHinweis) this.wetterHinweis.z -= dt; if (this.hinweis) { this.hinweis.z -= dt; if (this.hinweis.z <= 0) this.hinweis = null; }
     const sz = this.stimmungZiel(this.filialen); for (const k of ['morgen', 'dunkel', 'regen', 'schnee']) this.himmel[k] += klemm(sz[k] - this.himmel[k], -dt * .45, dt * .45);
     this.nieder += dt; this.rutsch = Math.max(0, this.rutsch - dt);
     const vorFlug = this.flug; for (const k of ['magnet', 'schild', 'zeitlupe', 'flug', 'feder', 'doppel']) this[k] = Math.max(0, this[k] - dt);
     if (this.modus === 'fahrt') {
       this.fahrzeit += dt; const zt = this.zielTempo() * (this.flug > 0 ? 1.35 : 1); this.tempo += klemm(zt - this.tempo, -500 * dt, (this.tempo < zt * .8 ? 460 : 130) * dt);
-      if (this.rest() <= 60) this.liefern(); this.bauen(); this.auftragTick(dt);
+      if (this.rest() <= 60) this.liefern(); this.gabelTick(); this.bauen(); this.auftragTick(dt);
       if (this.karteFaellig > 0) { this.karteFaellig -= dt; if (this.karteFaellig <= 0) this.belohnung(); }
     } else if (this.modus === 'aus') {
       this.aus += dt; this.tempo = Math.max(0, this.tempo - 900 * dt);
-      if (this.aus > 1.1 && !this.endeGerufen) { this.endeGerufen = true; ende(this.punkte(), `${this.filialen} ${this.filialen === 1 ? 'Filiale' : 'Filialen'} beliefert, ${this.kisten} Brot-${this.kisten === 1 ? 'Kiste' : 'Kisten'} und ${this.koerner} Körner gesammelt.`); }
+      if (this.aus > 1.1 && !this.endeGerufen) { this.endeGerufen = true; erfPlus('tour', this.filialen); ende(this.punkte(), `${this.filialen} ${this.filialen === 1 ? 'Filiale' : 'Filialen'} beliefert, ${this.kisten} Brot-${this.kisten === 1 ? 'Kiste' : 'Kisten'} und ${this.koerner} Körner gesammelt.`); }
     }
     const altWeg = this.weg; this.weg += this.tempo * dt * tz;
     // Straße macht Kurven und Hügel
@@ -177,7 +195,8 @@ SPIELE.tour = {
   },
   /** Wagen: Spur, Springen, Dächer, Flug */
   fahren(dt){
-    const ziel = tour_wx(this.spur), k = this.rutsch > 0 ? 70 : 330, d = this.rutsch > 0 ? 9 : 31;
+    const glatt = !this.verb.reifen && !this.gemuetlich ? Math.max(this.himmel.regen, this.himmel.schnee) : 0; // bei Regen und Schnee schwimmt der Wagen etwas
+    const ziel = tour_wx(this.spur), k = this.rutsch > 0 ? 70 : 330 - 100 * glatt, d = this.rutsch > 0 ? 9 : 31 - 11 * glatt;
     this.vx += ((ziel - this.xs) * k - this.vx * d) * dt; this.xs += this.vx * dt; this.duck = Math.max(0, this.duck - dt); if (this.sprungWunsch) this.sprungWunsch = Math.max(0, this.sprungWunsch - dt);
     this.wackelRot = this.rutsch > 0 ? Math.sin(this.zeit * 22) * .12 * this.rutsch : 0;
     // Boden unter dem Wagen: Straße, Rampe oder Dach
@@ -204,6 +223,7 @@ SPIELE.tour = {
       return;
     }
     const grenze = d.art === 'bau' || d.art === 'schranke' ? 56 : 58, vorne = z < 74 && z + d.lang > 8;
+    if (d.art === 'loch') { if (z < 60 && z > -10 && dx < 40 && y < 8) this.treffer(d); return; }
     if (d.art === 'pfuetze') { if (z < 60 && z > -10 && dx < 44 && y < 10) this.treffer(d); return; }
     if (!vorne) { // vorbei: gezählt wird, was knapp war oder übersprungen wurde
       if (z + d.lang <= 8 && !d.gez) { d.gez = true; if (dx < grenze) { if (d.art === 'bau' || d.art === 'auto') this.st.sprung++; if (d.art === 'schranke') this.st.duck++; } }
@@ -220,7 +240,7 @@ SPIELE.tour = {
     if (d.h === 100) {
       if (y >= d.h - 34) return; if (d.rampe && z > -10 && y >= 40) return;
       if (z < 22 && this.vonSpur !== undefined && this.spur === d.s && Math.abs(this.xs - tour_wx(d.s)) > 26) { // seitlich gegen den Laster: zurück in die alte Spur
-        this.spur = this.vonSpur; this.vx = -this.vx * .5; this.kombi = 0; this.rempler = (this.rempler || 0) + 1; wackeln(4); brumm(30); schwebText('Da ist zu!', 180 + (this.xs - TOUR_CAM.x), TOUR_Y - 90, F.braun, 15); return; }
+        this.spur = this.vonSpur; this.vx = -this.vx * .5; this.kombi = 0; this.rempler = (this.rempler || 0) + 1; this.eierBruch(1); wackeln(4); brumm(30); schwebText('Da ist zu!', 180 + (this.xs - TOUR_CAM.x), TOUR_Y - 90, F.braun, 15); return; }
       if (z < 22 && Math.abs(this.xs - tour_wx(d.s)) > 26) return;
     }
     this.treffer(d);
@@ -228,23 +248,24 @@ SPIELE.tour = {
   sx(){ return 180 + (this.xs - TOUR_CAM.x); }, sy(){ return TOUR_Y - (this.y - TOUR_CAM.lift); },
   treffer(d){
     const wx = this.sx(), wy = this.sy();
-    if (d.art === 'korn') { d.weg = true; this.koerner++; this.st.koerner++; this.plus(this.faktor / 2); if (this.koerner % 3 === 0) teilchen(wx, wy - 34, { n: 3, farben: ['#FFC72C', '#FFF1B8'], tempo: 120, groesse: [2, 3.5], leben: [.2, .4] }); if (this.koerner % 50 === 0) schwebText(`${this.koerner} Körner`, wx, wy - 90, F.goldDunkel, 18); return; }
+    if (d.art === 'korn') { d.weg = true; this.koerner++; this.st.koerner++; this.plus(this.faktor / 2 * (this.aufRoute() === 'eng' ? 2 : 1)); if (this.koerner % 3 === 0) teilchen(wx, wy - 34, { n: 3, farben: ['#FFC72C', '#FFF1B8'], tempo: 120, groesse: [2, 3.5], leben: [.2, .4] }); if (this.koerner % 50 === 0) schwebText(`${this.koerner} Körner`, wx, wy - 90, F.goldDunkel, 18); return; }
     if (d.art === 'buch') {
       d.weg = true; this.buchstabeDa = false; this.buchstabe++; brumm(25); teilchen(wx, wy - 40, { n: 16, form: 'stern' });
       if (this.buchstabe >= 4) { this.buchstabe = 0; const p = this.plus(120); schwebText(`BROT komplett! +${p}`, 180, 122, F.goldDunkel, 22); teilchen(180, 110, { n: 12, form: 'stern', tempo: 260, oben: 100 }); } else schwebText('BROT'.slice(0, this.buchstabe), wx, wy - 92, F.goldDunkel, 22); return;
     }
     if (d.art === 'power') {
       d.weg = true; brumm(30); blitz(.15, '255,240,200'); teilchen(wx, wy - 40, { n: 24, form: 'stern', tempo: 200, farben: ['#FFC72C', '#FFF1B8', '#FFFFFF'] });
-      const lang = 1 + .6 * (this.verb.flug || 0), dauer = { magnet: 8 * (this.verb.magnet ? 2 : 1), schild: 12, zeitlupe: 5, flug: 5 * lang, feder: 9 * lang, doppel: 9 }[d.pw]; this[d.pw] = dauer; this.powerMax[d.pw] = dauer;
+      const lang = 1 + .6 * (this.verb.flug || 0), dauer = { magnet: 8 * (this.verb.magnet ? 2 : 1) * (1 + .05 * (this.wagenStufe - 1)), schild: 12, zeitlupe: 5, flug: 5 * lang, feder: 9 * lang, doppel: 9 }[d.pw]; this[d.pw] = dauer; this.powerMax[d.pw] = dauer;
       if (d.pw === 'flug') { this.duck = 0; for (let i = 0; i < 9; i++) { const s = [1, 0, 1, 2, 1, 2, 1, 0, 1][i]; this.kornReihe(s, this.weg + 760 + i * 380, 5, { y: 235, abst: 66 }); } }
       schwebText(TOUR_POWER[d.pw].k + '!', wx, wy - 96, F.goldDunkel, 20); return;
     }
     if (d.art === 'kiste') {
       d.weg = true; this.kisten++; this.st.kisten++; this.kombi = Math.min(this.verb.kombi ? 8 : 5, this.kombi + 1);
-      const p = this.plus(8 * this.kombi + 10 * (this.verb.kisten || 0)); brumm(22);
+      const p = this.plus((8 * this.kombi + 10 * (this.verb.kisten || 0)) * (this.aufRoute() === 'eng' ? 2 : 1) + 2 * (this.wagenStufe - 1)); brumm(22);
       teilchen(wx, wy - 40, { n: 12, form: 'stern', oben: 80, tempo: 180 }); teilchen(wx, wy - 40, { n: 8, farben: ['#C27F36', '#E3AE68', '#8A5223'], form: 'krume', tempo: 140 });
       schwebText(this.kombi >= 2 ? `+${p}  Kombi x${this.kombi}` : `+${p}`, wx, wy - 92, F.goldDunkel, 19); return;
     }
+    if (d.art === 'loch') { d.weg = false; if (d.getroffen || this.schutz > 0) return; d.getroffen = true; this.kombi = 0; this.vy = 170; this.amBoden = false; this.stauch = .25; this.tempo *= .9; brumm(45); wackeln(5); this.eierBruch(1); teilchen(wx, wy - 4, { n: 12, farben: ['#8D9097', '#5A544E', '#C9C2B4'], tempo: 150, groesse: [2, 4], schwer: 500, leben: [.3, .5] }); schwebText('Schlagloch!', wx, wy - 90, F.braun, 16); return; }
     if (d.art === 'pfuetze') {
       if (this.verb.reifen) { d.weg = true; return; }
       d.weg = true; this.rutsch = 1; this.vx += (Math.random() < .5 ? -1 : 1) * 120; teilchen(wx, wy - 10, { n: 22, farben: ['rgba(190,215,240,.95)', 'rgba(140,175,210,.9)', '#FFFFFF'], tempo: 200, schwer: 400, oben: 60 }); schwebText('Rutschig!', wx, wy - 90, '#3E6FB5', 18); return;
@@ -252,7 +273,7 @@ SPIELE.tour = {
     if (this.schutz > 0 || this.modus !== 'fahrt') return;
     const seite = tour_wx(d.s) >= this.xs ? 1 : -1, wegwerfen = () => { if (d.h !== 100) { d.weg = true; d.raus = { t: 0, vx: seite * 420 }; } };
     if (this.schild > 0) { wegwerfen(); this.schild = 0; this.schutz = 1.2; brumm(40); schwebText('Schild hält!', wx, wy - 92, '#3E6FB5', 18); teilchen(wx, wy - 40, { n: 20, farben: ['#58B4FF', '#BFE0F2', '#FFFFFF'], tempo: 200 }); if (d.h === 100) this.aufsDach(d); return; }
-    this.abschnittUnfall = true; this.kombi = 0; wegwerfen();
+    this.abschnittUnfall = true; this.kombi = 0; this.eierBruch(2); wegwerfen();
     if (this.gemuetlich) { this.schutz = 1; wackeln(5); brumm(40); mehlWolke(wx, wy - 40, 5); schwebText('Hoppla', wx, wy - 92, F.braun, 18); if (d.h === 100) this.aufsDach(d); return; }
     brumm(70); this.leben--; this.schutz = 1.7; this.tempo *= .6; this.tauben = 4.5; wackeln(9); blitz(.35, '255,90,40');
     teilchen(wx, wy - 46, { n: 26, farben: ['#FFE27A', '#FFB02E', '#FF7A1A', '#FFFFFF'], tempo: 260, groesse: [1.5, 3.5], schwer: 300, leben: [.25, .6] }); mehlWolke(wx, wy - 40, 8);
@@ -266,14 +287,18 @@ SPIELE.tour = {
     this.schutz = Math.max(this.schutz, 1.1); this.vy = 0;
     for (const d of this.dinge) if (!d.h || d.weg) continue; else if (d.h !== 100 && d.z - this.weg < 700) { d.weg = true; teilchen(180 + (tour_wx(d.s) - TOUR_CAM.x) * .5, 250, { n: 5, form: 'stern' }); }
   },
+  /** Empfindliche Ladung: Eier für die Backstube */
+  eierBruch(n){ if (!this.eier) return; const w = Math.min(n, this.eier); this.eier -= w; teilchen(this.sx(), this.sy() - 60, { n: 8 * w, farben: ['#FFFDF6', '#FFC72C', '#F2E2C0'], tempo: 150, schwer: 500, leben: [.3, .6] }); if (!this.eier) this.sagen('Alle Eier sind kaputt', false); },
+  adresse(){ const s = ganz(0, 2), a = ganz(4, 38) * 2, nr = [a, a + 2, a + 4]; return { s, nr }; },
   /** Durchs Tor gefahren: Ware fliegt in die Filiale, der Wagen fährt weiter */
   liefern(){
-    this.filialen++; this.szene = 0; this.zielAlt = this.ziel; statPlus('filialen'); this.folge = this.abschnittUnfall ? 0 : this.folge + 1; this.abschnittUnfall = false; statMax('ohneUnfall', this.folge); brumm(40);
+    this.filialen++; this.szene = 0; this.zielAlt = this.ziel; statPlus('filialen'); const adr = this.adr, eier = this.eier; let extra = 0; if (adr && adr.s === this.spur) { extra += this.plus(60); statPlus('adressen'); } if (eier) extra += this.plus(eier * 10);
+    this.lieferText = `Geliefert! +150${adr ? adr.s === this.spur ? ', richtige Hausnummer' : `, aber Nr. ${adr.nr[adr.s]} war richtig` : ''}${eier ? `, ${eier} ${eier === 1 ? 'Ei' : 'Eier'} heil` : ''}${extra ? ` +${extra}` : ''}`; this.adr = this.filialen >= 1 && !this.gemuetlich ? this.adresse() : null; this.eier = this.filialen % 3 === 2 ? 6 : 0; if (this.eier) this.eierTipp = 1; this.folge = this.abschnittUnfall ? 0 : this.folge + 1; this.abschnittUnfall = false; statMax('ohneUnfall', this.folge); brumm(40);
     teilchen(180, 90, { n: 10, farben: ['#FFC72C', '#FFF1B8', '#E8534F', '#7DBE6E', '#FFFFFF'], form: 'stern', tempo: 260, oben: 140, leben: [.8, 1.3] });
     for (let i = 0; i < 4; i++) this.fliegen.push({ t: -i * .1, art: ['laib', 'baguette', 'brezel', 'krusti'][i] });
     this.abschnittStart = this.ziel; this.ziel += 7600 + Math.min(this.filialen, 7) * 1300;
-    this.orte.push({ ab: this.ziel + 250, ort: TOUR_ORTE[(this.filialen + 1) % 4] }); if (this.orte.length > 4) this.orte.splice(1, 1);
-    const n = this.filialen % 5, t = [null, null, this.winter ? 'Es schneit! Vorsicht, glatt' : 'Es regnet! Vorsicht, Pfützen', 'Es wird Abend', this.winter ? 'Schnee am Abend' : 'Regen am Abend'][n]; this.wetterHinweis = { t: `Weiter: ${TOUR_ORT_NAME[TOUR_ORTE[this.filialen % 4]]}`, s: t, z: 4 };
+    this.orte.push({ ab: this.ziel + 250, ort: TOUR_ORTE[(this.filialen + 1) % TOUR_ORTE.length] }); if (this.orte.length > 4) this.orte.splice(1, 1);
+    const n = this.filialen % 5, t = [null, null, this.winter ? 'Es schneit! Vorsicht, glatt' : 'Es regnet! Vorsicht, Pfützen', 'Es wird Abend', this.winter ? 'Schnee am Abend' : 'Regen am Abend'][n]; this.wetterHinweis = { t: `Weiter: ${TOUR_ORT_NAME[TOUR_ORTE[this.filialen % TOUR_ORTE.length]]}`, s: this.eier ? 'Eier an Bord, vorsichtig!' : t, z: 4 };
     this.karteFaellig = 1.7;
   },
   belohnung(){
@@ -299,6 +324,7 @@ SPIELE.tour = {
     for (const d of this.dinge) { const z = d.z - this.weg; if (d.weg || z < 100 || z > this.tempo * 1.7 || d.s !== this.spur) continue; const k = d.rampe ? 'rampe' : d.art; if (this.tipps[k]) continue; const t = { bau: ['Wische nach oben: springen', 'hoch'], schranke: ['Wische nach unten: ducken', 'runter'], rampe: ['Fahr die Rampe hoch!', ''] }[k]; if (!t) continue; this.tipps[k] = true; this.hinweis = { t: t[0], art: t[1], z: 1.9 }; return; }
   },
   testZug(){
+    if (this.adr && this.modus === 'fahrt' && this.rest() < 560 && this.rest() > 90 && this.spur !== this.adr.s && Math.abs(this.xs - tour_wx(this.spur)) < 20) return { x: this.sx() + (this.adr.s < this.spur ? -80 : 80), y: 300, warte: 130 };
     const links = { x: this.sx() - 80, y: 300, warte: 130 }, rechts = { x: this.sx() + 80, y: 300, warte: 130 }, nix = { x: -99, y: 700, warte: 40 }, hopp = { x: this.sx(), y: 330, warte: 90 }, duck = { x: this.sx(), y: 460, warte: 90 };
     if (this.modus !== 'fahrt' || this.flug > 0) return nix; const v = this.tempo;
     // Zeit bis zum nächsten Hindernis je Spur, das man nicht einfach überspringt oder unterfährt
@@ -318,7 +344,7 @@ SPIELE.tour = {
     for (let k = k1; k >= k0; k--) { const z = k * 250 - weg; tour_zelle(this, b, k, z, t); tour_randDinge(this, b, k, z, t); }
     // Dunst am Horizont
     const hy = tour_P(0, 0, TOUR_CAM.weit)[1], f = hm.dunkel > .5 ? '242,170,130' : hm.regen + hm.schnee > .5 ? '205,215,222' : '232,243,246'; x.fillStyle = linear(0, hy - 26, 0, hy + 30, [[0, `rgba(${f},0)`], [.45, `rgba(${f},.5)`], [1, `rgba(${f},0)`]]); x.fillRect(0, hy - 26, W, 56);
-    const zt = this.ziel - weg, za = this.zielAlt - weg; if (zt < TOUR_CAM.weit) tour_tor(zt, `Filiale ${(this.filialen || 0) + 1}`, b, t); if (za > -400) tour_tor(za, 'Geliefert!', b, t);
+    const zt = this.ziel - weg, za = this.zielAlt - weg; if (zt < TOUR_CAM.weit) tour_tor(zt, `Filiale ${(this.filialen || 0) + 1}`, b, t); if (za > -400) tour_tor(za, 'Geliefert!', b, t); tour_nummern(this.adr, zt); if (this.gabel) tour_gabelMalen(this.gabel.z - weg);
     // Dinge: erst die äußeren Spuren, in jeder Spur von hinten nach vorne
     const spurVon = (d) => d.s, nah = (d) => { const z = d.z - weg; return z < TOUR_CAM.weit && z + d.lang > -190; }, key = (d) => d.lang > 150 ? d.z + d.lang : d.z, reihen = [0, 1, 2].sort((p, q) => Math.abs(tour_wx(q) - TOUR_CAM.x) - Math.abs(tour_wx(p) - TOUR_CAM.x));
     const vor = []; // was schon hinter der Wagenfront liegt, kommt erst nach dem Wagen
@@ -381,21 +407,24 @@ SPIELE.tour = {
     vignette(.16);
     // Weg zur nächsten Filiale
     const an = klemm((this.weg - this.abschnittStart) / Math.max(1, this.ziel - this.abschnittStart), 0, 1), y0 = H - 21 + UNTEN * .6;
-    x.fillStyle = 'rgba(43,23,10,.72)'; rr(12, y0 - 13, 336, 26, 13); x.fill(); text(`Filiale ${this.filialen + 1}`, 24, y0 + .5, { gr: 11.5, farbe: '#FFE9B0', ausr: 'left', schat: false });
+    x.fillStyle = 'rgba(43,23,10,.72)'; rr(12, y0 - 13, 336, 26, 13); x.fill(); text(this.adr ? `Haus Nr. ${this.adr.nr[this.adr.s]}` : `Filiale ${this.filialen + 1}`, 21, y0 + .5, { gr: 11.5, farbe: '#FFE9B0', ausr: 'left', schat: false });
     x.fillStyle = 'rgba(255,255,255,.22)'; rr(86, y0 - 3, 156, 6, 3); x.fill(); x.fillStyle = linear(86, 0, 242, 0, [[0, '#FFD95A'], [1, '#F2A900']]); rr(86, y0 - 3, Math.max(6, 156 * an), 6, 3); x.fill(); x.fillStyle = '#FFC72C'; x.strokeStyle = '#4B2A14'; x.lineWidth = 1.4; rr(86 + 146 * an - 3, y0 - 7, 17, 12, 3); x.fill(); x.stroke();
     // Buchstaben B R O T
     for (let i = 0; i < 4; i++) { const da = i < this.buchstabe; x.fillStyle = da ? '#FFC72C' : 'rgba(255,255,255,.14)'; rr(254 + i * 22, y0 - 9, 19, 18, 5); x.fill(); text('BROT'[i], 263.5 + i * 22, y0 + .8, { gr: 12, farbe: da ? '#4B2A14' : 'rgba(255,255,255,.55)', schat: false }); }
     // Faktor und Körner links, laufende Powerups darunter
     x.fillStyle = 'rgba(43,23,10,.72)'; rr(8, 32, 80, 20, 10); x.fill(); x.drawImage(this.bilder().korn, 15, 34, 12, 16); text(String(this.koerner), 31, 42.5, { gr: 11.5, farbe: '#FFF1C2', ausr: 'left', schat: false }); text(`x${this.faktor * (this.doppel > 0 ? 2 : 1)}`, 79, 42.5, { gr: 12, farbe: '#FFC72C', ausr: 'right', schat: false });
-    let py = 76; for (const k of ['flug', 'feder', 'magnet', 'schild', 'zeitlupe', 'doppel']) if (this[k] > 0) { const q = this[k] / (this.powerMax[k] || this[k]); x.save(); x.translate(27, py); x.fillStyle = 'rgba(43,23,10,.82)'; x.beginPath(); x.arc(0, 0, 16, 0, 7); x.fill(); x.strokeStyle = TOUR_POWER[k].farbe; x.lineWidth = 3.4; x.lineCap = 'round'; x.beginPath(); x.arc(0, 0, 16, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * q); x.stroke(); x.scale(.56, .56); x.lineJoin = 'round'; TOUR_POWER[k].sym(); x.restore(); py += 39; }
+    let py = this.eier ? 98 : 76; for (const k of ['flug', 'feder', 'magnet', 'schild', 'zeitlupe', 'doppel']) if (this[k] > 0) { const q = this[k] / (this.powerMax[k] || this[k]); x.save(); x.translate(27, py); x.fillStyle = 'rgba(43,23,10,.82)'; x.beginPath(); x.arc(0, 0, 16, 0, 7); x.fill(); x.strokeStyle = TOUR_POWER[k].farbe; x.lineWidth = 3.4; x.lineCap = 'round'; x.beginPath(); x.arc(0, 0, 16, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * q); x.stroke(); x.scale(.56, .56); x.lineJoin = 'round'; TOUR_POWER[k].sym(); x.restore(); py += 39; }
     kartenLeiste(TOUR_VERB, this.verb, 428);
+    if (this.eier) { x.fillStyle = 'rgba(43,23,10,.72)'; rr(8, 55, 80, 20, 10); x.fill(); for (let i = 0; i < 6; i++) { x.fillStyle = i < this.eier ? '#FFF6E0' : 'rgba(255,255,255,.18)'; x.beginPath(); x.ellipse(43 + i * 7.6, 65, 3, 4.4, 0, 0, 7); x.fill(); } text('Eier', 13, 65.5, { gr: 10.5, farbe: '#FFF1C2', ausr: 'left', schat: false }); }
+    if (this.aufRoute() === 'eng') { x.fillStyle = 'rgba(200,55,42,.92)'; rr(290, 55, 62, 20, 10); x.fill(); text('Doppelt', 321, 65.5, { gr: 11, farbe: '#FFFFFF', schat: false }); }
     // Auftrag
     const a = this.auftrag; if (a) { const s = a.fertig ? `Geschafft! Körner jetzt x${this.faktor}` : `${a.text}  ${Math.min(a.n, this.st[a.stat] - a.von)}/${a.n}`; x.font = '800 10.5px "Plus Jakarta Sans", system-ui, sans-serif'; const w = x.measureText(s).width + 18; x.fillStyle = a.fertig ? 'rgba(47,122,71,.92)' : 'rgba(43,23,10,.72)'; rr(352 - w, 32, w, 20, 10); x.fill(); text(s, 352 - w / 2, 42.5, { gr: 10.5, farbe: '#FFF1C2', schat: false }); }
     // Meldungen: eine kleine Zeile im Himmel, nie über der Straße (Version 304)
     const zeile = (s, al, f = 'rgba(43,23,10,.74)', tf = '#FFF1C2', art = '') => { x.save(); x.globalAlpha = klemm(al, 0, 1); x.font = '800 12px "Plus Jakarta Sans", system-ui, sans-serif'; const pf = art ? 20 : 0, w = Math.min(336, x.measureText(s).width + 24 + pf); rr(180 - w / 2, 84, w, 24, 12); x.fillStyle = f; x.fill(); if (art) { x.strokeStyle = '#FFC72C'; x.lineWidth = 1.4; x.stroke(); const u = Math.sin(t * 7) * 2.4; x.translate(180 - w / 2 + 17, 96); x.rotate({ hoch: -Math.PI / 2, runter: Math.PI / 2, quer: Math.floor(t * 1.6) % 2 ? Math.PI : 0 }[art]); x.translate(u, 0); x.strokeStyle = '#FFC72C'; x.lineWidth = 2.6; x.lineCap = x.lineJoin = 'round'; x.beginPath(); x.moveTo(-6, 0); x.lineTo(5, 0); x.moveTo(1, -4); x.lineTo(5, 0); x.lineTo(1, 4); x.stroke(); x.restore(); x.save(); x.globalAlpha = klemm(al, 0, 1); } text(s, 180 + pf / 2, 96.5, { gr: 12, farbe: tf, schat: false }); x.restore(); };
     const h = this.hinweis, wh = this.wetterHinweis;
     if (h && this.modus === 'fahrt' && laeuft) zeile(h.t, h.z / .35, 'rgba(43,23,10,.86)', '#FFE9B0', h.art);
-    else if (this.szene < 1.6 && this.filialen > 0) zeile(`Geliefert! Filiale ${this.filialen}  +150`, (1.6 - this.szene) / .3, 'rgba(47,122,71,.92)', '#FFFFFF');
-    else if (wh && wh.z > 0 && laeuft) zeile(wh.s ? `${wh.t} · ${wh.s}` : wh.t, Math.min(wh.z / .4, (2.5 - wh.z) / .3));
+    else if (this.szene < 2.2 && this.filialen > 0) zeile(this.lieferText || `Geliefert! Filiale ${this.filialen}  +150`, (2.2 - this.szene) / .3, 'rgba(47,122,71,.92)', '#FFFFFF');
+    else if (this.meldung && laeuft) zeile(this.meldung.t, this.meldung.z / .3, this.meldung.gut ? 'rgba(43,23,10,.8)' : 'rgba(178,44,32,.92)', '#FFFFFF');
+    else if (wh && wh.z > 0 && laeuft) zeile(wh.s ? `${wh.t} · ${wh.s}` : wh.t, Math.min(wh.z / .4, (1.8 - wh.z) / .3 + .0001));
   },
 };

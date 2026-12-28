@@ -2,8 +2,8 @@
 // Nur Zeichnen. Weltmaße: x = quer (0 = mittlere Spur), y = Höhe, z = Entfernung vor dem Wagen.
 const TOUR_BAHN = 92;          // Abstand der Spuren
 const TOUR_CAM = { cx: 180, hor: 146, gy: 392, D: 250, weit: 2700, x: 0, lift: 0, bogen: 0, huegel: 1.4 };
-const TOUR_ORTE = ['altstadt', 'laden', 'park', 'bruecke'];
-const TOUR_ORT_NAME = { altstadt: 'Altstadt', laden: 'Einkaufsstraße', park: 'Stadtpark', bruecke: 'Rheinbrücke' };
+const TOUR_ORTE = ['altstadt', 'rheinufer', 'hafen', 'laden', 'koe', 'bruecke', 'oberkassel', 'park'];
+const TOUR_ORT_NAME = { altstadt: 'Altstadt', laden: 'Innenstadt', park: 'Hofgarten', bruecke: 'Rheinbrücke', rheinufer: 'Rheinufer', hafen: 'Medienhafen', koe: 'Königsallee', oberkassel: 'Oberkassel' };
 
 // ── Zeichenhilfen für eigene Leinwände (Kontext g, doppelte Auflösung) ──
 function tour_leinwand(w, h, malen, k = 2){ const cv = document.createElement('canvas'); cv.width = Math.round(w * k); cv.height = Math.round(h * k); const g = cv.getContext('2d'); g.scale(k, k); malen(g); cv.b = w; cv.h = h; return cv; }
@@ -58,19 +58,22 @@ function tour_boxSchatten(wx, w, z0, z1, a = .32){
 
 // ═══ Bilder, einmal gemalt ═══
 /** Der Hinkel-Lieferwagen von hinten */
-function tour_wagenHinten(){
+function tour_wagenHinten(G = { w: 'liefer', f: '#FFC21A' }){
+  const f = G.f, alt = G.w === 'oldie', st = G.w === 'strom', gelb = f === '#FFC21A';
   return tour_leinwand(72, 76, (g) => {
     g.fillStyle = '#191717'; tour_rr(g, 9, 62, 13, 14, 3); g.fill(); tour_rr(g, 50, 62, 13, 14, 3); g.fill();
-    g.fillStyle = tour_lin(g, 4, 0, 68, 0, [[0, '#E3A20A'], [.16, '#FFD84E'], [.5, '#FFCB34'], [.86, '#F2B200'], [1, '#C08400']]); tour_rr(g, 4, 2, 64, 66, 9); g.fill();
-    g.fillStyle = 'rgba(255,255,255,.5)'; tour_rr(g, 10, 3.5, 52, 3, 1.5); g.fill();
+    g.fillStyle = tour_lin(g, 4, 0, 68, 0, gelb ? [[0, '#E3A20A'], [.16, '#FFD84E'], [.5, '#FFCB34'], [.86, '#F2B200'], [1, '#C08400']] : [[0, tour_hell(f, -.15)], [.16, tour_hell(f, .25)], [.5, f], [1, tour_hell(f, -.3)]]); tour_rr(g, 4, 2, 64, 66, alt ? 20 : 9); g.fill(); if (alt) { g.fillStyle = '#FFF8E6'; g.beginPath(); g.moveTo(4, 30); g.lineTo(4, 22); g.arcTo(4, 2, 24, 2, 20); g.lineTo(48, 2); g.arcTo(68, 2, 68, 22, 20); g.lineTo(68, 30); g.fill(); }
+    g.fillStyle = 'rgba(255,255,255,.5)'; tour_rr(g, alt ? 20 : 10, 3.5, alt ? 32 : 52, 3, 1.5); g.fill();
     // Türen, Fenster
-    g.strokeStyle = 'rgba(120,75,0,.55)'; g.lineWidth = 1.2; tour_rr(g, 9, 9, 54, 50, 5); g.stroke(); g.beginPath(); g.moveTo(36, 9); g.lineTo(36, 59); g.stroke();
+    g.strokeStyle = gelb ? 'rgba(120,75,0,.55)' : 'rgba(30,20,10,.4)'; g.lineWidth = 1.2; tour_rr(g, 9, 9, 54, 50, 5); g.stroke(); g.beginPath(); g.moveTo(36, 9); g.lineTo(36, 59); g.stroke();
     for (const s of [0, 1]) { g.fillStyle = tour_lin(g, 0, 12, 0, 27, [[0, '#BFE0F2'], [.5, '#4E7C9E'], [1, '#28465E']]); tour_rr(g, 13 + s * 25, 12, 21, 15, 3); g.fill(); g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(17 + s * 25, 24); g.lineTo(23 + s * 25, 14); g.stroke(); }
     // Schild
     g.fillStyle = '#4B2A14'; tour_rr(g, 12, 32, 48, 16, 4); g.fill(); g.font = '800 11.5px "Plus Jakarta Sans", system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#FFD84E'; g.fillText('HINKEL', 36, 40.6);
     g.fillStyle = '#7A5A1A'; g.fillRect(33, 51, 2, 6); g.fillRect(37, 51, 2, 6);
     // Lichter, Stoßstange, Kennzeichen
-    for (const s of [0, 1]) { g.fillStyle = '#C62A1E'; tour_rr(g, s ? 60 : 5, 48, 7, 11, 2); g.fill(); g.fillStyle = 'rgba(255,210,190,.8)'; g.fillRect(s ? 62 : 7, 50, 2.5, 4); }
+    if (st) { g.fillStyle = '#FF4A36'; tour_rr(g, 7, 50, 58, 4, 2); g.fill(); g.fillStyle = '#7DE08A'; g.beginPath(); g.moveTo(37, 51.2); g.lineTo(32, 58); g.lineTo(36, 58); g.lineTo(34, 63); g.lineTo(41, 56); g.lineTo(37, 56); g.fill(); }
+    else if (alt) for (const s of [0, 1]) { g.fillStyle = '#C62A1E'; g.beginPath(); g.arc(s ? 62 : 10, 54, 4.4, 0, 7); g.fill(); g.strokeStyle = '#E4E8EA'; g.lineWidth = 1.4; g.stroke(); }
+    else for (const s of [0, 1]) { g.fillStyle = '#C62A1E'; tour_rr(g, s ? 60 : 5, 48, 7, 11, 2); g.fill(); g.fillStyle = 'rgba(255,210,190,.8)'; g.fillRect(s ? 62 : 7, 50, 2.5, 4); }
     g.fillStyle = tour_lin(g, 0, 60, 0, 67, [[0, '#6A6660'], [1, '#2E2A28']]); tour_rr(g, 3, 60, 66, 7, 3); g.fill();
     g.fillStyle = '#FFFFFF'; tour_rr(g, 25, 60.5, 22, 5.5, 1); g.fill(); g.fillStyle = '#222'; g.font = '700 4.6px sans-serif'; g.fillText('D-BROT 1', 36, 63.4);
   }, 4);
@@ -244,13 +247,15 @@ function tour_skylineBild(){
     g.fillRect(500, 34, 16, 56); g.beginPath(); g.moveTo(498, 35); g.lineTo(508, 6); g.lineTo(518, 35); g.fill();
   });
 }
+function tour_wagenBilder(){ const G = tour_garage(); return { wagenKey: G.w + G.l, wagen: tour_wagenHinten(G), wagenK: tour_korpus(72, 76, G.l === 'gelb' ? '#F4B400' : G.f, G.w === 'oldie' ? 20 : 9) }; }
+function tour_lochBild(){ return tour_leinwand(90, 34, (g) => { const oval = (r, f) => { g.fillStyle = f; g.beginPath(); for (let k = 0; k <= 16; k++) { const a = k / 16 * Math.PI * 2, q = r * (.86 + tour_zf(k % 16 + 3) * .2); g.lineTo(45 + Math.cos(a) * 43 * q, 17 + Math.sin(a) * 15 * q); } g.fill(); }; oval(1, '#8D9097'); oval(.86, '#3A3532'); oval(.6, '#1E1A18'); g.fillStyle = 'rgba(200,200,205,.7)'; for (let k = 0; k < 7; k++) g.fillRect(8 + tour_zf(k) * 70, 4 + tour_zf(k + 9) * 25, 4, 2.4); }, 2); }
 function tour_alleBilder(){
   const f = ['#3E6FB5', '#C2453A', '#3F9A63', '#7C5CB8', '#E08A2E', '#D8D2C6'];
   return {
-    wagen: tour_wagenHinten(), wagenK: tour_korpus(72, 76, '#F4B400'), autos: f.map(tour_autoVorn), autosK: f.map((q) => tour_leinwand(76, 56, (g) => { g.fillStyle = tour_lin(g, 0, 2, 0, 48, [[0, tour_hell(q, .4)], [.2, tour_hell(q, .1)], [1, tour_hell(q, -.45)]]); g.beginPath(); g.moveTo(18, 24); g.lineTo(23, 6); g.quadraticCurveTo(38, 2, 53, 6); g.lineTo(58, 24); g.closePath(); g.fill(); tour_rr(g, 5, 22, 66, 26, 7); g.fill(); })),
+    ...tour_wagenBilder(), loch: tour_lochBild(), turm: tour_turmBild(), autos: f.map(tour_autoVorn), autosK: f.map((q) => tour_leinwand(76, 56, (g) => { g.fillStyle = tour_lin(g, 0, 2, 0, 48, [[0, tour_hell(q, .4)], [.2, tour_hell(q, .1)], [1, tour_hell(q, -.45)]]); g.beginPath(); g.moveTo(18, 24); g.lineTo(23, 6); g.quadraticCurveTo(38, 2, 53, 6); g.lineTo(58, 24); g.closePath(); g.fill(); tour_rr(g, 5, 22, 66, 26, 7); g.fill(); })),
     bahnV: tour_grossVorn('bahn'), bahnS: tour_bahnSeite(), lasterV: [tour_grossVorn('hell'), tour_grossVorn('blau')], lasterS: [tour_lasterSeite('#EFE7D6', 'MEHL', '#A43A26'), tour_lasterSeite('#3E76B0', 'MÜHLE', '#FFF6E0')],
     bau: tour_bauBild(), schranke: tour_schrankeBild(), korn: tour_kornBild(), kiste: tour_kisteBild(),
-    haus: { altstadt: [0, 1, 2, 3, 4].map((i) => tour_hausTex('altstadt', i)), laden: [0, 1, 2, 3, 4].map((i) => tour_hausTex('laden', i)) }, filiale: tour_filialeTex(), hecke: tour_heckeTex(), gelaender: tour_gelaenderTex(),
+    haus: { altstadt: [0, 1, 2, 3, 4].map((i) => tour_hausTex('altstadt', i)), laden: [0, 1, 2, 3, 4].map((i) => tour_hausTex('laden', i)), ...Object.fromEntries(['koe', 'hafen', 'oberkassel'].map((o) => [o, [0, 1, 2, 3, 4].map((i) => tour_hausNeu(o, i))])) }, filiale: tour_filialeTex(), hecke: tour_heckeTex(), gelaender: tour_gelaenderTex(),
     baum: tour_baumBild(), lampe: tour_lampeBild(), kunden: [0, 1, 2].map((i) => [tour_kundeBild(i, 0), tour_kundeBild(i, 1)]), skyline: tour_skylineBild(),
   };
 }
@@ -268,7 +273,7 @@ function tour_himmel(hm, b, t){
   for (let k = 0; k < 4; k++) { const cx = ((k * 130 + t * 3 - TOUR_CAM.bogen * 1.5) % 480 + 480) % 480 - 60, cy = 30 + (k * 23) % 50, s = .6 + (k % 3) * .2; x.beginPath(); for (const [a, c, r] of [[0, 0, 15], [15, -6, 13], [30, 0, 13], [-13, 3, 10]]) { x.moveTo(cx + a * s + r * s, cy + c * s); x.arc(cx + a * s, cy + c * s, r * s, 0, 7); } x.fill(); }
   const o = ((TOUR_CAM.bogen * 4) % 720 + 720) % 720; x.globalAlpha = .9 - d * .25; x.drawImage(b.skyline, -o * .5, y - 60, 720, 62); x.globalAlpha = 1;
 }
-const TOUR_BODEN = { altstadt: ['#CFC2AC', '#C6B8A1'], laden: ['#CFC6B8', '#C5BBAB'], park: ['#8CC468', '#7FB85C'], bruecke: ['#5C9CC4', '#5594BC'] };
+const TOUR_BODEN = { altstadt: ['#CFC2AC', '#C6B8A1'], laden: ['#CFC6B8', '#C5BBAB'], park: ['#8CC468', '#7FB85C'], bruecke: ['#5C9CC4', '#5594BC'], rheinufer: ['#CFC6B8', '#C5BBAB'], hafen: ['#BFC3C4', '#B4B9BB'], koe: ['#D6CCBA', '#CCC1AE'], oberkassel: ['#CFCBB6', '#C4C1AA'] };
 /** Boden: Rasen/Wasser/Gehweg, Fahrbahn, Linien, Schienen */
 function tour_boden(spiel, hm, t){
   const weg = spiel.weg || 0, zs = []; for (let z = -170; z < TOUR_CAM.weit; z += Math.max(34, (z + 260) * .16)) zs.push(z); zs.push(TOUR_CAM.weit);
@@ -278,10 +283,10 @@ function tour_boden(spiel, hm, t){
   for (let k = Math.floor((weg + TOUR_CAM.weit) / streif); k * streif > weg - 330; k--) {
     const za = Math.max(-175, k * streif - weg), zb = Math.min(TOUR_CAM.weit, (k + 1) * streif - weg); if (zb <= za) continue;
     const ya = tour_P(0, 0, za)[1], yb = tour_P(0, 0, zb)[1], f = TOUR_BODEN[spiel.ortBei(k * streif + 10)] || TOUR_BODEN.altstadt;
-    x.fillStyle = f[k & 1]; x.fillRect(0, yb - .5, W, ya - yb + 1.5);
+    x.fillStyle = f[k & 1]; x.fillRect(0, yb - .5, W, ya - yb + 1.5); const o = spiel.ortBei(k * streif + 10); if (o !== 'bruecke') for (const s of [-1, 1]) if (tour_nass(o, s)) { const mx = tour_P(0, 0, (za + zb) / 2)[0]; x.fillStyle = TOUR_BODEN.bruecke[k & 1]; if (s < 0) x.fillRect(0, yb - .5, Math.max(0, mx), ya - yb + 1.5); else x.fillRect(mx, yb - .5, Math.max(0, W - mx), ya - yb + 1.5); }
   }
   // Wasser glitzert
-  if (spiel.ortBei(weg + 700) === 'bruecke') { x.fillStyle = 'rgba(255,255,255,.35)'; for (let k = 0; k < 40; k++) { const z = 200 + tour_zf(k) * 2000, s = k % 2 ? 1 : -1, p = tour_P(s * (260 + tour_zf(k + 60) * 900), -60, z); if (spiel.ortBei(weg + z) !== 'bruecke') continue; const g = Math.sin(t * 3 + k) * .5 + .5; x.fillRect(p[0], p[1], 16 * p[2] * 2 * g, 2 * p[2] + .6); } }
+  if (tour_nass(spiel.ortBei(weg + 700), -1) || tour_nass(spiel.ortBei(weg + 700), 1)) { x.fillStyle = 'rgba(255,255,255,.35)'; for (let k = 0; k < 40; k++) { const z = 200 + tour_zf(k) * 2000, s = k % 2 ? 1 : -1, p = tour_P(s * (260 + tour_zf(k + 60) * 900), -60, z); if (!tour_nass(spiel.ortBei(weg + z), s)) continue; const g = Math.sin(t * 3 + k) * .5 + .5; x.fillRect(p[0], p[1], 16 * p[2] * 2 * g, 2 * p[2] + .6); } }
   // Gehweg und Fahrbahn als Vielecke
   const form = (a, b) => { x.beginPath(); for (let i = 0; i < zs.length; i++) x.lineTo(X(a, i), pt[i][1]); for (let i = zs.length - 1; i >= 0; i--) x.lineTo(X(b, i), pt[i][1]); x.closePath(); x.fill(); };
   x.fillStyle = '#DDD2BE'; form(-214, 214);
@@ -304,11 +309,11 @@ function tour_zelle(spiel, b, k, z0, t){
   for (const s of [-1, 1]) {
     const wx = s * 216;
     if (s > 0 && nah) continue; // hier steht die Filiale
-    if (ort === 'altstadt' || ort === 'laden') {
-      const tex = b.haus[ort][Math.floor(tour_zf(k * 7 + (s > 0 ? 3 : 0)) * 5) % 5];
-      const p = tour_P(wx, 0, Math.max(-175, z0)), sm = p[2]; x.fillStyle = ort === 'altstadt' ? '#B99A74' : '#A9A193'; const top = p[1] - (tex.h - 34) * sm; if (z0 > -175) { x.fillRect(s > 0 ? p[0] : p[0] - 300 * sm, top, 300 * sm, (tex.h - 34) * sm); }
+    const art = tour_seite(ort, s); if (art[1] === ':') {
+      const hs = art.slice(2), tex = b.haus[hs][Math.floor(tour_zf(k * 7 + (s > 0 ? 3 : 0)) * 5) % 5];
+      const p = tour_P(wx, 0, Math.max(-175, z0)), sm = p[2]; x.fillStyle = hs === 'altstadt' ? '#B99A74' : '#A9A193'; const top = p[1] - (tex.h - 34) * sm; if (z0 > -175) { x.fillRect(s > 0 ? p[0] : p[0] - 300 * sm, top, 300 * sm, (tex.h - 34) * sm); }
       tour_wand(tex, wx, tex.h, z0, z1);
-    } else tour_wand(ort === 'park' ? b.hecke : b.gelaender, wx, ort === 'park' ? 58 : 54, z0, z1, 0, 5);
+    } else tour_wand(art === 'hecke' ? b.hecke : b.gelaender, wx, art === 'hecke' ? 58 : 54, z0, z1, 0, 5);
   }
 }
 function tour_randDinge(spiel, b, k, z0, t){
@@ -316,12 +321,13 @@ function tour_randDinge(spiel, b, k, z0, t){
   for (const s of [-1, 1]) {
     const h = tour_zf(k * 13 + (s > 0 ? 5 : 1)), z = z0 + 40 + h * 60;
     if (ort === 'park') { tour_schildchen(b.baum, s * (268 + h * 60), 0, z + 60, 150, 219); if (h > .4) tour_schildchen(b.baum, s * (400 + h * 80), 0, z + 120, 170, 248); }
+    if ((ort === 'rheinufer' && k % 14 === 3 || ort === 'hafen' && k % 18 === 5) && s > 0) tour_schildchen(b.turm, 640, 0, z, 260, 1000);
     if (ort === 'bruecke') { // Stahlbogen der Brücke
       if (k % 2 === 0) { const p = tour_P(s * 224, 0, z0 + 10), q = p[2]; x.fillStyle = linear(p[0] - 9 * q, 0, p[0] + 9 * q, 0, [[0, '#3F6E5E'], [.4, '#8FC0AE'], [1, '#2F5648']]); x.fillRect(p[0] - 9 * q, p[1] - 330 * q, 18 * q, 330 * q); if (s > 0) { const l = tour_P(-224, 0, z0 + 10); x.fillStyle = linear(0, p[1] - 336 * q, 0, p[1] - 308 * q, [[0, '#8FC0AE'], [1, '#2F5648']]); x.fillRect(l[0] - 9 * q, p[1] - 336 * q, p[0] - l[0] + 18 * q, 26 * q); } }
     }
     if ((k + (s > 0 ? 1 : 0)) % 2 === 0) tour_schildchen(b.lampe, s * 172, 0, z, 58, 193);
     else if (ort !== 'bruecke' && h > .45) tour_schildchen(b.kunden[Math.floor(h * 97) % 3][Math.floor(t * 4 + k) & 1], s * 186, 0, z + 30, 40, 80);
-    else if (ort === 'altstadt' || ort === 'laden') tour_schildchen(b.baum, s * 184, 0, z + 20, 74, 108);
+    else if (ort !== 'park' && ort !== 'bruecke') tour_schildchen(b.baum, s * 184, 0, z + 20, 74, 108);
   }
 }
 /** Tor über der Straße mit Banner: hier wird geliefert */
@@ -356,7 +362,8 @@ function tour_ding(d, z, b, t, weg){
     if (d.rampe && !r) { // Rampe aus Holz
       const za = Math.max(-170, z - d.rampe), n = 7; if (z > za) for (let i = n - 1; i >= 0; i--) { const a = za + (z - za) * i / n, c1 = za + (z - za) * (i + 1) / n, h = (q) => d.h * klemm((q - (z - d.rampe)) / d.rampe, 0, 1), p = tour_P(qx, h(a), a), q = tour_P(qx, h(c1), c1); x.fillStyle = i & 1 ? '#D2A066' : '#C08A50'; x.beginPath(); x.moveTo(p[0] - 36 * p[2], p[1]); x.lineTo(p[0] + 36 * p[2], p[1]); x.lineTo(q[0] + 36 * q[2], q[1]); x.lineTo(q[0] - 36 * q[2], q[1]); x.closePath(); x.fill(); x.strokeStyle = 'rgba(70,40,15,.35)'; x.lineWidth = Math.max(.5, 1.6 * p[2]); x.stroke(); if (i % 2 === 0) { const m = tour_P(qx, h((a + c1) / 2), (a + c1) / 2); x.strokeStyle = '#FFF3C4'; x.lineWidth = Math.max(1, 5 * m[2]); x.beginPath(); x.moveTo(m[0] - 16 * m[2], m[1] + 7 * m[2]); x.lineTo(m[0], m[1] - 4 * m[2]); x.lineTo(m[0] + 16 * m[2], m[1] + 7 * m[2]); x.stroke(); } }
     }
-  } else if (d.art === 'pfuetze') { const [px, py, s] = tour_P(wx, 0, z); x.fillStyle = radial(px, py, 2, 40 * s, [[0, 'rgba(150,190,225,.9)'], [.75, 'rgba(100,140,180,.8)'], [1, 'rgba(100,140,180,0)']]); x.beginPath(); x.ellipse(px, py, 40 * s, 13 * s, 0, 0, 7); x.fill(); x.fillStyle = 'rgba(255,255,255,.6)'; x.beginPath(); x.ellipse(px - 9 * s, py - 3 * s, 11 * s, 2 * s, 0, 0, 7); x.fill(); }
+  } else if (d.art === 'loch') { const [px, py, s] = tour_P(wx, 0, z); x.drawImage(b.loch, px - 42 * s, py - 13 * s, 84 * s, 27 * s); }
+  else if (d.art === 'pfuetze') { const [px, py, s] = tour_P(wx, 0, z); x.fillStyle = radial(px, py, 2, 40 * s, [[0, 'rgba(150,190,225,.9)'], [.75, 'rgba(100,140,180,.8)'], [1, 'rgba(100,140,180,0)']]); x.beginPath(); x.ellipse(px, py, 40 * s, 13 * s, 0, 0, 7); x.fill(); x.fillStyle = 'rgba(255,255,255,.6)'; x.beginPath(); x.ellipse(px - 9 * s, py - 3 * s, 11 * s, 2 * s, 0, 0, 7); x.fill(); }
   else if (d.art === 'kiste') { const hb = Math.sin(t * 4 + d.z) * 4, [px, py, s] = tour_P(wx + (d.mx || 0), (d.y || 0) + 20 + hb, z); x.fillStyle = radial(px, py - 22 * s, 4 * s, 46 * s, [[0, 'rgba(255,225,110,.6)'], [1, 'rgba(255,225,110,0)']]); x.fillRect(px - 46 * s, py - 68 * s, 92 * s, 92 * s); x.drawImage(b.kiste, px - 26 * s, py - 48 * s, 52 * s, 48 * s); }
   else if (d.art === 'power') { const [px, py, s] = tour_P(wx, (d.y || 0) + 42 + Math.sin(t * 4) * 5, z); x.save(); x.translate(px, py); x.scale(s, s); x.fillStyle = radial(0, 0, 6, 44, [[0, 'rgba(255,240,190,.75)'], [1, 'rgba(255,240,190,0)']]); x.fillRect(-44, -44, 88, 88); x.fillStyle = radial(0, 0, 2, 25, [[0, 'rgba(110,68,38,1)'], [1, 'rgba(43,23,10,1)']], -5, -6); x.beginPath(); x.arc(0, 0, 25, 0, 7); x.fill(); x.strokeStyle = '#FFC72C'; x.lineWidth = 3; x.stroke(); x.lineCap = 'round'; x.lineJoin = 'round'; TOUR_POWER[d.pw].sym(); x.restore(); }
   x.globalAlpha = 1;

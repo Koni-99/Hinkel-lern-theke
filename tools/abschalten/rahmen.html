@@ -67,6 +67,14 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
 @keyframes runter{to{opacity:0;transform:translateY(26px)}}
 @keyframes glanz{50%{filter:brightness(1.12)}}
 @media (prefers-reduced-motion:reduce){.ueber,.ueber .karte,.frage,.ueber .marke.gold{animation:none}}
+  .extra{border:2px solid #E0B45A;background:#FFF8E6;color:#4B2A14;font:800 15px var(--text);border-radius:14px;min-height:44px;padding:0 22px;cursor:pointer}
+  .garage canvas{position:static;display:block;width:120px;height:127px;margin:0 auto}
+  .wahl2{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+  .wahl2 button{display:flex;align-items:center;gap:7px;min-height:44px;padding:4px 12px;border:2px solid #E6D5B4;border-radius:12px;background:#fff;color:#4B2A14;font:700 13px var(--text);cursor:pointer;text-align:left}
+  .wahl2 button[aria-pressed=true]{border-color:#E0A526;background:#FFF1C2}
+  .wahl2 button:disabled{opacity:.6;cursor:default}
+  .wahl2 i{width:18px;height:18px;border-radius:50%;border:1px solid rgba(0,0,0,.25)}
+  .wahl2 small{display:block;font-weight:600;font-size:11px;color:#7A5A2A}
 </style>
 </head>
 <body>

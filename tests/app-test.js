@@ -1317,6 +1317,23 @@ async function offlineTests() {
     ok('Backstuben-Chaos: eigene Bäckerei wächst, Bus, große Bestellung, Sonderwunsch, Teigi krank, Meister', Object.values(r).every(Boolean), JSON.stringify(r)); ok('Version 308: keine Fehler', !f.length, f[0]);
     const A = kompiliere(['src/hilfen/abschalten.ts']).hilfen_abschalten, pr = {}; ok('Erfahrung je Spiel wächst nur', A.erfMerken(pr, 'chaos', 50) && !A.erfMerken(pr, 'chaos', 40) && !A.erfMerken(pr, 'quatsch', 9) && pr._abErf.chaos === 50); await c.close();
   }]);
+  // Version 311: Lieferwagen-Tour mit Düsseldorfer Strecken, Garage, Hausnummer, Eiern, Schlagloch, Gabelung und Meister
+  teile.push(['Version 311: Lieferwagen-Tour', async () => {
+    const c = await browser.newContext({ viewport: { width: 390, height: 700 } }); const p = await c.newPage(); const f = []; p.on('pageerror', (e) => f.push(String(e)));
+    await p.goto(APP + 'abschalten/index.html#tour'); await p.locator('.ueber .extra').waitFor();
+    await p.evaluate(() => { ERF.tour = 20; }); await p.locator('.ueber .extra').click(); await p.locator('.garage').waitFor();
+    const zu = await p.locator('.garage button', { hasText: 'Rheinblau' }).isDisabled(); await p.locator('.garage button', { hasText: 'Oldtimer' }).click(); await p.locator('.garage button', { hasText: 'Kirschrot' }).click(); await sleep(100);
+    ok('Lieferwagen-Tour: Garage mit Wagen und Farbe, Rest noch zu', zu && await p.evaluate(() => { const g = tour_garage(); return g.w === 'oldie' && g.l === 'rot'; })); await p.locator('.garage .los').click();
+    const r = await p.evaluate(() => {
+      const aus = {}; modusSetzen('normal'); starten(); laeuft = false; const s = spiel, leer = () => { s.start(); s.dinge = []; s.bauZ = 9e9; s.ziel = 9e9; s.auftragIn = 99; s.goldZeit = 9e9; }, lauf = (n) => { for (let i = 0; i < n * 60; i++) s.tick(1 / 60); };
+      aus.orte = TOUR_ORTE.length === 8 && TOUR_ORTE.every((o) => TOUR_ORT_NAME[o] && TOUR_BODEN[o] && TOUR_SEITE[o]); for (const o of TOUR_ORTE) { s.orte = [{ ab: -9e9, ort: o }]; s.malen(1); }
+      leer(); s.eier = 6; s.neu('loch', 1, 400); lauf(2); aus.loch = s.eier === 5 && s.leben === 3; leer(); s.eier = 6; s.neu('bau', 1, 400, { h: 43 }); lauf(2); aus.eier = s.eier === 4 && s.leben === 2;
+      leer(); s.filialen = 1; s.adr = { s: 1, nr: [8, 10, 12] }; s.ziel = 300; let b = s.bonus; lauf(1); aus.nummer = s.bonus - b >= 60 && !!s.adr; leer(); s.adr = { s: 0, nr: [8, 10, 12] }; s.ziel = 300; b = s.bonus; lauf(1); aus.falsch = s.bonus === b && s.filialen === 1;
+      leer(); s.gabel = { z: 300 }; s.spur = 2; lauf(1); aus.gabel = s.aufRoute() === 'eng'; b = s.bonus; s.treffer({ art: 'korn', s: 2 }); aus.doppelt = s.bonus - b === s.faktor;
+      modusSetzen('meister'); starten(); laeuft = false; aus.meister = s.leben === 2 && s.zielTempo() > 700; return aus;
+    });
+    ok('Lieferwagen-Tour: 8 Orte, Schlagloch, Eier, Hausnummer, Gabelung, Meister', Object.values(r).every(Boolean), JSON.stringify(r)); ok('Version 311: keine Fehler', !f.length, f[0]); await c.close();
+  }]);
   // Version 310: Teig-Schleuder mit Sauerteig, Bruchstücken, Kettenreaktion, Kapitelkarte und Meister
   teile.push(['Version 310: Teig-Schleuder', async () => {
     const c = await browser.newContext({ viewport: { width: 390, height: 700 } }); const p = await c.newPage(); const f = []; p.on('pageerror', (e) => f.push(String(e)));
