@@ -132,7 +132,7 @@ function brezelForm(w, ton){
 }
 
 // ── Teigi (echte Grafik aus der App) ──
-const TEIGI_BILD = new Image(); let teigiBereit = false;
+let TEIGI_BILD = new Image(); let teigiBereit = false;
 TEIGI_BILD.onload = () => { teigiBereit = true; }; TEIGI_BILD.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(TEIGI_SVG);
 /** Teigi zeichnen: Mitte unten bei (px, py), Größe in px. squash > 1 = breit gedrückt, rot = Drehung */
 function teigi(px, py, groesse = 64, { squash = 1, rot = 0, blink = false } = {}){
@@ -151,15 +151,16 @@ function teilchen(px, py, { n = 14, farben = ['#FFC72C', '#FFF1B8', '#E0A526'], 
 }
 function mehlWolke(px, py, n = 10){ teilchen(px, py, { n, farben: ['rgba(255,250,240,.9)', 'rgba(255,245,225,.7)'], tempo: 60, groesse: [4, 10], schwer: -30, leben: [.5, 1.1] }); }
 function schwebText(t, px, py, farbe = F.gruen, gr = 20){
+  if (laeuft && gr >= 20) { if (farbe === F.rot) teigiMimik('schreck', 1); else if (farbe === F.gruen || farbe === '#B07A00' || farbe === '#B8860B') teigiMimik('jubel', .9); }
   gr *= (spiel && spiel.textKlein) || 1;
   // nicht aufeinander: neuer Text rückt über (oder unter) frische Texte in der Nähe (Version 299)
   const breit = (q, g) => q.length * g * .29, hoch = (s) => s.y - ease.aus(s.z) * 40, frei = (y) => !FX.texte.some((s) => s.z < .6 && Math.abs(s.x - px) < breit(s.t, s.gr) + breit(t, gr) && Math.abs(hoch(s) - y) < (s.gr + gr) * .56);
   if (!frei(py)) for (let d = 8; d <= 130; d += 8) { if (py - d > 60 && frei(py - d)) { py -= d; break; } if (py + d < 400 && frei(py + d)) { py += d; break; } }
   if (FX.texte.length > 6) FX.texte.shift();
   FX.texte.push({ t, x: px, y: py, f: farbe, gr, z: 0 }); }
-function wackeln(m = 6){ if (!ohneBewegung) FX.wackel = Math.max(FX.wackel, m); }
+function wackeln(m = 6){ if (laeuft && m >= 6) teigiMimik('schreck', 1.1); if (!ohneBewegung) FX.wackel = Math.max(FX.wackel, m); }
 function blitz(a = .5, farbe = '255,255,255'){ FX.blitz = a; FX.blitzFarbe = farbe; }
-function fxTick(dt){
+function fxTick(dt){ teigiMimikTick(dt);
   for (const p of FX.teile) { p.t += dt; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt; }
   FX.teile = FX.teile.filter((p) => p.t < p.l);
   for (const s of FX.texte) s.z += dt; FX.texte = FX.texte.filter((s) => s.z < 1);
@@ -294,7 +295,15 @@ function medailleSvg(stufe, gr = 26){ const f = MEDAILLE_FARBE[stufe] || '#CBBBA
 /** Teigi mit Hut und Glas aus dem Laden (die App schickt die passende Grafik) */
 /** skala: wie viel größer die Bildfläche der neuen Grafik ist (Platz für Hüte über dem Deckel) */
 let TEIGI_SKALA = 1;
-function setTeigiSvg(svg, skala = 1){ if (!svg || typeof svg !== 'string' || svg.length > 60000) return; const b = new Image(); b.onload = () => { TEIGI_BILD.src = b.src; TEIGI_SKALA = klemm(Number(skala) || 1, 1, 1.6); }; b.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); }
+/** Version 313: Gesichter (Jubel, Schreck) und Kostüm, beides kommt von der App */
+const TEIGI_MIMIK = { normal: null, jubel: null, schreck: null }; let teigiMimikT = 0, KOSTUEM = '', KOSTUEM_TEXT = '';
+function teigiMimik(n, sek = .9){ if (!TEIGI_MIMIK[n] || !TEIGI_MIMIK.normal || (n === 'jubel' && teigiMimikT > 0 && TEIGI_BILD === TEIGI_MIMIK.schreck)) return; TEIGI_BILD = TEIGI_MIMIK[n]; teigiMimikT = sek; }
+function teigiMimikTick(dt){ if (teigiMimikT > 0 && (teigiMimikT -= dt) <= 0) TEIGI_BILD = TEIGI_MIMIK.normal; }
+function teigiHolen(d){
+  if (d.teigiSvg) setTeigiSvg(d.teigiSvg, d.teigiSkala); if (typeof d.kostuem === 'string') { KOSTUEM = d.kostuem; KOSTUEM_TEXT = String(d.kostuemText || ''); }
+  for (const [n, s] of [['jubel', d.teigiJubel], ['schreck', d.teigiSchreck]]) if (s && typeof s === 'string' && s.length < 60000) { const b = new Image(); b.onload = () => { TEIGI_MIMIK[n] = b; }; b.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s); }
+}
+function setTeigiSvg(svg, skala = 1){ if (!svg || typeof svg !== 'string' || svg.length > 60000) return; const b = new Image(); b.onload = () => { TEIGI_BILD = TEIGI_MIMIK.normal = b; teigiMimikT = 0; teigiBereit = true; TEIGI_SKALA = klemm(Number(skala) || 1, 1, 1.6); }; b.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); }
 
 // Kollegen-Ziel während der Runde: nächster Kollege über mir, beim Überholen eine Meldung
 let zielStand = { schon: new Set() };
@@ -377,7 +386,7 @@ function medaillenHtml(k, rek){
   return '<div class="medaillen">' + [1, 2, 3].map((i) => `<span class="${rek >= m[i - 1] ? '' : 'weg'}">${medailleSvg(i, 26)}${m[i - 1].toLocaleString('de-DE')}</span>`).join('') + '</div>';
 }
 function zeigeStart(){
-  runde++; laeuft = false; pausiert = false; spiel.tagWunsch = false; ueber.hidden = false; ueber.className = 'ueber start';
+  runde++; laeuft = false; pausiert = false; spiel.tagWunsch = false; if (TEIGI_MIMIK.normal) { TEIGI_BILD = TEIGI_MIMIK.normal; teigiMimikT = 0; } ueber.hidden = false; ueber.className = 'ueber start';
   const r = rekordLesen(spiel.key);
   const ziel = naechstesZiel(r);
   const da = standLesen();

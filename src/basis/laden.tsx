@@ -612,7 +612,7 @@ export const TEIGI_GLAS: Record<string, { glas: string; rand: string; deckel: st
 };
 /** Version 243: Teigi als 3D-Figur (Entwurf 1 „Goldener Glas-Held“): bauchiges Glas mit Lichtbrechung, goldener Schraubdeckel,
  *  Teig mit Tiefe und Bläschen, glänzende Augen, Schatten am Boden. Bildfläche 116 × 116 ab (2|6) (Glas von x 28 bis 92, Deckel oben bei y 17). */
-export function TeigiGlas({ stufe, laune, size = 56, hut, glas, spricht = false }: { stufe: number; laune: 'froh' | 'gut' | 'schlapp'; size?: number; hut?: string | null; glas?: string | null; spricht?: boolean }) {
+export function TeigiGlas({ stufe, laune, size = 56, hut, glas, spricht = false, mimik }: { stufe: number; laune: 'froh' | 'gut' | 'schlapp'; size?: number; hut?: string | null; glas?: string | null; spricht?: boolean; mimik?: 'jubel' | 'schreck' }) {
   const id = 'tg' + useId().replace(/[^a-zA-Z0-9]/g, '');
   const u = (n: string) => `url(#${n}${id})`;
   const g = TEIGI_GLAS[glas || 'klar'] || TEIGI_GLAS.klar;
@@ -627,7 +627,10 @@ export function TeigiGlas({ stufe, laune, size = 56, hut, glas, spricht = false 
   const deckel = st === 3 ? 'translate(5 -13) rotate(-14 60 24)' : st === 2 ? 'translate(0 -3) rotate(-6 60 24)' : undefined;
   const glasForm = 'M28 40c0-7 4-10 11-10h42c7 0 11 3 11 10v62c0 12-7 18-19 18H47c-12 0-19-6-19-18z';
   const teigForm = `M31 ${y + 2}q8 ${wolbung} 15 -1t15 0 15 0 13 -1V102c0 10-5 15-15 15H47c-10 0-16-5-16-15z`;
-  const auge = (x: number) => schlapp
+  // Version 313: Gesichter für die Spiele (Jubel mit zugekniffenen Augen, Schreck mit großen Augen)
+  const auge = (x: number) => mimik === 'jubel' ? <path key={x} d={`M${x - 7} 84q7 -10 14 0`} stroke="#1C0E05" strokeWidth="3.6" fill="none" strokeLinecap="round" />
+    : mimik === 'schreck' ? <g key={x}><circle cx={x} cy="80" r="9.2" fill="#FFFFFF" stroke="#5A3418" strokeWidth="1.6" /><circle cx={x} cy="81" r="3.6" fill="#1C0E05" /></g>
+    : schlapp
     ? <g key={x}><ellipse className="lt-teigi-auge" cx={x} cy="83" rx="6" ry="3.6" fill={u('auge')} /><path d={`M${x - 7} 80q7 -3 14 0`} stroke="#5A3418" strokeWidth="2" fill="none" strokeLinecap="round" /></g>
     : <g key={x}><ellipse className="lt-teigi-auge" cx={x} cy="81" rx="7.2" ry="8.2" fill={u('auge')} /><ellipse cx={x - 2.2} cy="78" rx="2.8" ry="3" fill="#FFFFFF" /><circle cx={x + 2.4} cy="84.4" r="1.2" fill="#FFFFFF" opacity=".85" /></g>;
   const rillen = Array.from({ length: 18 }, (_, k) => <path key={k} d={`M${30 + (k + 1) * 3.2} 20v11`} stroke="#7A4A0A" strokeOpacity=".35" strokeWidth="1" />);
@@ -666,7 +669,9 @@ export function TeigiGlas({ stufe, laune, size = 56, hut, glas, spricht = false 
       {[48, 72].map(auge)}
       {/* Version 261: Teigi spricht mit, solange eine Stimme vorliest (Mund geht auf und zu) */}
       {spricht && <g className="lt-teigi-mund-spricht"><ellipse cx="60" cy="94.5" rx="7.5" ry="5.6" fill="#1C0E05" /><ellipse cx="60" cy="97.6" rx="4.4" ry="2.2" fill="#E8534F" /></g>}
-      {!spricht && laune === 'froh' && <g><path d="M51 92q9 10.5 18 0q-9 3 -18 0z" fill="#1C0E05" /><path d="M56 97.4q4 -3.2 8 0q-4 2.6 -8 0z" fill="#E8534F" /></g>}
+      {mimik === 'jubel' && <g><path d="M49 90q11 16 22 0z" fill="#1C0E05" /><path d="M55 96.6q5 -3.6 10 0q-5 4 -10 0z" fill="#E8534F" /></g>}
+      {mimik === 'schreck' && <ellipse cx="60" cy="96" rx="4.6" ry="5.4" fill="#1C0E05" />}
+      {!mimik && !spricht && laune === 'froh' && <g><path d="M51 92q9 10.5 18 0q-9 3 -18 0z" fill="#1C0E05" /><path d="M56 97.4q4 -3.2 8 0q-4 2.6 -8 0z" fill="#E8534F" /></g>}
       {!spricht && laune === 'gut' && <path d="M53 92.5q7 6 14 0" stroke="#1C0E05" strokeWidth="3" fill="none" strokeLinecap="round" />}
       {!spricht && schlapp && <path d="M53 97q7 -4.6 14 0" stroke="#1C0E05" strokeWidth="3" fill="none" strokeLinecap="round" />}
       <path d={glasForm} fill={u('glas')} stroke={g.rand} strokeWidth="3" />

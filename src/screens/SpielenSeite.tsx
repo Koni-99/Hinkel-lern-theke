@@ -125,6 +125,7 @@ export function SpielenSeite({ fetchCloudData, cloudData, isAdmin, setActiveTab,
         <section key={gr.title} className={gr.title === 'Zum Abschalten' ? 'lt-spiele-abschalten' : undefined} style={{ display: 'flex', flexDirection: 'column', gap: '10px', ...(gr.title === 'Zum Abschalten' ? { marginTop: '14px', paddingTop: '18px', borderTop: `2px dashed ${LT.line}` } : {}) }}>
           <h2 style={{ margin: 0, fontFamily: LT.serif, fontWeight: 400, fontSize: '24px' }}>{gr.title}</h2>
           {gr.sub && <p className="lt-gruppe-sub" style={{ margin: '-4px 0 0', fontSize: '16px', color: LT.brown }}>{gr.sub}</p>}
+          {gr.title === 'Zum Abschalten' && <button type="button" className="lt-stube-tuer" onClick={() => { try { sessionStorage.setItem('lt_abschalten_stube', '1'); localStorage.removeItem('lt_ab_ansicht'); } catch { /* egal */ } setActiveTab('abschalten'); }} style={{ minHeight: '56px', padding: '10px 18px', borderRadius: '18px', border: 'none', cursor: 'pointer', textAlign: 'left', background: 'linear-gradient(160deg,#5A3820,#3A2010)', color: '#FFE9B0', fontFamily: LT.serif, fontSize: '21px', lineHeight: 1.2 }}>Hinkels Spielstube<span style={{ display: 'block', fontFamily: '"Plus Jakarta Sans", system-ui, sans-serif', fontSize: '15px', opacity: .85 }}>Alle sechs Spiele in einem Raum, mit Teigis Kostümen</span></button>}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(200px, 100%), 1fr))', gap: '14px' }}>
             {gr.keys.map(k => card(k, gr.tint, gr.ink))}
           </div>

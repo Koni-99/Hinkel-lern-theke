@@ -1120,7 +1120,7 @@ async function offlineTests() {
     await click(d.page.locator('[aria-label="Hauptmenü"] button[title="Spielen"]:visible').first()); await settle(d.page, 600);
     const bereich = d.page.locator('.lt-spiele-abschalten');
     for (let w = 0; w < 40 && !(await bereich.count()); w++) await sleep(100);
-    ok('Spiele-Seite: Bereich „Zum Abschalten“ ganz unten mit 6 Spielen', (await bereich.locator('button').count()) === 6 && (await d.page.evaluate(() => { const s = [...document.querySelectorAll('main section')]; return s[s.length - 1]?.classList.contains('lt-spiele-abschalten'); })));
+    ok('Spiele-Seite: Bereich „Zum Abschalten“ ganz unten mit 6 Spielen', (await bereich.locator('button:not(.lt-stube-tuer)').count()) === 6 && (await d.page.evaluate(() => { const s = [...document.querySelectorAll('main section')]; return s[s.length - 1]?.classList.contains('lt-spiele-abschalten'); })));
     await click(bereich.locator('button', { hasText: 'Brot-Stapler' }).first()); await settle(d.page, 800);
     for (let w = 0; w < 50 && !(await d.page.locator('iframe.lt-abschalten-rahmen').count()); w++) await sleep(100);
     const rahmen = d.page.frameLocator('iframe.lt-abschalten-rahmen');
@@ -1142,7 +1142,7 @@ async function offlineTests() {
     let zeile = '';
     for (let w = 0; w < 60 && !/Anna/.test(zeile); w++) { zeile = await d.page.locator('.lt-abschalten-liste').innerText().catch(() => ''); if (!/Anna/.test(zeile)) await sleep(100); }
     ok('Abschalten: Rekord landet in der kleinen Bestenliste (Anna 88 vor Ben 77)', /1\.\s*Anna \(du\)\s*88/.test(zeile) && /2\.\s*Ben\s*77/.test(zeile), zeile.slice(0, 200));
-    await click(d.page.locator('.lt-abschalten-wahl button', { hasText: 'Teigi-Lauf' })); await sleep(800);
+    await click(d.page.locator('.lt-stube-umschalter button', { hasText: 'Liste' })); await click(d.page.locator('.lt-abschalten-wahl button', { hasText: 'Teigi-Lauf' })); await sleep(800);
     let ueb = '';
     for (let w = 0; w < 40 && !/Teigi-Lauf/.test(ueb); w++) { ueb = await rahmen.locator('.ueber').innerText().catch(() => ''); if (!/Teigi-Lauf/.test(ueb)) await sleep(100); }
     ok('Abschalten: anderes Spiel wählen (Teigi-Lauf)', /Teigi-Lauf/.test(ueb), ueb.slice(0, 80));
@@ -1316,6 +1316,20 @@ async function offlineTests() {
     });
     ok('Backstuben-Chaos: eigene Bäckerei wächst, Bus, große Bestellung, Sonderwunsch, Teigi krank, Meister', Object.values(r).every(Boolean), JSON.stringify(r)); ok('Version 308: keine Fehler', !f.length, f[0]);
     const A = kompiliere(['src/hilfen/abschalten.ts']).hilfen_abschalten, pr = {}; ok('Erfahrung je Spiel wächst nur', A.erfMerken(pr, 'chaos', 50) && !A.erfMerken(pr, 'chaos', 40) && !A.erfMerken(pr, 'quatsch', 9) && pr._abErf.chaos === 50); await c.close();
+  }]);
+  // Version 313: Hinkels Spielstube, Teigi-Kostüme und Gesichter
+  teile.push(['Version 313: Spielstube', async () => {
+    const S = kompiliere(['src/hilfen/abschalten.ts', 'src/hilfen/spielstube.ts']).hilfen_spielstube, ziele = (n) => { const o = {}; ['lauf', 'chaos', 'tour', 'schutz', 'schleuder', 'stapler'].forEach((k, i) => { o[k] = {}; for (let z = 0; z < 6; z++) if (i * 6 + z < n) o[k]['z' + z] = 1; }); return o; };
+    const pr = { _abZiele: ziele(6) }; ok('Kostüme: nur freigespielte, Umhang hinter dem Glas', S.kostuemWaehlen(pr, 'fliege') && !S.kostuemWaehlen(pr, 'umhang') && S.meinKostuem(pr).id === 'fliege' && !S.meinKostuem({ _abKostuem: 'gold', _abZiele: ziele(3) }) && /<\/defs><path[^]*GLAS[^]*<\/svg>$/.test(S.mitKostuem('<svg><defs></defs>GLAS</svg>', S.KOSTUEME.find((k) => k.id === 'umhang'))) && S.kostuemWaehlen(pr, '') && !S.meinKostuem(pr) && S.teamZiele({ a: { _abZiele: ziele(6) }, b: { _abZiele: ziele(4) }, admin: { _abZiele: ziele(9) } }) === 10);
+    const d = await device({ user: 'Anna', viewport: { width: 390, height: 844 } }); await clearPopups(d.page); await click(nav(d.page).nth(2)); await settle(d.page, 600);
+    const tuer = d.page.locator('.lt-stube-tuer'); for (let w = 0; w < 40 && !(await tuer.count()); w++) await sleep(100); await click(tuer); const stube = d.page.locator('.lt-spielstube'); await stube.waitFor();
+    ok('Spielstube: sechs Dinge zum Antippen, alle groß genug', (await stube.locator('.ss-ding[data-spiel]').count()) === 6 && await stube.locator('.ss-ding').evaluateAll((l) => l.every((b) => { const r = b.getBoundingClientRect(); return r.width >= 44 && r.height >= 44; })));
+    await click(stube.locator('.lt-kostuem-knopf')); const gar = stube.locator('.lt-garderobe'); await gar.waitFor(); ok('Kostüme: am Anfang noch gesperrt, mit Zahl', (await gar.locator('button:disabled').count()) === 5 && /Ab 2 Zielen/.test(await gar.innerText()));
+    await click(stube.locator('.ss-ding[data-spiel="tour"]')); const rahmen = d.page.frameLocator('iframe.lt-abschalten-rahmen'); let t = ''; for (let w = 0; w < 80 && !/Lieferwagen/.test(t); w++) { t = await rahmen.locator('.ueber').innerText().catch(() => ''); if (!/Lieferwagen/.test(t)) await sleep(100); } ok('Spielstube: Lieferwagen antippen öffnet die Tour', /Lieferwagen/.test(t));
+    const fr = d.page.frames().find((f) => /abschalten/.test(f.url())); await fr.waitForFunction(() => TEIGI_MIMIK.normal && TEIGI_MIMIK.jubel && TEIGI_MIMIK.schreck, null, { timeout: 8000 });
+    const r = await fr.evaluate(() => { const aus = {}; waehle('lauf'); KOSTUEM = 'gold'; modusSetzen('normal'); starten(); laeuft = false; const n = spiel.herz; aus.fair = spiel.magnet === 0 && spiel.schild === 0; modusSetzen('feierabend'); starten(); laeuft = false; aus.hilft = spiel.magnet > 10 && spiel.schild > 5 && spiel.herz === 4 && n === 1; modusSetzen('normal'); laeuft = true; teigiMimik('jubel', .5); aus.jubel = TEIGI_BILD === TEIGI_MIMIK.jubel; teigiMimik('schreck', .5); aus.schreck = TEIGI_BILD === TEIGI_MIMIK.schreck; teigiMimikTick(1); aus.zurueck = TEIGI_BILD === TEIGI_MIMIK.normal; laeuft = false; return aus; });
+    ok('Kostüm hilft nur im Feierabend, Teigi zeigt Gesichter', Object.values(r).every(Boolean), JSON.stringify(r));
+    await click(d.page.locator('.lt-stube-umschalter button', { hasText: 'Liste' })); ok('Spielstube: Liste als schnelle Alternative', (await d.page.locator('.lt-abschalten-wahl button').count()) === 6 && (await d.page.locator('.lt-spielstube').count()) === 0); ok('Version 313: keine Fehler', d.errors.length === 0, d.errors[0]); await d.ctx.close();
   }]);
   // Version 312: Brot-Stapler mit Turm des Tages, schiefem Untergrund, Rettungs-Baguette, Feierabend ohne Verlieren und Meister
   teile.push(['Version 312: Brot-Stapler', async () => {

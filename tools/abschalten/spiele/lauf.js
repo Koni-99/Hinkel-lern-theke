@@ -705,6 +705,7 @@ SPIELE.lauf = {
   textKlein: .78, // Texte über der Bahn klein halten, damit man sieht, was kommt (Version 304)
   key: 'lauf', name: 'Teigi-Lauf', kurz: 'Springen',
   anleitung: 'Tippen: springen (länger drücken: höher). Nach unten wischen: ducken. Sammle Körner, bis der Balken voll ist, dann kommt der Teigi-Rausch.',
+  dauerText(){ return KOSTUEM_TEXT ? `Ruhig, ohne Fragen, zählt nicht für den Rekord. ${KOSTUEM_TEXT}` : ''; },
   start(){
     this.zeit = 0; this.schnellerBei = 60; this.weg = 0; this.rollen = 0; this.fertig = false; this.tempo = 215; this.y = 0; this.vy = 0; this.spr = 0; this.amBoden = true; this.kojote = 0; this.puffer = 0;
     this.sx = 1; this.sy = 1; this.dreh = 0; this.schritt = 0; this.staubIn = 0;
@@ -717,6 +718,8 @@ SPIELE.lauf = {
     // Version 297: Ducken, Regale, Körner-Serie, Rausch, Aufträge
     this.duck = 0; this.duckHalten = false; this.duckTaste = false; this.gehalten = false; this.luft = 0; this.anfang = null; this.stand = 0;
     this.regale = []; this.serie = 0; this.stufe = 1; this.balken = 0; this.rausch = 0; this.verpasst = {}; this.warHaenger = false;
+    // Version 313: Kostüme helfen nur im Feierabend, damit Rekorde und Bestenliste fair bleiben
+    this.rauschLang = 5; if (this.gem) { const K = KOSTUEM; if (K === 'schuerze' || K === 'gold') this.magnet = 20; if (K === 'gold') this.schild = 12; if (K === 'weste' || K === 'gold') this.herz++; if (K === 'fliege') this.verb.rausch = 2; if (K === 'umhang') this.rauschLang = 9; }
     this.st = { koerner: 0, rutsch: 0, serie: 0, regal: 0, rollt: 0, sprung: 0, rausch: 0 }; this.auftrag = null; this.auftragIn = 8; this.auftraege = 0; this.letzterAuftrag = '';
     // Goldkorn (Version 282: Geister-Lauf entfernt, Wunsch des Nutzers)
     this.goldZeit = zufall(15, 40); this.gold = null; this.ortIdx = 0; this.ortBanner = null;
@@ -1043,7 +1046,7 @@ SPIELE.lauf = {
     if (this.rausch > 0) return;
     this.balken += (1 + .35 * (this.verb.rausch || 0)) / 55;
     if (this.balken >= 1) {
-      this.balken = 0; this.rausch = 5; this.st.rausch++; brumm(80); blitz(.45, '255,220,110'); wackeln(5);
+      this.balken = 0; this.rausch = this.rauschLang || 5; this.st.rausch++; brumm(80); blitz(.45, '255,220,110'); wackeln(5);
       schwebText('Teigi-Rausch!', 180, 210, '#B07A00', 30); teilchen(LAUF_TX, LAUF_BODEN + this.y - 34, { n: 40, form: 'stern', tempo: 300, groesse: [3, 6], leben: [.6, 1.1] });
     }
   },
@@ -1123,7 +1126,7 @@ SPIELE.lauf = {
       x.strokeStyle = 'rgba(255,255,255,.7)'; x.lineWidth = 3; x.lineCap = 'round'; x.beginPath(); x.ellipse(LAUF_TX, fy, 34 * p, 40 * p, 0, Math.PI * 1.1, Math.PI * 1.45); x.stroke();
     }
     let uhrX = LAUF_TX - (this.magnet > 0 && this.schild > 0 ? 15 : 0);
-    if (this.magnet > 0) { lauf_restUhr(uhrX, fy - 66, this.magnet / (this.verb.magnet ? 16 : 8), 'magnet'); uhrX += 30; }
+    if (this.magnet > 0) { lauf_restUhr(uhrX, fy - 66, klemm(this.magnet / (this.verb.magnet ? 16 : 8), 0, 1), 'magnet'); uhrX += 30; }
     if (this.schild > 0) { lauf_restUhr(uhrX, fy - 66, this.schild / 20, 'schild'); uhrX += 30; }
     if (this.doppel > 0) { lauf_restUhr(uhrX, fy - 66, this.doppel / 10, 'doppel'); uhrX += 30; }
     if (this.zeitlupe > 0) lauf_restUhr(uhrX, fy - 66, this.zeitlupe / 6, 'zeitlupe');
@@ -1158,7 +1161,7 @@ SPIELE.lauf = {
 
   /** Balken für den Rausch, Serie, Auftrag und Duck-Knopf */
   anzeigen(t){
-    const an = this.rausch > 0, teil = an ? this.rausch / 5 : this.balken, voll = !an && this.balken > .85;
+    const an = this.rausch > 0, teil = an ? this.rausch / (this.rauschLang || 5) : this.balken, voll = !an && this.balken > .85;
     rr(12, 72, 86, 20, 10); x.fillStyle = 'rgba(43,23,10,.72)'; x.fill();
     rr(32, 78, 60, 8, 4); x.fillStyle = 'rgba(255,255,255,.22)'; x.fill();
     if (teil > .02) { rr(32, 78, Math.max(8, 60 * klemm(teil, 0, 1)), 8, 4); x.fillStyle = linear(32, 0, 92, 0, [[0, '#FFE070'], [1, an ? '#FF7A3A' : '#F2A900']]); x.fill(); }

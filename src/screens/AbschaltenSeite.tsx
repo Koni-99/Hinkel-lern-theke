@@ -8,11 +8,13 @@ import { dc } from '../daten/data';
 import { ABSCHALTEN_SPIELE, abschaltenSpiel, bestenliste, leichteFragen, meineRekorde, kollegenZiele, turmListe, MEDAILLEN, medaille, MEDAILLE_NAMEN, goldSchon, heuteKey, herausforderungText, wochenliste, meineGeschlagenen, geschlagenText, GOLD_SACHEN, aufgabenSerie, zieleDa, zieleAnzahl, type Geschlagen } from '../hilfen/abschalten';
 import { HERAUSFORDERN_MAX } from '../hilfen/nachrichten';
 import { TeigiGlas } from '../basis/laden';
+import { Spielstube } from './Spielstube';
+import { meinKostuem, mitKostuem } from '../hilfen/spielstube';
 
 const BASIS = (import.meta as any).env?.BASE_URL || '/';
 const MERKER = 'lt_abschalten';
 
-export type AbschaltenAktionen = { onGold: (key: string) => void; onAufgabe: (tag: string, id: string) => void; onZiel: (key: string, nr: number) => void; onErf: (key: string, wert: number) => void; onTurm: (tag: string, punkte: number) => void; onHerausfordern: (an: Record<string, string>, text: string, key: string, punkte: number) => void };
+export type AbschaltenAktionen = { onGold: (key: string) => void; onAufgabe: (tag: string, id: string) => void; onZiel: (key: string, nr: number) => void; onErf: (key: string, wert: number) => void; onTurm: (tag: string, punkte: number) => void; onKostuem: (id: string) => void; onHerausfordern: (an: Record<string, string>, text: string, key: string, punkte: number) => void };
 export function AbschaltenSeite({ progress, userKey, fragen, onRekord, onBack, aktionen, wunsch }: { progress: Record<string, any>; userKey: string; fragen: any[]; onRekord: (key: string, punkte: number) => void; onBack: () => void; aktionen?: AbschaltenAktionen; wunsch?: { key: string; n: number } | null }) {
   const teigiRef = useRef<HTMLDivElement | null>(null);
   const meinPr = progress?.[userKey] || {};
@@ -21,7 +23,16 @@ export function AbschaltenSeite({ progress, userKey, fragen, onRekord, onBack, a
   const meine = meineRekorde(progress?.[userKey]);
   const frageListe = useMemo(() => leichteFragen(fragen), [fragen.length]);
   // Version 267: Kollegen-Rekorde als Ziel, Medaillen-Grenzen und Teigi mit Hut und Glas aus dem Laden
-  const teigiSvg = () => { const svg = teigiRef.current?.querySelector('svg'); if (!svg) return ''; const k = svg.cloneNode(true) as SVGElement; k.removeAttribute('class'); k.removeAttribute('style'); k.setAttribute('width', '292'); k.setAttribute('height', '292'); k.setAttribute('viewBox', '-13 -22 146 146'); k.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); return k.outerHTML; };
+  const mein = meinKostuem(meinPr);
+  const teigiSvg = (nr = 0) => { const svg = teigiRef.current?.querySelectorAll('svg')[nr]; if (!svg) return ''; const k = svg.cloneNode(true) as SVGElement; k.removeAttribute('class'); k.removeAttribute('style'); k.setAttribute('width', '292'); k.setAttribute('height', '292'); k.setAttribute('viewBox', '-13 -22 146 146'); k.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); return mitKostuem(k.outerHTML, mein); };
+  const teigiDaten = () => ({ typ: 'lt-abschalten-teigi', teigiSvg: teigiSvg(), teigiJubel: teigiSvg(1), teigiSchreck: teigiSvg(2), teigiSkala: 146 / 116, kostuem: mein?.id || '', kostuemText: mein ? `${mein.name}: ${mein.text}.` : '' });
+  const teigiDatenRef = useRef(teigiDaten); teigiDatenRef.current = teigiDaten;
+  useEffect(() => { rahmen.current?.contentWindow?.postMessage(teigiDatenRef.current(), location.origin); }, [mein?.id]);
+  // Version 313: Spielstube (Raum) oder Liste, die Wahl merkt sich das Gerät
+  const [ansicht, setAnsichtRoh] = useState<string>(() => { try { return localStorage.getItem('lt_ab_ansicht') === 'liste' ? 'liste' : 'stube'; } catch { return 'stube'; } });
+  const setAnsicht = (a: string) => { setAnsichtRoh(a); try { localStorage.setItem('lt_ab_ansicht', a); } catch { /* egal */ } };
+  const nurStube = useRef((() => { try { const s = sessionStorage.getItem('lt_abschalten_stube') === '1'; sessionStorage.removeItem('lt_abschalten_stube'); return s; } catch { return false; } })());
+  const insBild = () => rahmen.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   const daten = useRef<any>({});
   daten.current = { wer: userKey, zieleDa: zieleDa(meinPr), erf: meinPr._abErf || {}, tagesturm: turmListe(progress, userKey), fragen: frageListe, rekord: meine, ziele: kollegenZiele(progress, userKey), medaillen: MEDAILLEN, goldSchon: goldSchon(meinPr), aufgabeErledigt: meinPr._abAufgaben?.[heuteKey()] ? heuteKey() : '' };
   const onRekordRef = useRef(onRekord); onRekordRef.current = onRekord;
@@ -47,14 +58,14 @@ export function AbschaltenSeite({ progress, userKey, fragen, onRekord, onBack, a
   useEffect(() => { zeigeSpiel(key); }, [key]);
   useEffect(() => { try { sessionStorage.setItem(MERKER, key); } catch { /* egal */ } }, [key]);
   // Spielfeld ganz ins Bild holen (am Handy liegt sonst die Leiste unten darüber)
-  useEffect(() => { const t = window.setTimeout(() => rahmen.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 350); return () => window.clearTimeout(t); }, [key]);
+  useEffect(() => { if (nurStube.current) { nurStube.current = false; return; } const t = window.setTimeout(insBild, 350); return () => window.clearTimeout(t); }, [key]);
   useEffect(() => {
     // Teigi-Begleiter ausblenden, er säße auf den Knöpfen der Spiele
     document.body.classList.add('lt-abschalten-offen');
     const nachricht = (e: MessageEvent) => {
       if (e.origin !== location.origin || e.source !== rahmen.current?.contentWindow) return;
       const d: any = e.data || {};
-      if (d.typ === 'lt-abschalten-bereit') rahmen.current?.contentWindow?.postMessage({ typ: 'lt-abschalten-daten', ...daten.current, teigiSvg: teigiSvg(), teigiSkala: 146 / 116 }, location.origin);
+      if (d.typ === 'lt-abschalten-bereit') rahmen.current?.contentWindow?.postMessage({ ...teigiDatenRef.current(), ...daten.current, typ: 'lt-abschalten-daten' }, location.origin);
       if (d.typ === 'lt-abschalten-bereit') zeigeSpiel(keyRef.current); // beim Laden schon ein anderes Spiel gewählt
       if (d.typ === 'lt-abschalten-ende' && abschaltenSpiel(d.key)) onRekordRef.current(d.key, Number(d.punkte) || 0);
       if (d.typ === 'lt-abschalten-gold' && abschaltenSpiel(d.key)) aktionenRef.current?.onGold(d.key);
@@ -90,7 +101,8 @@ export function AbschaltenSeite({ progress, userKey, fragen, onRekord, onBack, a
 .lt-abschalten-umschalter button[aria-pressed="true"]{background:#4B2A14;color:#FFE9B0}
 .lt-sammlung-raster{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}`}</style>
       <PageHead title="Zum Abschalten" subtitle="Spielen und den Kopf frei bekommen. Keine Punkte für die Bestenliste, nur dein eigener Rekord." onBack={onBack} backLabel="Zu den Spielen" />
-      <div className="lt-abschalten-wahl" role="tablist" aria-label="Spiel auswählen">
+      <div className="lt-abschalten-umschalter lt-stube-umschalter" role="group" aria-label="Ansicht"><button type="button" aria-pressed={ansicht === 'stube'} onClick={() => setAnsicht('stube')}>Spielstube</button><button type="button" aria-pressed={ansicht === 'liste'} onClick={() => setAnsicht('liste')}>Liste</button></div>
+      {ansicht === 'stube' ? <Spielstube progress={progress} userKey={userKey} aktiv={key} meine={meine} onSpiel={(k) => { if (k === key) insBild(); else setKey(k); }} onKostuem={(id) => aktionenRef.current?.onKostuem(id)} /> : <div className="lt-abschalten-wahl" role="tablist" aria-label="Spiel auswählen">
         {ABSCHALTEN_SPIELE.map((s) => {
           const an = s.key === key;
           return (
@@ -100,9 +112,9 @@ export function AbschaltenSeite({ progress, userKey, fragen, onRekord, onBack, a
             </button>
           );
         })}
-      </div>
+      </div>}
       {/* unsichtbar: daraus wird Teigis Grafik mit Hut und Glas für die Spiele */}
-      <div ref={teigiRef} aria-hidden="true" style={{ position: 'absolute', width: 0, height: 0, overflow: 'hidden', pointerEvents: 'none' }}><TeigiGlas stufe={2} laune="froh" size={72} hut={meinPr._teigiHut || null} glas={meinPr._teigiGlas || null} /></div>
+      <div ref={teigiRef} aria-hidden="true" style={{ position: 'absolute', width: 0, height: 0, overflow: 'hidden', pointerEvents: 'none' }}><TeigiGlas stufe={2} laune="froh" size={72} hut={meinPr._teigiHut || null} glas={meinPr._teigiGlas || null} /><TeigiGlas stufe={2} laune="froh" size={72} hut={meinPr._teigiHut || null} glas={meinPr._teigiGlas || null} mimik="jubel" /><TeigiGlas stufe={2} laune="froh" size={72} hut={meinPr._teigiHut || null} glas={meinPr._teigiGlas || null} mimik="schreck" /></div>
       {geschlagen.map((g) => (
         <div key={g.id} className="lt-geschlagen" style={{ ...cardStyle, display: 'flex', flexDirection: 'column', gap: '10px', borderLeft: '6px solid #C98A00' }}>
           <div style={{ fontSize: '17px', fontWeight: 700, lineHeight: 1.4 }}>{geschlagenText(g)}</div>

@@ -47,11 +47,12 @@ function m3_feuer(w, h, rund, brote = true){
   }, { hell: true, durch: !!rund, k: 5 }); return m;
 }
 /** Teigi: das Bild aus dem Laden (mit Hut und Glas) auf eine gewölbte Fläche, dadurch rundes Glas mit Licht. Höhe gr, Füße im Nullpunkt */
-const M3_TEIGI = { mat: null, geo: null, quelle: '' };
+const M3_TEIGI = { mat: null, geo: null, quelle: null };
 function m3_teigiStoff(){
-  if (M3_TEIGI.mat && (M3_TEIGI.quelle === TEIGI_BILD.src || !teigiBereit)) return M3_TEIGI.mat;
-  const t = d3_textur(512, 512, (g) => { if (teigiBereit) g.drawImage(TEIGI_BILD, 0, 0, 512, 512); }); if (teigiBereit) M3_TEIGI.quelle = TEIGI_BILD.src;
-  if (!M3_TEIGI.mat) M3_TEIGI.mat = new THREE.MeshStandardMaterial({ map: t, transparent: false, alphaTest: .45, alphaToCoverage: true, roughness: .22, side: THREE.DoubleSide, emissive: '#FFFFFF', emissiveMap: t, emissiveIntensity: .18 }); else { M3_TEIGI.mat.map = t; M3_TEIGI.mat.emissiveMap = t; M3_TEIGI.mat.needsUpdate = true; }
+  if (M3_TEIGI.mat && (M3_TEIGI.quelle === TEIGI_BILD || !teigiBereit)) return M3_TEIGI.mat;
+  // je Gesicht eine Textur, die bleibt (Version 313), alte Kostüme werden weggeräumt
+  const F = M3_TEIGI.fertig ||= new Map(); let t = F.get(TEIGI_BILD); if (!t) { t = d3_textur(512, 512, (g) => { if (teigiBereit) g.drawImage(TEIGI_BILD, 0, 0, 512, 512); }); if (teigiBereit) F.set(TEIGI_BILD, t); if (F.size > 6) { const k = F.keys().next().value; F.get(k).dispose(); F.delete(k); } } if (teigiBereit) M3_TEIGI.quelle = TEIGI_BILD;
+  if (!M3_TEIGI.mat) M3_TEIGI.mat = new THREE.MeshStandardMaterial({ map: t, transparent: false, alphaTest: .45, alphaToCoverage: true, roughness: .22, side: THREE.DoubleSide, emissive: '#FFFFFF', emissiveMap: t, emissiveIntensity: .18 }); else { M3_TEIGI.mat.map = t; M3_TEIGI.mat.emissiveMap = t; }
   return M3_TEIGI.mat;
 }
 function m3_teigi(gr = 60){
