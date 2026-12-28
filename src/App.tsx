@@ -8,7 +8,7 @@ import { CATS, questions as rawQuestions, examQuestions } from './daten/question
 import { SHOP_PRODUCTS } from './daten/shopProducts';
 import { merkeFalsch, gewaehlterText } from './hilfen/falscheAntworten';
 // Versionsnummer, unten in der App sichtbar. So sieht man sofort, ob alle Dateien neu eingefügt wurden.
-const APP_VERSION: number = 307;
+const APP_VERSION: number = 308;
 /** Version 271: Seiten, auf denen Teigi mitkommt (dort reagiert er auf Antworten oder spricht beim Vorlesen mit) */
 /** Version 302: Ruhe-Modus am Handy und Tablet: beim Spielen nur eine schmale Leiste statt Kopf und Menü */
 const RUHE_SEITEN = ['theke', 'telefon', 'ofen', 'rechnen', 'kassenblitz', 'tueten', 'ansturm', 'preisduell', 'bilderquiz', 'schneiden', 'allergene', 'alternativen', 'battle'];
@@ -65,7 +65,7 @@ const StatistikView = lazy(() => import('./ui/statistik').then((m) => ({ default
 const EinarbeitungSeite = lazy(() => import('./screens/EinarbeitungSeite').then((m) => ({ default: m.EinarbeitungSeite })));
 import { BilderQuizView, buildPhotoBattleQuestions, buildBilderPool } from './games/BilderQuiz';
 import { AdventView, AdventDone } from './games/Advent';
-import { rekordMerken, goldGutschreiben, aufgabeMerken, zielMerken, GOLD_SACHEN, wocheMerken, geschlageneMerken, meineGeschlagenen, geschlagenText } from './hilfen/abschalten';
+import { rekordMerken, goldGutschreiben, aufgabeMerken, zielMerken, erfMerken, GOLD_SACHEN, wocheMerken, geschlageneMerken, meineGeschlagenen, geschlagenText } from './hilfen/abschalten';
 import { istWeihnachtszeit, istWeihnachtsFrage, weihnachtsNamen, adventSichtbar } from './hilfen/weihnachten';
 import { ADVENT_PUNKTE, ADVENT_FINALE, adventBelohnung, belohnungGutschreiben, finaleGutschreiben, type AdventBelohnung } from './hilfen/advent';
 import { LEARN_PATTERNS, LearnItem, LearnKind, KnownMap } from './games/spielBasis';
@@ -2896,6 +2896,7 @@ export default function App() {
           onGold: (key) => { if (!username || isAdmin) return; const k = username.toLowerCase(); const neu = !(Array.isArray(cloudData.progress?.[k]?._shopOwned) && cloudData.progress[k]._shopOwned.includes(GOLD_SACHEN[key]?.id)); mutateCloudData((curr) => { const pr = curr.progress[k] || (curr.progress[k] = { _displayName: username }); goldGutschreiben(pr, key); return curr; }); if (neu && GOLD_SACHEN[key]) window.setTimeout(() => setToast(`${GOLD_SACHEN[key].ding} gefangen! Neu für Teigi: ${GOLD_SACHEN[key].sache}. Anziehen im Laden unter „Teigi“.`), 900); },
           onAufgabe: (tag, id) => { if (!username || isAdmin) return; const k = username.toLowerCase(); mutateCloudData((curr) => { const pr = curr.progress[k] || (curr.progress[k] = { _displayName: username }); aufgabeMerken(pr, tag, id); return curr; }); window.setTimeout(() => setToast('Tagesaufgabe geschafft! Sie zählt für deine Sticker im Stickerheft.'), 700); },
           onZiel: (key, nr) => { if (!username || isAdmin) return; const k = username.toLowerCase(); mutateCloudData((curr) => { const pr = curr.progress[k] || (curr.progress[k] = { _displayName: username }); zielMerken(pr, key, nr); return curr; }); },
+          onErf: (key, wert) => { if (!username || isAdmin) return; const k = username.toLowerCase(); mutateCloudData((curr) => { const pr = curr.progress[k] || (curr.progress[k] = { _displayName: username }); erfMerken(pr, key, wert); return curr; }); },
           onHerausfordern: (an, text, key, punkte) => { if (!username || isAdmin) return; mutateCloudData(herausforderungSchicken(username.toLowerCase(), username, an, text, key, punkte)); const namen = Object.values(an); setToast(`Herausforderung an ${namen.length === 1 ? namen[0] : `${namen.length} Kollegen`} geschickt.`); },
         }} />}
         {activeTab === 'ofen' && <OfenKetteView images={productImages} scores={cloudData.scores || []} userKey={userKeyLower} onSaveScore={saveScoreToLeaderboard} />}

@@ -15,18 +15,25 @@ SPIELE.chaos = {
   key: 'chaos', name: 'Backstuben-Chaos', kurz: 'Backen',
   anleitung: 'Tippe Teig an und dann einen Ofen, oder zieh ihn hinein. Hol alles raus, wenn der Zeiger im Grünen ist. Mit dem Geld baust du deine Backstube aus.',
   start(){
-    this.gem = !!GEMUETLICH; this.einr = {}; CH_REIHE.forEach((k) => { this.einr[k] = 0; }); this.verb = {}; Object.keys(CH_VERB).forEach((k) => { this.verb[k] = 0; });
-    this.punkte = 0; this.kasse = 0; this.leben = 3; this.maxLeben = 3; this.zeit = 0; this.tag = 1; this.tagDauer = 50; this.serviert = 0; this.sterne = 0; this.perfekt = 0;
+    this.gem = !!GEMUETLICH; this.meister = !this.gem && !!MEISTER; this.auftrag = null; this.krank = false; this.busRest = 0; this.stationT = 6; this.mitT = 0; this.einr = {}; CH_REIHE.forEach((k) => { this.einr[k] = 0; }); this.verb = {}; Object.keys(CH_VERB).forEach((k) => { this.verb[k] = 0; });
+    const bs = this.bstufe = this.gem ? ch_stufe() : 1; if (bs >= 3) this.einr.deko = bs >= 30 ? 2 : 1; if (bs >= 5) this.einr.teigi = 1; if (bs >= 8) this.einr.uhr = 1; if (bs >= 15) this.einr.ofen = bs >= 50 ? 2 : 1; if (bs >= 20) this.einr.umluft = 1; if (bs >= 50) this.einr.blech = 1;
+    this.punkte = 0; this.kasse = 0; this.leben = this.maxLeben = this.meister ? 2 : 3; this.zeit = 0; this.tag = 1; this.tagDauer = 50; this.serviert = 0; this.sterne = 0; this.perfekt = 0;
     this.oefen = [null, null]; this.ofenWackel = [0, 0, 0, 0]; this.kisteHuepf = [0, 0, 0, 0]; this.glasT = [0, 0, 0, 0, 0]; this.gelernt = {}; this.artGesehen = {}; this.dampf = []; this.stamm = null; this.vorbei = 0; this.zug = null;
     this.gold = null; this.goldZeit = zufall(18, 60); this.schwung = 0; this.helfer = 0; this.helferX = 30; this.kaufT = 0; this.letztesEreignis = '';
     this.passanten = [0, 1, 2].map((i) => ({ x: 40 + i * 120, v: (i % 2 ? -1 : 1) * (9 + i * 4), f: i })); this.tagBeginnen();
   },
+  meisterText: 'Nur 2 Herzen, ungeduldige Kunden, knappe Backzeiten. Eigener Meister-Rekord.',
+  /** Startkarte im Feierabend-Modus: wie weit ist die eigene Bäckerei? */
+  dauerText(){ const st = ch_stufe(), n = ch_neuAb(st); return `Deine Bäckerei: Stufe ${st} von 50.${n ? ` Ab Stufe ${n[0]}: ${n[1]}.` : ''} Zählt nicht für den Rekord.`; },
+  /** Rundenende: Erfahrung gutschreiben, Zeile für die Endkarte */
+  bilanz(){ if (this.bilanzWar) return ''; this.bilanzWar = true; const alt = ch_stufe(); erfPlus('chaos', this.serviert + this.sterne * 3); const st = ch_stufe(), neu = CH_STUFEN.filter(([n]) => n > alt && n <= st).map(([, t]) => t); return st > alt ? ` Deine Bäckerei ist jetzt Stufe ${st}${neu.length ? ', neu im Feierabend: ' + neu.join(', ') : ''}.` : ` Deine Bäckerei: Stufe ${st}.`; },
+  weihnachten(){ const d = new Date(); return d.getMonth() === 11 && d.getDate() < 25; },
   aktuellePunkte(){ return Math.round(this.punkte || 0); },
   tagBeginnen(){
     ch_plaetze = this.einr.ofen >= 2 ? 4 : 3; ch_ablN = this.einr.auslage ? 6 : 4; ch_sortZahl = this.tag >= 5 ? 4 : 3;
     this.oefen = Array(this.einr.ofen + 2).fill(null); this.kunden = []; this.flug = []; this.ablage = []; this.hand = null; this.zug = null; this.phase = 'spiel'; this.phaseT = 0; this.bon = null;
     this.tagZeit = this.tagDauer; this.tagGeld = 0; this.tagServiert = 0; this.tagPerfekt = 0; this.tagKombo = 0; this.kombo = 0; this.komboT = 0; this.tagKunden = 0; this.naechst = .6;
-    const neu = this.neuAm(this.tag); this.banner = neu ? 3.6 : 1.9; this.bannerN = this.banner; this.neu = neu; this.meldung = null; this.stoss = 0; this.stossWar = false; this.aktion = null; this.kaputt = null; this.telefon = 0; this.ereignisWar = false; this.fokus = null; this.sternZahl = 0;
+    const neu = this.neuAm(this.tag); this.banner = neu ? 3.6 : 1.9; this.bannerN = this.banner; this.neu = neu; this.meldung = null; this.stoss = 0; this.stossWar = false; this.aktion = null; this.kaputt = null; this.telefon = 0; this.ereignisWar = false; this.zweitWar = false; this.krank = false; this.busRest = 0; this.auftrag = null; this.fokus = null; if (this.bstufe >= 40 && this.tag > 1) this.auftragNehmen(); this.sternZahl = 0;
     if (this.verb.vorrat) for (let i = 0; i < 3; i++) this.ablage.push({ s: i, b: 0, perf: true, da: true });
   },
   neuAm(t){ return CH_NEU[t] || null; },
@@ -35,7 +42,7 @@ SPIELE.chaos = {
   /** Tagesziele für 1, 2 und 3 Sterne (Einnahmen) */
   ziele(t = this.tag){ const z = [70, 110, 125, 175, 195, 235, 280, 330][Math.min(t, 8) - 1] + Math.max(0, t - 8) * 40, r = (v) => Math.round(v / 5) * 5; return [r(z * .42), r(z * .7), z]; },
   /** Backfenster: [grün ab, gold ab, gold bis, grün bis] in Backsekunden */
-  fenster(s){ const d = CH_SORTEN[s], extra = this.tag === 1 ? .8 : 0, eng = Math.max(.5, 1 - (this.tag - 1) * .045), m = (d.g0 + d.g1) / 2, halb = ((d.g1 - d.g0) / 2 * eng + extra) * (1 + .22 * this.einr.uhr), g = halb * (.36 + .07 * this.einr.uhr); return [m - halb, m - g, m + g, m + halb]; },
+  fenster(s){ const d = CH_SORTEN[s], extra = this.tag === 1 ? .8 : 0, eng = Math.max(.5, 1 - (this.tag - 1) * .045) * (this.meister ? .82 : 1), m = (d.g0 + d.g1) / 2, halb = ((d.g1 - d.g0) / 2 * eng + extra) * (1 + .22 * this.einr.uhr), g = halb * (.36 + .07 * this.einr.uhr); return [m - halb, m - g, m + g, m + halb]; },
   ofenRect(i){ return { x: ch_ofenX(i), y: CH_OFEN_Y, w: ch_ofenW(), h: CH_OFEN_H }; },
   kisteRect(i){ return { x: ch_kisteX(i), y: CH_KISTE_Y, w: ch_kisteW(), h: CH_KISTE_H }; },
   glasRect(j){ return { x: ch_glasX(j), y: CH_BANK_Y + 1, w: 62, h: 53 }; },
@@ -92,14 +99,14 @@ SPIELE.chaos = {
   raus(i){
     const o = this.oefen[i], r = this.ofenRect(i), mx = r.x + r.w / 2, my = r.y + 55; this.oefen[i] = null;
     if (o.t > o.f[3]) { schwebText('Verbrannt', mx, my - 10, F.rot, 17); brumm(70); teilchen(mx, my, { n: 12, farben: ['rgba(70,65,60,.7)', 'rgba(120,115,110,.6)'], tempo: 70, groesse: [5, 11], schwer: -60, leben: [.7, 1.3] }); this.kombo = 0; wackeln(4); this.ofenWackel[i] = 1; return; }
-    const perf = o.t >= o.f[1] && o.t <= o.f[2];
+    const perf = o.t >= o.f[1] && o.t <= o.f[2]; teilchen(mx, r.y + 30, { n: ohneBewegung ? 3 : 10, farben: ['rgba(255,252,245,.75)', 'rgba(255,245,225,.55)'], tempo: 60, groesse: [6, 13], schwer: -90, leben: [.6, 1.2] });
     if (perf) { this.perfekt++; this.tagPerfekt++; const g = 1 + this.verb.gold; this.punkte += g; brumm(25); schwebText('Perfekt!', mx, my - 14, '#C98A00', 18); teilchen(mx, my, { n: 14, form: 'stern', tempo: 150 }); this.schwungPlus(.11); if (this.kombo) this.komboT = this.komboLang(); }
     else { teilchen(mx, my, { n: 6, tempo: 100 }); this.schwungPlus(.05); }
     for (let k = 0; k < o.n; k++) this.schicken(o.s, o.b, perf, mx + (o.n > 1 ? (k ? 14 : -14) : 0), my);
   },
   komboLang(){ return Math.max(6, 10 - this.tag * .25); },
-  schwungPlus(v){ if (this.helfer > 0) return; const vor = this.schwung; this.schwung = Math.min(1, this.schwung + v * (1 + .35 * this.verb.laune)); if (vor < 1 && this.schwung >= 1) { schwebText('Teigi ist bereit!', 100, 424, '#B8860B', 17); teilchen(31, 458, { n: 16, form: 'stern' }); if (!this.gelernt.teigi) this.melden('Teigi antippen: Teigi holt alles perfekt raus', 6); } },
-  teigiRufen(){ if (this.helfer > 0) return; if (this.schwung < 1) { this.melden('Perfekt backen macht Teigi munter', 2.2); return; } this.schwung = 0; this.helfer = this.helferN = 9 + 3 * this.einr.teigi; this.helferX = 31; this.gelernt.teigi = true; brumm(40); blitz(.2, '255,220,120'); schwebText('Teigi hilft!', W / 2, 210, '#B8860B', 24); teilchen(31, 450, { n: 24, form: 'stern', tempo: 220 }); },
+  schwungPlus(v){ if (this.helfer > 0 || this.krank) return; const vor = this.schwung; this.schwung = Math.min(1, this.schwung + v * (1 + .35 * this.verb.laune)); if (vor < 1 && this.schwung >= 1) { schwebText('Teigi ist bereit!', 100, 424, '#B8860B', 17); teilchen(31, 458, { n: 16, form: 'stern' }); if (!this.gelernt.teigi) this.melden('Teigi antippen: Teigi holt alles perfekt raus', 6); } },
+  teigiRufen(){ if (this.krank) { this.melden('Teigi ruht sich heute aus', 2.2); return; } if (this.helfer > 0) return; if (this.schwung < 1) { this.melden('Perfekt backen macht Teigi munter', 2.2); return; } this.schwung = 0; this.helfer = this.helferN = 9 + 3 * this.einr.teigi; this.helferX = 31; this.gelernt.teigi = true; brumm(40); blitz(.2, '255,220,120'); schwebText('Teigi hilft!', W / 2, 210, '#B8860B', 24); teilchen(31, 450, { n: 24, form: 'stern', tempo: 220 }); },
   geld(v){ this.punkte += v; this.kasse += v; this.tagGeld += v; const z = this.ziele(); while (this.sternZahl < 3 && this.tagGeld >= z[this.sternZahl]) { this.sternZahl++; schwebText(this.sternZahl === 3 ? 'Alle 3 Sterne!' : `${this.sternZahl}. Stern!`, 207, 430, '#C98A00', 18); teilchen(80 + this.sternZahl * 80, 458, { n: 16, form: 'stern' }); brumm(30); } },
   melden(t, d = 3){ this.meldung = { t, z: d, d }; },
 
@@ -111,6 +118,7 @@ SPIELE.chaos = {
     for (const o of this.oefen) if (o && o.t <= o.f[3]) plus(o, o.n);
     const fehlt = new Map(), arbeit = new Set(); let erste = null;
     for (const k of this.kunden.filter((q) => !q.zust).sort((a, b) => (a.max - a.t) - (b.max - b.t))) for (const p of k.pos) if (!p.unter) { const s = ch_key(p.s, p.b), v = da.get(s) || 0; if (v > 0) { da.set(s, v - 1); arbeit.add(p); } else { fehlt.set(s, (fehlt.get(s) || 0) + 1); if (!erste) erste = p; } }
+    const A = this.auftrag; if (A && !A.fertig) { const s = ch_key(A.s, A.b), rest = A.n - A.da - (da.get(s) || 0); if (rest > 0) { fehlt.set(s, (fehlt.get(s) || 0) + Math.min(2, rest)); if (!erste) erste = { s: A.s, b: A.b }; } }
     return { fehlt, arbeit, erste };
   },
   dran(){ if (this.fokus && !this.fokus.k.zust) { const L = this.lage(), p = this.fokus.k.pos.find((q) => !q.unter && !L.arbeit.has(q)); if (p) return p; } return this.lage().erste; },
@@ -118,6 +126,7 @@ SPIELE.chaos = {
   schicken(s, b, perf, sx, sy){
     const z = this.passend(s, b, perf);
     if (z) { this.liefern(z, s, b, perf, sx, sy); return; }
+    const A = this.auftrag; if (A && !A.fertig && A.s === s && A.b === b) { A.da++; this.flug.push({ s, b, x0: sx, y0: sy, x1: 206, y1: 446, t: 0, d: .5 }); if (A.da >= A.n) { A.fertig = true; this.geld(A.lohn); schwebText(`Bestellung fertig! +${A.lohn}`, W / 2, 415, F.gruen, 19); teilchen(206, 440, { n: 24, form: 'stern' }); brumm(50); } return; }
     if (this.ablage.length < ch_ablN) { const a = { s, b, perf, da: false }, j = this.ablage.length; this.ablage.push(a); this.flug.push({ s, b, x0: sx, y0: sy, x1: ch_ablageX(j), y1: 174, t: 0, d: .5, ab: a }); return; }
     this.geld(3); schwebText('+3 verkauft', sx, sy - 20, '#7A6450', 14); statPlus('verkauft', 1);
   },
@@ -125,7 +134,7 @@ SPIELE.chaos = {
   bedienen(k){
     k.zust = 'froh'; k.wegT = 0; const geduld = this.gem ? .6 : 1 - k.t / k.max, art = CH_ARTEN[k.art], kx = ch_slotX(k.slot), allePerf = k.pos.every((p) => p.perf);
     this.kombo = this.komboT > 0 ? this.kombo + 1 : 1; this.komboT = this.komboLang(); this.tagKombo = Math.max(this.tagKombo, this.kombo);
-    let g = 0; for (const p of k.pos) { let v = CH_SORTEN[p.s].preis + (p.b ? 2 : 0) + (p.perf ? 1 + this.verb.gold : 0) + geduld * 2; if (k.art === 'fein') v *= p.perf ? 2.4 : .6; if (this.aktion && p.s === this.aktion.s) v *= 2; g += v; }
+    let g = 0; for (const p of k.pos) { let v = CH_SORTEN[p.s].preis + (p.b ? 2 : 0) + (p.perf ? 1 + this.verb.gold : 0) + geduld * 2; if (k.art === 'fein') v *= p.perf ? 2.4 : .6; if (k.wunsch) v *= 2; if (this.aktion && p.s === this.aktion.s) v *= 2; g += v; }
     g = Math.round(g * art.geld * (1 + .05 * Math.min(8, this.kombo - 1)) * (this.stoss > 0 ? 1.5 + .25 * this.verb.stoss : 1) * (1 + .1 * this.einr.glas));
     this.geld(g); this.serviert++; this.tagServiert++; brumm(20); statPlus('verkauft', k.pos.length); this.schwungPlus(.07);
     k.wort = k.art === 'fein' ? (allePerf ? 'Köstlich!' : 'Na ja …') : k.art === 'kind' ? 'Juhu!' : k.art === 'stamm' ? 'Bis morgen!' : allePerf ? 'Lecker!' : ['Danke!', 'Prima!', 'Sehr nett!'][ganz(0, 2)];
@@ -153,7 +162,7 @@ SPIELE.chaos = {
       pos = []; for (let i = 0; i < n; i++) pos.push(this.position(art === 'kind' ? ganz(1, 2) : this.sorteZiehen()));
     }
     const A = CH_ARTEN[art], basis = t === 1 ? 36 : t < 9 ? 29 - (t - 2) * 2.45 : 14.3 * Math.pow(.86, t - 8);
-    const max = basis * A.ged * (1 + (pos.length - 1) * .42) * (1 + .2 * this.verb.geduld) * (1 + .08 * this.einr.deko);
+    const max = basis * (this.meister ? .7 : 1) * A.ged * (1 + (pos.length - 1) * .42) * (1 + .2 * this.verb.geduld) * (1 + .08 * this.einr.deko);
     const k = { art, pos, t: 0, max, slot: frei[ganz(0, frei.length - 1)], ein: 0, zust: null, wegT: 0, sagt: A.sagt[ganz(0, A.sagt.length - 1)], sagtT: .9, ...bild };
     this.kunden.push(k);
     if (A.neu && !this.artGesehen[art]) this.melden(A.neu, 4.5); this.artGesehen[art] = true; return k;
@@ -165,7 +174,13 @@ SPIELE.chaos = {
     if (art === 'ofen') { const i = this.oefen.findIndex((o) => !o); this.kaputt = { i: i >= 0 ? i : 0, klopf: 3 }; this.melden('Der Ofen spinnt! Klopf 3-mal drauf', 4); brumm(60); }
     if (art === 'aktion') { const s = ganz(0, ch_sortZahl - 1); this.aktion = { s, z: 15 }; schwebText(`${CH_SORTEN[s].n}-Aktion!`, W / 2, 215, '#B8860B', 24); brumm(30); }
     if (art === 'telefon') { this.telefon = 7; brumm(80); }
+    if (art === 'bus') { this.busRest = Math.min(20, 5 + this.tag); this.busS = ganz(1, 2); this.naechst = .4; this.melden(`Ein Bus hält: ${this.busRest} Gäste wollen ${this.busS === 1 ? 'Brötchen' : 'Brezeln'}`, 4.5); brumm(60); }
+    if (art === 'auftrag') this.auftragNehmen();
+    if (art === 'wunsch') { const k = this.neuerKunde('stamm'); if (k) { k.wunsch = true; k.pos = [this.position(0), this.position(ch_sortZahl - 1)]; k.max *= 1.5; k.sagt = 'Heute mal anders!'; this.melden('Sonderwunsch vom Stammkunden: bringt doppelt Geld', 4); } }
+    if (art === 'krank') { this.krank = true; this.helfer = 0; this.melden('Teigi ist heute krank. Zum Trost: +15 Geld', 4); this.geld(15); }
   },
+  /** Große Bestellung: alles, was gerade kein Kunde braucht, geht in die Kiste */
+  auftragNehmen(){ if (this.auftrag && !this.auftrag.fertig) return; const s = ganz(1, ch_sortZahl - 1), n = Math.min(12, 3 + Math.floor(this.tag / 2) + this.einr.ofen), wer = ['die Schule', 'den Sportverein', 'das Büro', 'das Straßenfest'][ganz(0, 3)]; this.auftrag = { s, b: 0, n, da: 0, lohn: Math.round(n * CH_SORTEN[s].preis * 1.3), wer }; this.melden(`Bestellung für ${wer}: ${n}× ${CH_SORTEN[s].n}`, 4.5); brumm(40); },
   anrufAnnehmen(){ this.telefon = 0; brumm(25); this.abholt = 2.5; this.melden('Bestellung! Gleich kommt jemand zum Abholen', 3.2); teilchen(90, 456, { n: 12, form: 'stern' }); },
 
   tick(dt){
@@ -189,7 +204,7 @@ SPIELE.chaos = {
     }
     this.kunden = this.kunden.filter((k) => !(k.zust && k.wegT > 1.25));
     for (let j = 0; j < this.ablage.length; j++) { const a = this.ablage[j]; if (!a.da) continue; const z = this.passend(a.s, a.b, a.perf); if (z) { this.ablage.splice(j, 1); j--; this.liefern(z, a.s, a.b, a.perf, ch_ablageX(j + 1), 174); } }
-    if (this.vorbei) { this.vorbei += dt; if (this.vorbei > 1.2 && laeuft) ende(this.aktuellePunkte(), `Bis Tag ${this.tag} gebacken, ${this.serviert} Kunden bedient, ${this.sterne} Sterne geholt.`); return; }
+    if (this.vorbei) { this.vorbei += dt; if (this.vorbei > 1.2 && laeuft) ende(this.aktuellePunkte(), `Bis Tag ${this.tag} gebacken, ${this.serviert} Kunden bedient, ${this.sterne} Sterne geholt.` + this.bilanz()); return; }
     if (this.banner > 0) this.banner -= dt;
     this.phaseT += dt;
     if (this.phase === 'spiel') this.spielTick(dt, haelt);
@@ -209,33 +224,35 @@ SPIELE.chaos = {
       o.t += dt * v * (this.gem && o.t > o.f[2] - .2 ? .25 : 1); o.ein = Math.min(1, o.ein + dt * 4);
       const r = this.ofenRect(i), gut = o.t >= o.f[0], weg = o.t > o.f[3];
       if (gut && this.dampf.length < (ohneBewegung ? 8 : 34) && Math.random() < dt * (weg ? 12 : 6)) this.dampf.push({ x: r.x + r.w / 2 + zufall(-22, 22), y: r.y - 5, t: 0, l: zufall(.9, 1.5), v: zufall(20, 34), r: zufall(5, 10), w: Math.random() * 6, f: weg ? '70,64,60' : '255,250,240' });
+      if (this.bstufe >= 25 && this.mitT <= 0 && !weg && o.t >= (o.f[1] + o.f[2]) / 2) { this.mitT = 5; this.raus(i); schwebText('Dein Mitarbeiter hilft', r.x + r.w / 2, r.y + 20, '#2F7A3A', 13); continue; }
       if (this.helfer > 0 && o.t >= (o.f[1] + o.f[2]) / 2 && !weg) { this.helferZu = i; this.raus(i); }
       else if (this.helfer > 0 && weg) this.raus(i);
     }
     if (this.helfer > 0) { this.helfer -= dt; const ziel = this.oefen.map((o, i) => (o ? [(o.f[1] - o.t), i] : null)).filter(Boolean).sort((a, b) => a[0] - b[0])[0]; const zx = ziel ? ch_ofenX(ziel[1]) + ch_ofenW() / 2 : W / 2; this.helferX += (zx - this.helferX) * Math.min(1, dt * 7); }
+    if (this.mitT > 0) this.mitT -= dt; if (this.bstufe >= 10 && (this.stationT -= dt) <= 0) { this.stationT = 9; if (this.ablage.length < ch_ablN - 1) this.ablage.push({ s: 1, b: 0, perf: true, da: true }); }
     if (this.stoss > 0) this.stoss -= dt; if (this.aktion) { this.aktion.z -= dt; if (this.aktion.z <= 0) this.aktion = null; } if (this.telefon > 0) this.telefon -= dt;
     if (this.abholt > 0) { this.abholt -= dt; if (this.abholt <= 0) { this.abholt = 0; if (!this.neuerKunde('abhol')) this.abholt = .5; } }
     if (haelt) return;
     this.tagZeit -= dt; this.naechst -= dt; const war = this.tagDauer - this.tagZeit;
     if (!this.gold && goldKommt() && this.zeit > this.goldZeit && this.tagZeit > 7) { const dir = Math.random() < .5 ? 1 : -1; this.gold = { t: 0, dauer: 5, dir, x: dir > 0 ? -30 : W + 30, y: 104, weg: false }; goldErschienen(); }
     if (this.tag >= 2 && !this.stossWar && this.tagZeit < 19) { this.stossWar = true; this.stoss = 14; schwebText('Stoßzeit!', W / 2, 225, '#D0402A', 30); blitz(.25, '255,190,80'); brumm(70); this.naechst = Math.min(this.naechst, .3); }
-    if (this.tag >= 3 && !this.ereignisWar && war > 14) { const arten = ['ofen', 'telefon', 'aktion']; this.ereignis(this.tag <= 5 ? arten[this.tag - 3] : arten.filter((a) => a !== this.letztesEreignis)[ganz(0, 1)]); }
+    if (this.tag >= 3 && !this.ereignisWar && war > 14) { const arten = ['ofen', 'telefon', 'aktion']; if (this.tag >= 6) arten.push('bus', 'auftrag', 'wunsch', 'krank'); const wahl = arten.filter((a) => a !== this.letztesEreignis); this.ereignis(this.tag <= 5 ? arten[this.tag - 3] : this.tag === 6 ? 'bus' : this.tag === 7 ? 'auftrag' : wahl[ganz(0, wahl.length - 1)]); }
     if (this.naechst <= 0) {
-      this.neuerKunde(); const t = this.tag, basis = t === 1 ? 4.4 : Math.max(.7, 5 - (t - 2) * .36);
-      this.naechst = zufall(basis, basis + 2) * (this.gem ? 1.35 : 1) * (1 + .15 * this.verb.ruhig) * (this.stoss > 0 ? .5 : 1); if (!this.kunden.some((k) => !k.zust)) this.naechst = Math.min(this.naechst, .8);
+      if (this.busRest > 0) { const k = this.neuerKunde('normal'); if (k) { this.busRest--; k.pos = [{ s: this.busS, b: 0, unter: false, da: false }]; k.max *= 1.35; k.sagt = 'Vom Bus!'; } } else this.neuerKunde(); const t = this.tag, basis = t === 1 ? 4.4 : Math.max(.7, 5 - (t - 2) * .36);
+      this.naechst = zufall(basis, basis + 2) * (this.gem ? 1.35 : 1) * (1 + .15 * this.verb.ruhig) * (this.stoss > 0 ? .5 : 1) * (this.busRest > 0 ? .35 : 1) * (this.meister ? .88 : 1) * (this.weihnachten() ? .92 : 1); if (!this.kunden.some((k) => !k.zust)) this.naechst = Math.min(this.naechst, .8);
     }
     if (this.leben <= 0) { this.vorbei = .01; return; }
     if (this.tagZeit <= 0) this.feierabend();
   },
   feierabend(){
-    statMax('tage', this.tag); const z = this.ziele(), st = z.filter((g) => this.tagGeld >= g).length, bonus = st * 10; this.sterne += st;
+    statMax('tage', this.tag); const z = this.ziele(), st = z.filter((g) => this.tagGeld >= g).length, bonus = st * 10 + (this.bstufe >= 30 ? this.bstufe : 0); this.sterne += st;
     this.bon = { kunden: this.tagServiert, perfekt: this.tagPerfekt, kombo: this.tagKombo, geld: this.tagGeld, sterne: st, ziele: z, bonus, gezeigt: 0 }; this.punkte += bonus; this.kasse += bonus;
     for (const k of this.kunden) if (!k.zust) { k.zust = 'froh'; k.wort = 'Bis morgen!'; k.wegT = 0; }
     this.phase = 'abschluss'; this.phaseT = 0; this.hand = null; this.zug = null; this.oefen = this.oefen.map(() => null); this.dampf = []; this.helfer = 0; this.stoss = 0; this.aktion = null; this.kaputt = null; this.telefon = 0; this.abholt = 0; this.meldung = null; this.banner = 0;
   },
   bonWeg(){
     if (this.phase !== 'abschluss') return;
-    if (this.gem && this.tag >= 7) { this.phase = 'fertig'; ende(this.aktuellePunkte(), `Eine gemütliche Woche gebacken, ${this.serviert} Kunden bedient, ${this.sterne} Sterne geholt.`); return; }
+    if (this.gem && this.tag >= 7) { this.phase = 'fertig'; ende(this.aktuellePunkte(), `Eine gemütliche Woche gebacken, ${this.serviert} Kunden bedient, ${this.sterne} Sterne geholt.` + this.bilanz()); return; }
     this.phase = 'zwischen'; const weiter = () => { this.phase = 'laden'; this.phaseT = 0; FX.texte = []; standSpeichern(); };
     if (this.tag % 2 && !this.gem) frage((ok) => { if (ok) { this.punkte += 25; this.kasse += 25; schwebText('+25 Geld', W / 2, 240, F.gruen, 24); teilchen(W / 2, 240, { n: 24, form: 'stern' }); } weiter(); });
     else if (!karten(kartenAuswahl(CH_VERB, this.verb, (k) => !this.gem || !['geduld', 'leben', 'ruhig'].includes(k)), 'Geschenk des Tages', (k) => { this.karteNehmen(k); weiter(); })) weiter();
@@ -251,7 +268,7 @@ SPIELE.chaos = {
   },
   naechsterTag(){ this.tag++; this.leben = Math.min(this.maxLeben, this.leben + 1); this.tagBeginnen(); standSpeichern(); },
   // ── Später weiterspielen (Version 299): Stand vom Einkauf oder vom Beginn des Tages ──
-  sichern(){ const o = {}; for (const k of ['punkte', 'kasse', 'leben', 'maxLeben', 'tag', 'serviert', 'sterne', 'perfekt', 'einr', 'verb', 'phase', 'artGesehen', 'gelernt', 'stamm', 'schwung']) o[k] = this[k]; return o; },
+  sichern(){ const o = {}; for (const k of ['punkte', 'kasse', 'leben', 'maxLeben', 'tag', 'serviert', 'sterne', 'perfekt', 'einr', 'verb', 'phase', 'artGesehen', 'gelernt', 'stamm', 'schwung', 'bstufe', 'meister', 'gem']) o[k] = this[k]; return o; },
   standText(){ return `Tag ${this.phase === 'laden' ? this.tag + 1 : this.tag}, ${this.aktuellePunkte().toLocaleString('de-DE')} Punkte`; },
   laden(d){ const ph = d.phase; Object.assign(this, d); this.tagBeginnen(); if (ph === 'laden') { this.phase = 'laden'; this.phaseT = 0; this.banner = 0; this.kunden = []; this.ablage = []; } },
 
@@ -334,7 +351,7 @@ SPIELE.chaos = {
     if (bereit) { const pu = .5 + .5 * Math.sin(zeit * 7); x.fillStyle = `rgba(255,205,60,${.35 + pu * .35})`; x.beginPath(); x.arc(tx, ty, 21 + pu * 2.5, 0, 7); x.fill(); }
     x.fillStyle = radial(tx, ty, 2, 19, [[0, bereit ? '#FFF3C2' : '#7A5230'], [1, bereit ? '#FFC72C' : '#4A2A14']]); x.beginPath(); x.arc(tx, ty, 18, 0, 7); x.fill();
     x.lineWidth = 3.4; x.strokeStyle = 'rgba(0,0,0,.35)'; x.beginPath(); x.arc(tx, ty, 18, 0, 7); x.stroke(); const anteil = this.helfer > 0 ? this.helfer / this.helferN : this.schwung; if (anteil > 0) { x.lineCap = 'round'; x.strokeStyle = this.helfer > 0 ? '#6BD67E' : '#FFC72C'; x.beginPath(); x.arc(tx, ty, 18, -Math.PI / 2, -Math.PI / 2 + 6.283 * anteil); x.stroke(); }
-    if (this.helfer <= 0) { x.globalAlpha = bereit ? 1 : .8; teigi(tx, ty + 13 - (bereit ? Math.abs(Math.sin(zeit * 6)) * 3 : 0), 28); x.globalAlpha = 1; }
+    if (this.helfer <= 0) { x.globalAlpha = this.krank ? .3 : bereit ? 1 : .8; teigi(tx, ty + 13 - (bereit ? Math.abs(Math.sin(zeit * 6)) * 3 : 0), 28); x.globalAlpha = 1; }
     const kaestchen = (f1, f2, rand) => { rr(60, 443, 292, 32, 16); x.fillStyle = linear(0, 443, 0, 475, [[0, f1], [1, f2]]); x.fill(); if (rand) { x.strokeStyle = rand; x.lineWidth = 1.8; x.stroke(); } };
     const pass = (t, gr, px, br, farbe) => { x.font = `800 ${gr}px "Plus Jakarta Sans", system-ui, sans-serif`; const b = x.measureText(t).width; text(t, px, 459.5, { gr: b > br ? Math.max(10.5, gr * br / b) : gr, farbe, schat: false }); };
     if (this.telefon > 0) { const r = Math.sin(zeit * 34) * .16; kaestchen('#4CC068', '#25803C', '#D8FFE0'); x.save(); x.translate(82, 459); x.rotate(r - .6); x.fillStyle = '#FFFFFF'; rr(-10, -8, 20, 6, 3); x.fill(); rr(-11, -6, 6, 8, 2); x.fill(); rr(5, -6, 6, 8, 2); x.fill(); x.restore(); pass('Telefon! Antippen für Großauftrag', 13.5, 220, 240, '#FFFFFF'); return; }
@@ -342,6 +359,7 @@ SPIELE.chaos = {
     if (this.meldung) { kaestchen('#FFFDF6', '#FFE9BE', '#E0A526'); pass(this.meldung.t, 13, 206, 272, F.braun); return; }
     if (this.stoss > 0) { kaestchen('#E8603C', '#B0301C', '#FFD9A0'); x.save(); rr(60, 443, 292, 32, 16); x.clip(); x.fillStyle = 'rgba(255,220,120,.35)'; x.fillRect(60, 443, 292 * this.stoss / 14, 32); x.restore(); const m = 1.5 + .25 * this.verb.stoss; pass(`Stoßzeit! Geld × ${String(m).replace('.', ',')}`, 14.5, 206, 270, '#FFFFFF'); return; }
     if (this.aktion) { kaestchen('#FFD95A', '#F2AE00', '#FFF6D8'); ch_ware(this.aktion.s, 0, 88, 458, .5, 1, { schat: false }); pass(`${CH_SORTEN[this.aktion.s].n}-Aktion: doppelt Geld, noch ${Math.ceil(this.aktion.z)} s`, 13, 226, 230, F.braun); return; }
+    if (this.auftrag && !this.auftrag.fertig && Math.floor(zeit / 3) % 2) { const A = this.auftrag; kaestchen('#DCEBFA', '#A9CBEB', '#4F8FC9'); ch_ware(A.s, A.b, 88, 458, .5, 1, { schat: false }); pass(`Bestellung: ${A.da} von ${A.n}, bringt ${A.lohn}`, 13, 226, 230, '#1E3F5E'); return; }
     // Tagesziel mit drei Sternen
     kaestchen('#5A3820', '#39200F', 'rgba(255,215,140,.35)'); ch_muenze(77, 459, 8.5); text(String(this.tagGeld), 90, 459.5, { gr: 14, farbe: '#FFE9B0', ausr: 'left', schat: false });
     const z = this.ziele(), bx = 126, bw = this.kombo > 1 ? 158 : 208, pos = [.3, .62, .97]; let an = 0; const g = this.tagGeld; an = g < z[0] ? g / z[0] * pos[0] : g < z[1] ? lerp(pos[0], pos[1], (g - z[0]) / (z[1] - z[0])) : Math.min(1, lerp(pos[1], pos[2], (g - z[1]) / (z[2] - z[1])));
@@ -353,7 +371,7 @@ SPIELE.chaos = {
     x.save(); x.globalAlpha = Math.max(0, a); x.translate(W / 2, n ? 254 : 174); x.scale(s, s); const w = n ? 268 : 206;
     x.fillStyle = 'rgba(0,0,0,.35)'; rr(-w / 2, -h / 2 + 4, w, h, 18); x.fill(); rr(-w / 2, -h / 2, w, h, 18); x.fillStyle = linear(0, -h / 2, 0, h / 2, [[0, '#5E3B22'], [1, '#371E0E']]); x.fill(); x.strokeStyle = '#FFC72C'; x.lineWidth = 2; x.stroke();
     if (n) { const s0 = n.s ?? { 1: 1, 3: 0, 2: 2, 4: 3 }[n.b]; x.fillStyle = 'rgba(255,225,150,.16)'; x.beginPath(); x.arc(-w / 2 + 46, -14, 31, 0, 7); x.fill(); ch_ware(s0, n.b || 0, -w / 2 + 46, -14, .86, 1, { schat: false }); text(`Tag ${this.tag}`, 34, -29, { gr: 13, farbe: '#FFE9C8', art: '700', schat: false }); text(n.titel, 34, -9, { gr: n.titel.length > 13 ? 17 : 20, farbe: '#FFE08A', schrift: 'Fraunces' }); n.z.forEach((q, i) => text(q, 0, 18 + i * 15, { gr: 11.5, farbe: '#F9EBD0', art: '700', schat: false })); }
-    else { text(`Tag ${this.tag}`, 0, -6, { gr: 16, farbe: '#FFE08A', schrift: 'Fraunces' }); text(this.tag === 1 ? 'Gleich kommt der erste Kunde' : 'Heute kommen noch mehr Kunden', 0, 10, { gr: 10.5, farbe: '#F9EBD0', art: '700', schat: false }); }
+    else { text(`Tag ${this.tag}`, 0, -6, { gr: 16, farbe: '#FFE08A', schrift: 'Fraunces' }); text(this.tag === 1 ? 'Gleich kommt der erste Kunde' : this.weihnachten() ? 'Weihnachtsgeschäft: viel los!' : 'Heute kommen noch mehr Kunden', 0, 10, { gr: 10.5, farbe: '#F9EBD0', art: '700', schat: false }); }
     x.restore();
   },
   ofenMalen(i, o, zeit, L){

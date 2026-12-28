@@ -282,7 +282,7 @@ const MODI = { feierabend: ['Feierabend', 'Ruhig, ohne Fragen. Zählt nicht für
 const modusJetzt = () => GEMUETLICH ? 'feierabend' : MEISTER ? 'meister' : 'normal';
 function modusSetzen(m){ GEMUETLICH = m === 'feierabend'; MEISTER = m === 'meister'; try { localStorage.setItem('lt_abschalten_gemuetlich', GEMUETLICH ? '1' : '0'); localStorage.setItem('lt_abschalten_meister', MEISTER ? '1' : '0'); } catch {} }
 const modusHtml = () => `<div class="modus"><div role="group" aria-label="Spielart">${Object.keys(MODI).map((k) => `<button type="button" data-m="${k}" aria-pressed="${k === modusJetzt()}">${MODI[k][0]}</button>`).join('')}</div><small>${modusText()}</small></div>`;
-const modusText = () => { const r = MEISTER ? rekordLesen('meister_' + spiel.key) : 0; return MODI[modusJetzt()][1] + (r ? ` Bisher ${r.toLocaleString('de-DE')}.` : ''); };
+const modusText = () => { const r = MEISTER ? rekordLesen('meister_' + spiel.key) : 0; return ((GEMUETLICH && spiel.dauerText && spiel.dauerText()) || (MEISTER && spiel.meisterText) || MODI[modusJetzt()][1]) + (r ? ` Bisher ${r.toLocaleString('de-DE')}.` : ''); };
 /** Kollegen-Rekorde je Spiel (von der App): { lauf: [{ name, punkte }], … }, ohne mich selbst */
 let ZIELE = {};
 /** Medaillen-Grenzen je Spiel [Bronze, Silber, Gold]; Standard aus dem Spiel (spiel.medaillen), die App darf überschreiben */

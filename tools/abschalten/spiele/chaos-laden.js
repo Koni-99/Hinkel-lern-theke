@@ -11,6 +11,10 @@ const CH_EINR = {
   blech: { n: ['Doppelblech'], z: 'Zwei Stück pro Ofen', p: [380] },
 };
 const CH_REIHE = Object.keys(CH_EINR);
+/** Deine Bäckerei (Version 308): wächst über alle Runden, die Vorteile gelten im Feierabend-Modus */
+const CH_STUFEN = [[3, 'Blumen am Fenster'], [5, 'Teigi hilft länger'], [8, 'Backuhr'], [10, 'Brötchenstation'], [15, 'Dritter Ofen'], [20, 'Umluft'], [25, 'Eigener Mitarbeiter'], [30, 'Zweite Filiale'], [40, 'Große Bestellungen'], [50, 'Eigene Produktionshalle']];
+const ch_stufe = () => erfStufe('chaos', 10, 4, 50);
+const ch_neuAb = (st) => CH_STUFEN.find(([n]) => n > st);
 /** Karten: gibt es geschenkt nach jedem zweiten Tag */
 const CH_VERB = {
   geduld: { n: 'Nette Worte', z: ['Kunden warten', '20 % länger'], max: 2, sym: () => ch_artZeichenGross('kind') },

@@ -1301,6 +1301,22 @@ async function offlineTests() {
     await seite.evaluate(() => waehle('lauf')); ok('Ausgeschaltet: Schalter bleibt zum Einschalten da', (await seite.locator('.schalter-3d[aria-pressed="false"]').count()) === 1);
     ok('Version 300: keine Fehler', !fehler.length, fehler[0]); await d.ctx.close();
   }]);
+  teile.push(['Version 308: Backstuben-Chaos', async () => {
+    const c = await browser.newContext({ viewport: { width: 390, height: 700 } }); const p = await c.newPage(); const f = []; p.on('pageerror', (e) => f.push(String(e)));
+    await p.goto(APP + 'abschalten/index.html#chaos'); await p.locator('.modus button').first().waitFor();
+    const r = await p.evaluate(() => {
+      const aus = {}, start = (m) => { modusSetzen(m); starten(); laeuft = false; return spiel; };
+      ERF.chaos = 0; aus.stufe1 = ch_stufe() === 1; ERF.chaos = 5500; aus.stufe50 = ch_stufe() === 50; let s = start('normal'); aus.gleichFuerAlle = s.einr.ofen === 0 && s.bstufe === 1; s = start('feierabend'); aus.ausgebaut = s.einr.ofen === 2 && s.bstufe === 50 && /Stufe 50/.test(s.dauerText());
+      s = start('meister'); aus.meister = s.leben === 2;
+      s = start('normal'); s.tag = 7; s.tagBeginnen(); s.banner = 0; s.kunden = [];
+      s.ereignis('auftrag'); const A = s.auftrag, k0 = s.kasse; for (let i = 0; i < A.n; i++) s.schicken(A.s, A.b, true, 100, 250); aus.auftrag = A.fertig && s.kasse === k0 + A.lohn;
+      s.ereignis('bus'); aus.bus = s.busRest >= 10; for (let i = 0; i < 60; i++) s.tick(.05); aus.busKunden = s.kunden.some((k) => k.sagt === 'Vom Bus!');
+      s.kunden = []; s.ereignis('wunsch'); aus.wunsch = s.kunden.some((k) => k.wunsch); s.ereignis('krank'); s.schwung = 1; s.teigiRufen(); aus.krank = s.krank && s.helfer === 0;
+      ERF.chaos = 0; s.serviert = 40; s.sterne = 5; aus.waechst = /Stufe [2-9]/.test(s.bilanz()) && ERF.chaos === 55 && s.bilanz() === ''; return aus;
+    });
+    ok('Backstuben-Chaos: eigene Bäckerei wächst, Bus, große Bestellung, Sonderwunsch, Teigi krank, Meister', Object.values(r).every(Boolean), JSON.stringify(r)); ok('Version 308: keine Fehler', !f.length, f[0]);
+    const A = kompiliere(['src/hilfen/abschalten.ts']).hilfen_abschalten, pr = {}; ok('Erfahrung je Spiel wächst nur', A.erfMerken(pr, 'chaos', 50) && !A.erfMerken(pr, 'chaos', 40) && !A.erfMerken(pr, 'quatsch', 9) && pr._abErf.chaos === 50); await c.close();
+  }]);
   // Version 307: drei Arten zu spielen, Schädlinge mit Bossen, Schwächen und Auswertung
   teile.push(['Version 307: Schädlinge und Spielarten', async () => {
     const c = await browser.newContext({ viewport: { width: 390, height: 700 } }); const p = await c.newPage(); const f = []; p.on('pageerror', (e) => f.push(String(e)));

@@ -119,6 +119,11 @@ export function zielMerken(pr: any, key: string, nr: number): boolean {
 export function zieleDa(pr: any): Record<string, Record<number, boolean>> {
   return Object.fromEntries(ABSCHALTEN_SPIELE.map((s) => [s.key, Object.fromEntries(Array.from({ length: ZIELE_JE_SPIEL }, (_, i) => i).filter((i) => pr?._abZiele?.[s.key]?.[`z${i}`]).map((i) => [i, true]))]));
 }
+/** Version 308: Erfahrung je Spiel (wächst nur), _abErf { chaos: 120 } im eigenen Fortschritt */
+export function erfMerken(pr: any, key: string, wert: number): boolean {
+  const w = Math.floor(Number(wert) || 0); if (!abschaltenSpiel(key) || w <= (Number(pr._abErf?.[key]) || 0) || w > 1e7) return false;
+  pr._abErf = { ...(pr._abErf || {}), [key]: w }; return true;
+}
 export const zieleAnzahl = (pr: any, key?: string) => Object.entries(zieleDa(pr)).reduce((n, [k, z]) => n + (!key || k === key ? Object.keys(z).length : 0), 0);
 export const heuteKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 

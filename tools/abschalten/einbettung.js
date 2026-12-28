@@ -21,7 +21,7 @@ addEventListener('message', (e) => {
   if (d.medaillen && typeof d.medaillen === 'object') MEDAILLEN = d.medaillen;
   if (d.teigiSvg) setTeigiSvg(d.teigiSvg, d.teigiSkala);
   if (typeof d.wer === 'string') WER = d.wer;
-  zieleHolen(d.zieleDa);
+  zieleHolen(d.zieleDa); erfHolen(d.erf);
   let neu = false;
   Object.entries(d.rekord || {}).forEach(([k, v]) => { if (Number(v) > rekordLesen(k)) { rekordSetzen(k, Number(v)); neu = true; } });
   if (!laeuft && !pausiert && !ueber.hidden && ueber.classList.contains('start')) zeigeStart();
@@ -30,5 +30,5 @@ addEventListener('hashchange', () => waehle(wunsch()));
 // Pausieren, wenn die App im Hintergrund ist (Handy gesperrt, anderer Tab)
 document.addEventListener('visibilitychange', () => { if (document.hidden) pausieren(); });
 addEventListener('resize', groesse);
-groesse(); waehle(wunsch()); d3_laden(); requestAnimationFrame(schleife);
+erfHolen(); groesse(); waehle(wunsch()); d3_laden(); requestAnimationFrame(schleife);
 melde({ typ: 'lt-abschalten-bereit' });
