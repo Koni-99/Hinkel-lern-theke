@@ -162,10 +162,11 @@ function lauf_rollbrot(px, by, w, h, dreh){
 
 // ── Hängende Hindernisse: drunter durchrutschen. unten = Unterkante, h = Höhe ──
 function lauf_haenger(ort, px, unten, w, h, t){
+  if (ort === 'rhein') lauf_moewen(px, unten, w, h, t);
   const oben = unten - h, m = px + w / 2, s = Math.sin(t * 2 + px * .004) * .025;
   // Schatten auf dem Boden, damit man die Lücke gut sieht
   bodenSchatten(m, LAUF_BODEN, w * .6, 5, .3);
-  x.save(); x.translate(m, 0); x.rotate(s); x.translate(-m, 0);
+  if (ort !== 'rhein') { x.save(); x.translate(m, 0); x.rotate(s); x.translate(-m, 0);
   x.strokeStyle = ort === 'lager' ? '#4A4F55' : '#6A4220'; x.lineWidth = 3; x.beginPath(); x.moveTo(px + 12, -10); x.lineTo(px + 12, oben + 6); x.moveTo(px + w - 12, -10); x.lineTo(px + w - 12, oben + 6); x.stroke();
   if (ort === 'lager') {
     // Bündel Mehlsäcke am Kran
@@ -183,15 +184,15 @@ function lauf_haenger(ort, px, unten, w, h, t){
       rr(px + 4, oben + 6, w - 8, h - 12, 5); x.fillStyle = linear(0, oben, 0, unten, [[0, '#FFE070'], [1, '#E8A500']]); x.fill();
       brot('brezel', m, oben + 38, w * .62, w * .5, { schatten: false }); text('Frisch', m, unten - 40, { gr: 16, farbe: F.braun, schrift: 'Fraunces', schat: false }); text('gebacken', m, unten - 22, { gr: 11.5, farbe: F.braun, schat: false });
     } else {
-      const f = ort === 'strasse' ? '#FFC72C' : '#D0453A', n = 5, bw = (w + 8) / n;
+      const f = LAUF_TUCH[ort][0], n = 5, bw = (w + 8) / n;
       schatten(7, 4, 'rgba(40,20,5,.35)'); x.fillStyle = f; x.fillRect(px - 4, oben, w + 8, h - 10); ohneSchatten();
       for (let k = 0; k < n; k++) { x.fillStyle = k % 2 ? '#FFFDF6' : f; x.fillRect(px - 4 + k * bw, oben, bw + .4, h - 9); x.beginPath(); x.arc(px - 4 + (k + .5) * bw, unten - 10, bw / 2, 0, Math.PI); x.fill(); }
       x.fillStyle = linear(0, oben, 0, unten, [[0, 'rgba(255,255,255,.3)'], [1, 'rgba(90,40,0,.25)']]); x.fillRect(px - 4, oben, w + 8, h - 10);
       holz(px - 8, oben - 4, w + 16, 9, 3, '#9C6A3C', '#6A4220');
-      rr(px + 6, oben + 34, w - 12, 26, 5); x.fillStyle = 'rgba(75,42,20,.9)'; x.fill(); text(ort === 'strasse' ? 'Brot' : 'Markt', m, oben + 47.5, { gr: 15, farbe: '#FFE7A0', schrift: 'Fraunces', schat: false });
+      rr(px + 6, oben + 34, w - 12, 26, 5); x.fillStyle = 'rgba(75,42,20,.9)'; x.fill(); text(LAUF_TUCH[ort][1], m, oben + 47.5, { gr: LAUF_TUCH[ort][1].length > 6 ? 12.5 : 15, farbe: '#FFE7A0', schrift: 'Fraunces', schat: false });
     }
   }
-  x.restore();
+  x.restore(); }
   // Pfeil nach unten: hier drunter durch
   const a = .55 + Math.sin(t * 6) * .35; x.globalAlpha = a; x.strokeStyle = '#FFFFFF'; x.lineWidth = 4; x.lineCap = 'round'; x.lineJoin = 'round'; x.beginPath(); x.moveTo(m - 9, unten + 9); x.lineTo(m, unten + 17); x.lineTo(m + 9, unten + 9); x.stroke(); x.globalAlpha = 1;
 }
@@ -199,7 +200,7 @@ function lauf_haenger(ort, px, unten, w, h, t){
 // ── Regale und Tische, auf denen Teigi oben weiterläuft ──
 function lauf_regal(ort, px, w, h){
   const top = LAUF_BODEN - h, von = Math.max(px, -30), bis = Math.min(px + w, W + 30); if (bis <= von) return;
-  const metall = ort === 'lager', tuch = ort === 'markt' ? '#D0453A' : ort === 'strasse' ? '#FFC72C' : null;
+  const metall = ort === 'lager', tuch = LAUF_TUCH[ort] ? LAUF_TUCH[ort][0] : null;
   x.fillStyle = linear(0, LAUF_BODEN - 4, 0, LAUF_BODEN + 8, [[0, 'rgba(40,20,5,.28)'], [1, 'rgba(40,20,5,0)']]); x.fillRect(von, LAUF_BODEN - 4, bis - von, 12);
   const n = Math.max(1, Math.round(w / 120));
   for (let k = 0; k <= n; k++) {

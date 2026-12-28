@@ -1019,10 +1019,11 @@ function lauf_rollbrot(px, by, w, h, dreh){
 
 // ── Hängende Hindernisse: drunter durchrutschen. unten = Unterkante, h = Höhe ──
 function lauf_haenger(ort, px, unten, w, h, t){
+  if (ort === 'rhein') lauf_moewen(px, unten, w, h, t);
   const oben = unten - h, m = px + w / 2, s = Math.sin(t * 2 + px * .004) * .025;
   // Schatten auf dem Boden, damit man die Lücke gut sieht
   bodenSchatten(m, LAUF_BODEN, w * .6, 5, .3);
-  x.save(); x.translate(m, 0); x.rotate(s); x.translate(-m, 0);
+  if (ort !== 'rhein') { x.save(); x.translate(m, 0); x.rotate(s); x.translate(-m, 0);
   x.strokeStyle = ort === 'lager' ? '#4A4F55' : '#6A4220'; x.lineWidth = 3; x.beginPath(); x.moveTo(px + 12, -10); x.lineTo(px + 12, oben + 6); x.moveTo(px + w - 12, -10); x.lineTo(px + w - 12, oben + 6); x.stroke();
   if (ort === 'lager') {
     // Bündel Mehlsäcke am Kran
@@ -1040,15 +1041,15 @@ function lauf_haenger(ort, px, unten, w, h, t){
       rr(px + 4, oben + 6, w - 8, h - 12, 5); x.fillStyle = linear(0, oben, 0, unten, [[0, '#FFE070'], [1, '#E8A500']]); x.fill();
       brot('brezel', m, oben + 38, w * .62, w * .5, { schatten: false }); text('Frisch', m, unten - 40, { gr: 16, farbe: F.braun, schrift: 'Fraunces', schat: false }); text('gebacken', m, unten - 22, { gr: 11.5, farbe: F.braun, schat: false });
     } else {
-      const f = ort === 'strasse' ? '#FFC72C' : '#D0453A', n = 5, bw = (w + 8) / n;
+      const f = LAUF_TUCH[ort][0], n = 5, bw = (w + 8) / n;
       schatten(7, 4, 'rgba(40,20,5,.35)'); x.fillStyle = f; x.fillRect(px - 4, oben, w + 8, h - 10); ohneSchatten();
       for (let k = 0; k < n; k++) { x.fillStyle = k % 2 ? '#FFFDF6' : f; x.fillRect(px - 4 + k * bw, oben, bw + .4, h - 9); x.beginPath(); x.arc(px - 4 + (k + .5) * bw, unten - 10, bw / 2, 0, Math.PI); x.fill(); }
       x.fillStyle = linear(0, oben, 0, unten, [[0, 'rgba(255,255,255,.3)'], [1, 'rgba(90,40,0,.25)']]); x.fillRect(px - 4, oben, w + 8, h - 10);
       holz(px - 8, oben - 4, w + 16, 9, 3, '#9C6A3C', '#6A4220');
-      rr(px + 6, oben + 34, w - 12, 26, 5); x.fillStyle = 'rgba(75,42,20,.9)'; x.fill(); text(ort === 'strasse' ? 'Brot' : 'Markt', m, oben + 47.5, { gr: 15, farbe: '#FFE7A0', schrift: 'Fraunces', schat: false });
+      rr(px + 6, oben + 34, w - 12, 26, 5); x.fillStyle = 'rgba(75,42,20,.9)'; x.fill(); text(LAUF_TUCH[ort][1], m, oben + 47.5, { gr: LAUF_TUCH[ort][1].length > 6 ? 12.5 : 15, farbe: '#FFE7A0', schrift: 'Fraunces', schat: false });
     }
   }
-  x.restore();
+  x.restore(); }
   // Pfeil nach unten: hier drunter durch
   const a = .55 + Math.sin(t * 6) * .35; x.globalAlpha = a; x.strokeStyle = '#FFFFFF'; x.lineWidth = 4; x.lineCap = 'round'; x.lineJoin = 'round'; x.beginPath(); x.moveTo(m - 9, unten + 9); x.lineTo(m, unten + 17); x.lineTo(m + 9, unten + 9); x.stroke(); x.globalAlpha = 1;
 }
@@ -1056,7 +1057,7 @@ function lauf_haenger(ort, px, unten, w, h, t){
 // ── Regale und Tische, auf denen Teigi oben weiterläuft ──
 function lauf_regal(ort, px, w, h){
   const top = LAUF_BODEN - h, von = Math.max(px, -30), bis = Math.min(px + w, W + 30); if (bis <= von) return;
-  const metall = ort === 'lager', tuch = ort === 'markt' ? '#D0453A' : ort === 'strasse' ? '#FFC72C' : null;
+  const metall = ort === 'lager', tuch = LAUF_TUCH[ort] ? LAUF_TUCH[ort][0] : null;
   x.fillStyle = linear(0, LAUF_BODEN - 4, 0, LAUF_BODEN + 8, [[0, 'rgba(40,20,5,.28)'], [1, 'rgba(40,20,5,0)']]); x.fillRect(von, LAUF_BODEN - 4, bis - von, 12);
   const n = Math.max(1, Math.round(w / 120));
   for (let k = 0; k <= n; k++) {
@@ -1081,6 +1082,96 @@ function lauf_rauschBild(px, fy, t, staerke){
   x.restore();
 }
 
+// ═══ Teigi-Lauf, Version 309: Altstadt, Rheinufer, Weihnachtsmarkt (20.11. bis 24.12.) und Traumwelt, dazu Wetter und Krümeldieb ═══
+const lauf_istAdvent = (d = new Date()) => (d.getMonth() === 10 && d.getDate() >= 20) || (d.getMonth() === 11 && d.getDate() <= 24);
+/** Orte unter freiem Himmel (Hintergrund läuft langsamer) */
+const LAUF_DRAUSSEN = ['strasse', 'markt', 'altstadt', 'rhein', 'weihnacht', 'traum'];
+/** Aufschrift und Farbe von Markise und Regaltuch je Ort */
+const LAUF_TUCH = { strasse: ['#FFC72C', 'Brot'], markt: ['#D0453A', 'Markt'], altstadt: ['#3E6FB5', 'Altstadt'], rhein: ['#2E8AA8', 'Rhein'], weihnacht: ['#2F7A3A', 'Stollen'], traum: ['#8A6AD0', 'Traum'] };
+function lw_wolke(px, py, s, f = 'rgba(255,255,255,.88)'){ x.fillStyle = f; for (const [a, b, r] of [[0, 0, 26], [22, -8, 20], [42, 2, 17], [-22, 4, 16]]) { x.beginPath(); x.arc(px + a * s, py + b * s, r * s, 0, 7); x.fill(); } }
+function lw_giebel(hx, b, top, f, dach, i, nacht){
+  x.fillStyle = f; x.fillRect(hx, top, b, 392 - top); x.beginPath(); x.moveTo(hx, top + 1);
+  if (i % 2) { const n = 4; for (let k = 0; k < n; k++) { x.lineTo(hx + k * b / 2 / n, top - k * 11 - 11); x.lineTo(hx + (k + 1) * b / 2 / n, top - k * 11 - 11); } for (let k = n - 1; k >= 0; k--) { x.lineTo(hx + b - (k + 1) * b / 2 / n, top - k * 11 - 11); x.lineTo(hx + b - k * b / 2 / n, top - k * 11 - 11); } } else x.lineTo(hx + b / 2, top - 46);
+  x.lineTo(hx + b, top + 1); x.closePath(); x.fill(); if (!(i % 2)) { x.strokeStyle = dach; x.lineWidth = 6; x.lineJoin = 'round'; x.beginPath(); x.moveTo(hx + 1, top); x.lineTo(hx + b / 2, top - 46); x.lineTo(hx + b - 1, top); x.stroke(); }
+  x.fillStyle = 'rgba(60,30,10,.12)'; x.fillRect(hx + b - 6, top, 6, 392 - top);
+  for (let r = 0; r < 4; r++) for (let q = 0; q < 3; q++) { const px = hx + 9 + q * (b - 18) / 3, py = top + 12 + r * 34; rr(px, py, (b - 18) / 3 - 6, 23, 2); x.fillStyle = '#FFFDF6'; x.fill(); x.fillStyle = nacht ? ((r * 3 + q + i) % 3 ? '#FFD66A' : '#4A4A6A') : '#6F93B0'; x.fillRect(px + 2, py + 2, (b - 18) / 3 - 10, 19); }
+}
+// ── Altstadt: Giebelhäuser, Laternen, Tische vor den Läden ──
+function lauf_altstadtWand(teil){
+  x.fillStyle = linear(0, 0, 0, 300, [[0, '#7DB9E8'], [1, '#FBE9CB']]); x.fillRect(0, 0, W, 396); lw_wolke(teil ? 90 : 250, 40, .7);
+  const f = ['#C96F4A', '#E8C98E', '#B9563F', '#EFDDB8', '#9FB38A', '#D99A6C']; for (let k = 0; k < 4; k++) lw_giebel(k * 90, 90, 120 + ((k * 5 + teil * 3) % 4) * 13, f[(k + teil * 3) % 6], '#6E3B2A', k + teil);
+  for (let k = 0; k < 2; k++) { const px = 12 + k * 180, t = LAUF_TUCH[['strasse', 'altstadt'][(k + teil) % 2]][0]; x.fillStyle = '#4A2E1C'; x.fillRect(px, 286, 150, 106); x.fillStyle = linear(0, 290, 0, 380, [[0, '#FFE9B0'], [1, '#E0A95A']]); x.fillRect(px + 8, 294, 84, 78); x.fillStyle = '#7A4A28'; x.fillRect(px + 102, 296, 38, 96); brot(k ? 'brezel' : 'laib', px + 50, 350, 44, 28, { schatten: false }); for (let i = 0; i < 10; i++) { x.fillStyle = i % 2 ? '#FFFDF6' : t; x.fillRect(px - 5 + i * 16, 270, 16, 18); x.beginPath(); x.arc(px + 3 + i * 16, 288, 8, 0, Math.PI); x.fill(); } }
+  x.fillStyle = 'rgba(40,20,5,.25)'; x.fillRect(0, 390, W, 6);
+}
+function lauf_altstadtMitte(){ for (const px of [90, 270]) { x.fillStyle = '#2F3A36'; x.fillRect(px - 2.5, 214, 5, 178); rr(px - 8, 380, 16, 12, 3); x.fill(); x.fillStyle = radial(px, 200, 0, 46, [[0, 'rgba(255,236,170,.6)'], [1, 'rgba(255,236,170,0)']]); x.fillRect(px - 46, 154, 92, 92); x.fillStyle = '#FFF0C0'; x.beginPath(); x.moveTo(px - 7, 214); x.lineTo(px - 11, 188); x.lineTo(px + 11, 188); x.lineTo(px + 7, 214); x.fill(); x.fillStyle = '#2F3A36'; x.beginPath(); x.moveTo(px - 14, 189); x.lineTo(px, 176); x.lineTo(px + 14, 189); x.fill(); } }
+// ── Rheinufer: Fluss, Brücke, Fernsehturm, Schiff, Geländer ──
+function lauf_rheinWand(teil){
+  x.fillStyle = linear(0, 0, 0, 260, [[0, '#6FA9D6'], [1, '#DCEAF0']]); x.fillRect(0, 0, W, 396); lw_wolke(70, 52, .9, 'rgba(235,240,246,.9)'); lw_wolke(260, 88, .7, 'rgba(228,235,243,.9)');
+  x.fillStyle = '#9DB7A2'; x.beginPath(); x.moveTo(0, 236); for (let px = 0; px <= W; px += 12) x.lineTo(px, 222 + Math.sin(px / W * Math.PI * 4) * 5); x.lineTo(W, 250); x.lineTo(0, 250); x.fill();
+  if (!teil) { x.fillStyle = '#C9D0D6'; x.fillRect(76, 84, 9, 154); rr(60, 96, 41, 13, 6); x.fill(); rr(66, 108, 29, 9, 4); x.fillStyle = '#5E7280'; x.fill(); x.strokeStyle = '#D0453A'; x.lineWidth = 2; x.beginPath(); x.moveTo(80.5, 84); x.lineTo(80.5, 50); x.stroke(); for (const [a, b, h] of [[130, 26, 54], [160, 20, 78], [184, 34, 42], [250, 30, 60], [286, 24, 48]]) { x.fillStyle = '#B4C3CC'; x.fillRect(a, 238 - h, b, h); x.fillStyle = 'rgba(255,255,255,.4)'; for (let r = 0; r * 9 < h - 8; r++) x.fillRect(a + 3, 242 - h + r * 9, b - 6, 3); } }
+  else { x.fillStyle = '#8C98A2'; x.fillRect(0, 206, W, 8); x.fillRect(176, 92, 9, 160); x.strokeStyle = 'rgba(90,105,118,.8)'; x.lineWidth = 1.6; for (const d of [40, 80, 120, 160]) { x.beginPath(); x.moveTo(180, 96 + d * .12); x.lineTo(180 - d, 207); x.moveTo(180, 96 + d * .12); x.lineTo(180 + d, 207); x.stroke(); } }
+  x.fillStyle = linear(0, 246, 0, 350, [[0, '#8FB8CC'], [1, '#4E87A6']]); x.fillRect(0, 246, W, 110); x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = 1.6; x.lineCap = 'round'; for (let i = 0; i < 34; i++) { const px = 10 + zufallFest(i + teil * 40) * 320, py = 254 + zufallFest(i + 90) * 92; x.beginPath(); x.moveTo(px, py); x.lineTo(px + 10 + zufallFest(i + 7) * 16, py); x.stroke(); }
+  const sx = teil ? 60 : 190; x.fillStyle = '#7A2E22'; x.beginPath(); x.moveTo(sx - 4, 276); x.lineTo(sx + 134, 276); x.lineTo(sx + 122, 296); x.lineTo(sx + 8, 296); x.fill(); x.fillStyle = '#FFFDF6'; rr(sx + 92, 256, 28, 21, 3); x.fill(); x.fillStyle = '#4E7E9A'; x.fillRect(sx + 97, 261, 18, 7); for (let k = 0; k < 4; k++) { x.fillStyle = ['#E0A526', '#3E6FB5', '#D0453A', '#3F8F4E'][k]; x.fillRect(sx + 8 + k * 20, 264, 18, 13); }
+  x.fillStyle = '#C9BBA4'; x.fillRect(0, 352, W, 44); x.fillStyle = '#EFE6D4'; x.fillRect(0, 318, W, 6); for (let k = 0; k < 24; k++) x.fillRect(k * 15 + 4, 322, 3, 32);
+}
+function lauf_rheinMitte(){ for (const px of [60, 240]) { x.fillStyle = linear(px, 0, px + 10, 0, [[0, '#7A5A3C'], [1, '#54381F']]); x.fillRect(px, 250, 11, 142); for (const [a, b, r] of [[0, 0, 40], [-28, 18, 27], [30, 16, 29], [4, -28, 28]]) { x.fillStyle = b < 0 ? '#8DC26A' : '#6BA653'; x.beginPath(); x.arc(px + 5 + a, 226 + b, r, 0, 7); x.fill(); } } }
+// ── Weihnachtsmarkt ──
+function lauf_weihnachtWand(teil){
+  x.fillStyle = linear(0, 0, 0, 330, [[0, '#17244E'], [1, '#5A5B94']]); x.fillRect(0, 0, W, 396); x.fillStyle = '#FFFFFF'; for (let i = 0; i < 46; i++) { x.globalAlpha = .4 + zufallFest(i) * .6; x.fillRect(zufallFest(i + 3 + teil * 50) * W, zufallFest(i + 70) * 150, 1.8, 1.8); } x.globalAlpha = 1;
+  const f = ['#8E5648', '#A98A6A', '#7C4A40', '#9A8468']; for (let k = 0; k < 4; k++) { const top = 150 + (k * 7 + teil * 5) % 3 * 12; lw_giebel(k * 90, 90, top, f[(k + teil) % 4], '#F4F7FC', k * 2, true); }
+  for (const [px, t] of [[8, '#B8322A'], [188, '#2F7A3A']]) { x.fillStyle = '#4A2A16'; x.fillRect(px + 8, 262, 148, 130); x.fillStyle = radial(px + 82, 300, 4, 84, [[0, '#FFE9A8'], [1, '#C8762E']]); x.fillRect(px + 16, 272, 132, 62); holz(px + 4, 334, 156, 56, 3, '#A8703F', '#64401F'); for (let k = 0; k < 4; k++) brot(['stuten', 'brezel', 'laib', 'broetchen'][(k + teil) % 4], px + 34 + k * 32, 324, 30, 20, { schatten: false }); x.fillStyle = t; x.beginPath(); x.moveTo(px - 4, 266); x.lineTo(px + 20, 224); x.lineTo(px + 144, 224); x.lineTo(px + 168, 266); x.fill(); x.fillStyle = '#FFFFFF'; x.beginPath(); x.moveTo(px + 12, 238); x.quadraticCurveTo(px + 82, 230, px + 152, 238); x.lineTo(px + 144, 220); x.lineTo(px + 20, 220); x.fill(); for (let k = 0; k < 11; k++) { x.fillStyle = ['#FFD84A', '#FF7A5E', '#8CE07A'][k % 3]; x.beginPath(); x.arc(px + 2 + k * 16, 269 + (k % 2) * 3, 3.6, 0, 7); x.fill(); } }
+  x.fillStyle = 'rgba(20,20,50,.25)'; x.fillRect(0, 390, W, 6);
+}
+function lauf_weihnachtMitte(){ const y = (px) => 90 - Math.cos(px / W * Math.PI * 4) * 12; x.strokeStyle = '#2A2A40'; x.lineWidth = 1.5; x.beginPath(); for (let px = 0; px <= W; px += 6) x.lineTo(px, y(px)); x.stroke(); for (let k = 0; k < 15; k++) { const px = k * 24 + 12; x.fillStyle = radial(px, y(px) + 5, 0, 15, [[0, 'rgba(255,226,130,.75)'], [1, 'rgba(255,210,90,0)']]); x.fillRect(px - 15, y(px) - 10, 30, 30); x.fillStyle = '#FFF3C0'; x.beginPath(); x.arc(px, y(px) + 5, 3.4, 0, 7); x.fill(); } lauf_tanne(180, 392, 1); }
+function lauf_tanne(px, by, s){ x.save(); x.translate(px, by); x.scale(s, s); x.fillStyle = '#5A3A1E'; x.fillRect(-6, -22, 12, 22); for (let k = 0; k < 4; k++) { const b = 62 - k * 13, u = -18 - k * 36; x.fillStyle = k % 2 ? '#2F7448' : '#28653E'; x.beginPath(); x.moveTo(-b, u); x.quadraticCurveTo(0, u + 11, b, u); x.lineTo(0, u - 58); x.fill(); for (let i = 0; i < 4; i++) { x.fillStyle = ['#FFD84A', '#E8534F', '#8CC8F0'][(i + k) % 3]; x.beginPath(); x.arc(-b * .7 + i * b * .46, u - 3 - (i % 2) * 8, 4, 0, 7); x.fill(); } } x.translate(0, -186); x.fillStyle = '#FFD84A'; x.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 5 : 12, a = i * Math.PI / 5 - Math.PI / 2; x.lineTo(Math.cos(a) * r, Math.sin(a) * r); } x.fill(); x.restore(); }
+function lauf_schneeBoden(){ x.fillStyle = linear(0, 392, 0, H, [[0, '#FFFFFF'], [.3, '#E2EAF8'], [1, '#B4C3E0']]); x.fillRect(0, 392, W, H - 392); for (let i = 0; i < 30; i++) { x.fillStyle = i % 2 ? 'rgba(255,255,255,.8)' : 'rgba(140,160,205,.25)'; x.beginPath(); x.ellipse(20 + zufallFest(i) * 320, 400 + zufallFest(i + 9) * 76, 8 + zufallFest(i + 5) * 10, 2.4, 0, 0, 7); x.fill(); } }
+// ── Traumwelt: Nachthimmel, schwebende Brote, Wolkenboden ──
+function lauf_traumWand(teil){
+  x.fillStyle = linear(0, 0, 0, 392, [[0, '#2B1F6A'], [.5, '#7A4FB0'], [1, '#F3A6C4']]); x.fillRect(0, 0, W, 396); x.fillStyle = '#FFF6D8'; for (let i = 0; i < 60; i++) { x.globalAlpha = .35 + zufallFest(i) * .65; x.beginPath(); x.arc(zufallFest(i + teil * 70) * W, zufallFest(i + 33) * 250, .8 + zufallFest(i + 8) * 1.4, 0, 7); x.fill(); } x.globalAlpha = 1;
+  if (!teil) { x.fillStyle = radial(250, 84, 20, 90, [[0, 'rgba(255,240,190,.6)'], [1, 'rgba(255,240,190,0)']]); x.fillRect(160, 0, 180, 180); brot('laib', 250, 84, 84, 70, { schatten: false }); } else { x.strokeStyle = 'rgba(255,255,255,.3)'; x.lineWidth = 7; for (let k = 0; k < 5; k++) { x.strokeStyle = ['#F58A7A', '#FFC86A', '#FFF08A', '#9CE0A0', '#8CC0F4'][k]; x.globalAlpha = .55; x.beginPath(); x.arc(180, 262, 130 - k * 8, Math.PI, 0); x.stroke(); } x.globalAlpha = 1; }
+  for (const [a, px, py, w, h, r] of teil ? [['baguette', 60, 90, 84, 18, -.4], ['brezel', 300, 70, 52, 40, .2], ['broetchen', 180, 190, 40, 26, 0]] : [['stuten', 80, 60, 60, 34, .25], ['brezel', 110, 170, 56, 42, -.2], ['krusti', 310, 200, 54, 30, .15]]) { lw_wolke(px - 10, py + h * .6 + 8, .62, 'rgba(255,240,250,.75)'); brot(a, px, py, w, h, { rot: r, schatten: false }); }
+  for (let k = 0; k < 6; k++) lw_wolke(30 + k * 62, 356 + (k % 2) * 14, 1.05, k % 2 ? 'rgba(255,225,240,.9)' : 'rgba(240,214,246,.9)');
+}
+function lauf_traumMitte(){ for (const [px, py] of [[60, 130], [170, 80], [290, 140]]) { x.strokeStyle = 'rgba(255,255,255,.45)'; x.lineWidth = 1.2; x.beginPath(); x.moveTo(px, 0); x.lineTo(px, py - 12); x.stroke(); x.fillStyle = '#FFE27A'; x.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 6 : 14, a = i * Math.PI / 5 - Math.PI / 2; x.lineTo(px + Math.cos(a) * r, py + Math.sin(a) * r); } x.fill(); } }
+function lauf_wolkenBoden(){ x.fillStyle = linear(0, 392, 0, H, [[0, '#FFF2FA'], [.4, '#E9CDEF'], [1, '#A98AD0']]); x.fillRect(0, 398, W, H - 398); for (let k = 0; k < 13; k++) { x.fillStyle = k % 2 ? '#FFFFFF' : '#FCEAF7'; x.beginPath(); x.arc(k * 30, 410, 18, 0, 7); x.fill(); } for (let k = 0; k < 10; k++) { x.fillStyle = 'rgba(255,255,255,.35)'; x.beginPath(); x.ellipse(18 + k * 36, 440 + (k % 3) * 12, 20, 5, 0, 0, 7); x.fill(); } }
+const LAUF_NEU_BILD = { altstadt: [lauf_altstadtWand, lauf_altstadtMitte, () => lauf_marktBoden()], rhein: [lauf_rheinWand, lauf_rheinMitte, () => lauf_marktBoden()], weihnacht: [lauf_weihnachtWand, lauf_weihnachtMitte, lauf_schneeBoden], traum: [lauf_traumWand, lauf_traumMitte, lauf_wolkenBoden] };
+
+// ── Neue Hindernisse ──
+function lauf_schneeball(px, by, w, h){ bodenSchatten(px + w / 2, by, w * .5, 4, .25); x.fillStyle = radial(px + w * .36, by - h * .7, 2, w * .8, [[0, '#FFFFFF'], [1, '#B7C8E8']]); x.beginPath(); x.arc(px + w / 2, by - h / 2, h / 2, 0, 7); x.fill(); }
+function lauf_geschenk(px, by, w, h, nr = 0){ bodenSchatten(px + w / 2, by, w * .55, 4, .28); const f = [['#D0453A', '#8E241C'], ['#3F8F4E', '#245E30'], ['#8A6AD0', '#543A94']][nr % 3]; rr(px, by - h * .84, w, h * .84, 4); x.fillStyle = linear(px, 0, px + w, 0, [[0, f[0]], [1, f[1]]]); x.fill(); x.fillStyle = '#FFD84A'; x.fillRect(px + w / 2 - 5, by - h * .84, 10, h * .84); x.fillRect(px, by - h * .5, w, 7); x.strokeStyle = '#FFD84A'; x.lineWidth = 5; for (const s of [-1, 1]) { x.beginPath(); x.ellipse(px + w / 2 + s * 9, by - h * .9, 8, 5, s * -.4, 0, 7); x.stroke(); } }
+function lauf_schneemann(px, by, w, h){ const m = px + w / 2; bodenSchatten(m, by, w * .5, 4, .28); for (const [y, r] of [[.24, .27], [.58, .2], [.84, .14]]) { x.fillStyle = radial(m - 5, by - h * y - 5, 2, h * r * 1.3, [[0, '#FFFFFF'], [1, '#BDCCE8']]); x.beginPath(); x.arc(m, by - h * y, h * r, 0, 7); x.fill(); } x.fillStyle = '#2B170A'; for (const s of [-1, 1]) { x.beginPath(); x.arc(m + s * 4, by - h * .87, 1.8, 0, 7); x.fill(); } x.fillStyle = '#F08A2E'; x.beginPath(); x.moveTo(m, by - h * .84); x.lineTo(m - 13, by - h * .81); x.lineTo(m, by - h * .8); x.fill(); x.fillStyle = '#C2362B'; rr(m - 13, by - h * .74, 26, 6, 3); x.fill(); x.fillStyle = '#33323A'; x.fillRect(m - 12, by - h * .97, 24, 4); }
+function lauf_wecker(px, by, w, h, t){ const m = px + w / 2, r = Math.min(w, h) * .42; bodenSchatten(m, by, w * .5, 4, .3); x.save(); x.translate(m, by - r - 6); x.rotate(Math.sin(t * 30) * .04); x.fillStyle = '#C98A00'; for (const s of [-1, 1]) { x.beginPath(); x.arc(s * r * .6, -r * .92, r * .34, 0, 7); x.fill(); x.fillRect(s * r * .6 - 2.5, r * .7, 5, 11); } x.fillStyle = radial(-5, -6, 2, r * 1.3, [[0, '#FF9ABB'], [1, '#B83A78']]); x.beginPath(); x.arc(0, 0, r, 0, 7); x.fill(); x.fillStyle = '#FFFDF6'; x.beginPath(); x.arc(0, 0, r * .74, 0, 7); x.fill(); x.strokeStyle = '#2B170A'; x.lineWidth = 2.6; x.lineCap = 'round'; x.beginPath(); x.moveTo(0, -r * .5); x.lineTo(0, 0); x.lineTo(r * .36, r * .1); x.stroke(); x.restore(); }
+function lauf_riesenbrezel(px, by, w, h){ bodenSchatten(px + w / 2, by, w * .5, 4, .3); brot('brezel', px + w / 2, by - h / 2, w * 1.08, h, { schatten: false }); }
+/** Statt eines Schildes: Schwarm Möwen am Rhein, Sternenwolke im Traum */
+function lauf_moewen(px, unten, w, h, t){ for (let k = 0; k < 4; k++) { const mx = px + w * (.3 + (k % 2) * .4), my = unten - 14 - k * (h - 26) / 3, f = Math.sin(t * 11 + k) * 10; x.fillStyle = '#FFFFFF'; x.beginPath(); x.ellipse(mx, my, 14, 7, 0, 0, 7); x.fill(); x.beginPath(); x.arc(mx - 13, my - 3, 5.4, 0, 7); x.fill(); x.fillStyle = '#F0A020'; x.beginPath(); x.moveTo(mx - 18, my - 4); x.lineTo(mx - 26, my - 1); x.lineTo(mx - 18, my); x.fill(); x.fillStyle = '#2B170A'; x.beginPath(); x.arc(mx - 15, my - 4.4, 1.2, 0, 7); x.fill(); x.strokeStyle = '#AEBCC8'; x.lineWidth = 5; x.lineCap = x.lineJoin = 'round'; x.beginPath(); x.moveTo(mx - 2, my - 2); x.quadraticCurveTo(mx + 6, my - 14 - f, mx + 22, my - 12 - f); x.stroke(); } }
+/** Krümeldieb: freche Maus, läuft voraus und rollt Brote zurück */
+function lauf_diebBild(d, t){
+  const px = d.x, l = t * 13, by = LAUF_BODEN - Math.abs(Math.sin(l)) * 5; bodenSchatten(px, LAUF_BODEN, 24, 5, .32); x.save(); x.translate(px, by); x.lineCap = 'round';
+  x.strokeStyle = '#D98F8A'; x.lineWidth = 3.4; x.beginPath(); x.moveTo(20, -14); x.quadraticCurveTo(40, -8 + Math.sin(l) * 5, 46, -26); x.stroke();
+  x.strokeStyle = '#4E4642'; x.lineWidth = 6; for (const [a, s] of [[-8, 1], [10, -1]]) { x.beginPath(); x.moveTo(a, -10); x.lineTo(a + Math.sin(l) * 9 * s, -1); x.stroke(); }
+  x.fillStyle = linear(0, -40, 0, -4, [[0, '#8C827C'], [1, '#5C534F']]); x.beginPath(); x.ellipse(4, -20, 22, 15, 0, 0, 7); x.fill(); x.beginPath(); x.ellipse(-18, -30, 15, 12.5, -.15, 0, 7); x.fill(); x.beginPath(); x.moveTo(-26, -38); x.quadraticCurveTo(-42, -27, -40, -24); x.quadraticCurveTo(-30, -19, -20, -20); x.fill();
+  x.fillStyle = '#6E6460'; x.beginPath(); x.arc(-11, -43, 8.6, 0, 7); x.fill(); x.fillStyle = '#F0A9A6'; x.beginPath(); x.arc(-11, -43, 5.4, 0, 7); x.fill(); x.fillStyle = '#E8736E'; x.beginPath(); x.arc(-40, -26, 2.9, 0, 7); x.fill();
+  x.fillStyle = '#1C120C'; rr(-33, -37, 19, 9, 4); x.fill(); x.fillStyle = '#FFFFFF'; x.beginPath(); x.arc(-26, -32.6, 3, 0, 7); x.fill(); x.fillStyle = '#1C120C'; x.beginPath(); x.arc(-27, -32.6, 1.5, 0, 7); x.fill();
+  brot('broetchen', 8, -42, 27, 18, { schatten: false }); x.restore();
+}
+
+// ── Wetter (kleine Tropfen, Flocken, Blätter; nie so dicht, dass man die Bahn nicht sieht) ──
+const LAUF_WETTER = { rhein: 'regen', weihnacht: 'schnee', altstadt: 'blaetter', traum: 'sterne' };
+function lauf_wetterMalen(S, t){
+  const weg = (S.weg || 0) + (S.rollen || 0), oi = lauf_ortIndex(weg), art = LAUF_WETTER[LAUF_ORTE[oi % LAUF_ORTE.length]]; if (!art) return;
+  const a = klemm(Math.min(weg - lauf_grenze(oi), lauf_grenze(oi + 1) - weg) / 500, 0, 1); if (a <= 0) return;
+  x.save(); x.lineCap = 'round'; const n = ohneBewegung ? 8 : art === 'regen' ? 34 : 24;
+  for (let i = 0; i < n; i++) {
+    const u = zufallFest(i + 11), v = zufallFest(i + 77), tp = art === 'regen' ? 620 + u * 200 : art === 'schnee' ? 50 + u * 40 : art === 'blaetter' ? 44 + u * 30 : 16 + u * 14, py = (v * 440 + t * tp) % 440, px = (((u * 520 + Math.sin(t * 1.3 + i) * (art === 'regen' ? 0 : 16) - t * (art === 'regen' ? 170 : 60 + v * 40)) % 400) + 400) % 400 - 20;
+    x.globalAlpha = a * (art === 'regen' ? .38 : .75);
+    if (art === 'regen') { x.strokeStyle = '#E4F1FA'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(px, py); x.lineTo(px - 4, py + 15); x.stroke(); }
+    else if (art === 'schnee') { x.fillStyle = '#FFFFFF'; x.beginPath(); x.arc(px, py, 1.4 + u * 2, 0, 7); x.fill(); }
+    else if (art === 'blaetter') { if (i > 11) break; x.save(); x.translate(px, py); x.rotate(t * 2 + i); x.fillStyle = ['#E08A2E', '#D0453A', '#E8B52E'][i % 3]; x.beginPath(); x.ellipse(0, 0, 5.4, 2.6, 0, 0, 7); x.fill(); x.restore(); }
+    else { x.fillStyle = '#FFF0A8'; x.globalAlpha = a * (.3 + .5 * Math.abs(Math.sin(t * 2 + i))); x.beginPath(); x.arc(px, py * .8, 1.6 + u * 1.6, 0, 7); x.fill(); }
+  }
+  x.restore();
+}
+
 // ═══ Teigi-Lauf: Teigi rennt durch Backstube, Verkaufsraum und vor die Filiale und springt über Hindernisse ═══
 const LAUF_BODEN = 420;      // Fußlinie von Teigi und den Hindernissen
 const LAUF_TX = 88;          // Teigis feste x-Position
@@ -1088,8 +1179,9 @@ const LAUF_GR = 74;          // Teigis Größe
 const LAUF_EBENEN = { orte: null, breite: 0, hoehe: 0 };
 
 // ── Orte: Backstube, Verkaufsraum, vor der Filiale (wechseln nach Strecke) ──
-const LAUF_ORTE = ['backstube', 'laden', 'strasse', 'markt', 'lager'];
-const LAUF_ORT_NAME = { backstube: 'Backstube', laden: 'Verkaufsraum', strasse: 'Vor der Filiale', markt: 'Wochenmarkt', lager: 'Mehllager' };
+// Wochenmarkt und Weihnachtsmarkt wechseln sich nach der Jahreszeit ab (Version 309)
+const LAUF_ORTE = ['backstube', 'laden', 'strasse', lauf_istAdvent() ? 'weihnacht' : 'markt', 'altstadt', 'lager', 'rhein', 'traum'];
+const LAUF_ORT_NAME = { backstube: 'Backstube', laden: 'Verkaufsraum', strasse: 'Vor der Filiale', markt: 'Wochenmarkt', lager: 'Mehllager', altstadt: 'Altstadt', rhein: 'Am Rhein', weihnacht: 'Weihnachtsmarkt', traum: 'Traumwelt' };
 /** Grenze i (ab 1) in px Strecke: 250 m, 550 m, dann alle 300 m */
 const lauf_grenze = (i) => (i <= 0 ? 0 : (250 + (i - 1) * 300) * 32);
 function lauf_ortIndex(weg){ const m = weg / 32; return m < 250 ? 0 : 1 + Math.floor((m - 250) / 300); }
@@ -1399,6 +1491,7 @@ function lauf_backen(){
     markt: { wand: [lauf_ebene(() => lauf_marktWand(0), 0, 396), lauf_ebene(() => lauf_marktWand(1), 0, 396)], mitte: lauf_ebene(lauf_marktMitte, 0, 392), boden: lauf_ebene(lauf_marktBoden, 392, H) },
     lager: { wand: [lauf_ebene(() => lauf_lagerWand(0), 0, 396), lauf_ebene(() => lauf_lagerWand(1), 0, 396)], mitte: lauf_ebene(lauf_lagerMitte, 0, 392), boden: lauf_ebene(lauf_lagerBoden, 392, H) },
   };
+  for (const [k, [w, m, b]] of Object.entries(LAUF_NEU_BILD)) if (LAUF_ORTE.includes(k)) e.orte[k] = { wand: [lauf_ebene(() => w(0), 0, 396), lauf_ebene(() => w(1), 0, 396)], mitte: lauf_ebene(m, 0, 392), boden: lauf_ebene(b, 392, H) };
   e.breite = c.width; e.hoehe = FELD_PX; GEBACKEN = true;
 }
 /** Hintergrund eines Ortes, beschnitten auf x0 bis x1 */
@@ -1406,14 +1499,14 @@ function lauf_ortMalen(ort, weg, x0, x1){
   if (x1 <= x0) return;
   const o = LAUF_EBENEN.orte[ort];
   x.save(); x.beginPath(); x.rect(x0, 0, x1 - x0, H); x.clip();
-  lauf_band(o.wand, weg * (ort === 'strasse' || ort === 'markt' ? .15 : .22));
+  lauf_band(o.wand, weg * (LAUF_DRAUSSEN.includes(ort) ? .15 : .22));
   lauf_band([o.mitte], weg * .5);
   lauf_band([o.boden], weg);
   x.restore();
 }
 /** Torbogen zwischen zwei Orten, mit Schild des neuen Ortes */
 function lauf_portal(px, ziel){
-  const farbe = ziel === 'laden' ? ['#B98450', '#6A4220'] : ziel === 'strasse' ? ['#3F6E54', '#24432F'] : ziel === 'markt' ? ['#C24A3C', '#7A2218'] : ziel === 'lager' ? ['#4F7FAE', '#28507A'] : ['#C2643A', '#7E3218'];
+  const farbe = ziel === 'laden' ? ['#B98450', '#6A4220'] : ziel === 'strasse' ? ['#3F6E54', '#24432F'] : ziel === 'markt' ? ['#C24A3C', '#7A2218'] : ziel === 'lager' ? ['#4F7FAE', '#28507A'] : ziel === 'altstadt' ? ['#A85A3E', '#6A2E1C'] : ziel === 'rhein' ? ['#3E9AB4', '#1F5C70'] : ziel === 'weihnacht' ? ['#3F8F4E', '#1F5A2C'] : ziel === 'traum' ? ['#A07AE0', '#5A3A9A'] : ['#C2643A', '#7E3218'];
   const pf = (bx) => { x.fillStyle = linear(bx, 0, bx + 22, 0, [[0, farbe[1]], [.4, farbe[0]], [1, farbe[1]]]); x.fillRect(bx, 176, 22, 216); x.fillStyle = 'rgba(255,255,255,.18)'; x.fillRect(bx + 4, 176, 2, 216); };
   bodenSchatten(px, 394, 80, 6, .35);
   pf(px - 66); pf(px + 44);
@@ -1729,8 +1822,12 @@ const LAUF_ARTEN = {
   strasse: { klein: 'pfuetze', mittel: 'kuebel', gross: 'rad', hoch: 'kisten' },
   markt: { klein: 'kuerbis', mittel: 'apfelkiste', gross: 'marktkarre', hoch: 'apfelstapel' },
   lager: { klein: 'eimer', mittel: 'sack', gross: 'sackkarre', hoch: 'stapel' },
+  altstadt: { klein: 'pfuetze', mittel: 'kuebel', gross: 'aufsteller', hoch: 'kisten' },
+  rhein: { klein: 'pfuetze', mittel: 'brotkiste', gross: 'rad', hoch: 'kisten' },
+  weihnacht: { klein: 'schneeball', mittel: 'geschenk', gross: 'schneemann', hoch: 'geschenkstapel' },
+  traum: { klein: 'riesenbrezel', mittel: 'geschenk', gross: 'wecker', hoch: 'geschenkstapel' },
 };
-const LAUF_MASSE = { korb: [58, 40], sack: [46, 52], wagen: [74, 72], stapel: [48, 88], kundenkorb: [54, 38], brotkiste: [56, 50], aufsteller: [52, 72], kistenstapel: [52, 88], pfuetze: [72, 14], kuebel: [48, 56], rad: [80, 60], kisten: [50, 88], kuerbis: [48, 40], apfelkiste: [56, 50], marktkarre: [76, 66], apfelstapel: [52, 88], eimer: [42, 42], sackkarre: [68, 72], rollbrot: [46, 44], haenger: [74, 114] };
+const LAUF_MASSE = { schneeball: [44, 40], geschenk: [52, 52], schneemann: [54, 74], geschenkstapel: [50, 88], riesenbrezel: [56, 40], wecker: [60, 68], korb: [58, 40], sack: [46, 52], wagen: [74, 72], stapel: [48, 88], kundenkorb: [54, 38], brotkiste: [56, 50], aufsteller: [52, 72], kistenstapel: [52, 88], pfuetze: [72, 14], kuebel: [48, 56], rad: [80, 60], kisten: [50, 88], kuerbis: [48, 40], apfelkiste: [56, 50], marktkarre: [76, 66], apfelstapel: [52, 88], eimer: [42, 42], sackkarre: [68, 72], rollbrot: [46, 44], haenger: [74, 114] };
 const LAUF_LUECKE = 38;      // Höhe der Lücke unter hängenden Hindernissen
 const LAUF_REGAL = 92;       // Höhe der Regale
 const LAUF_SERIE = [12, 30]; // ab so vielen Körnern hintereinander ×2 und ×3
@@ -1745,6 +1842,7 @@ const LAUF_AUFTRAEGE = [
   { stat: 'rollt', n: 2, text: 'Weich 2 rollenden Sachen aus', ab: 36 },
   { stat: 'sprung', n: 10, text: 'Spring über 10 Hindernisse', ab: 0 },
   { stat: 'rausch', n: 1, text: 'Schaffe einen Teigi-Rausch', ab: 15 },
+  { stat: 'dieb', n: 1, text: 'Vertreibe den Krümeldieb', ab: 40 },
 ];
 const lauf_statPlus = (n, v) => { if (typeof statPlus === 'function') statPlus(n, v); };
 const lauf_statMax = (n, v) => { if (typeof statMax === 'function') statMax(n, v); };
@@ -1770,9 +1868,10 @@ function lauf_hindernis(h, t){
     case 'stapel': lauf_sack(h.x - 2, b, h.w + 4, h.h * .52, h.wackel); return lauf_sack(h.x + 3, b - h.h * .5, h.w - 6, h.h * .5, h.wackel);
     case 'kistenstapel': lauf_brotkiste(h.x, b, h.w, h.h * .5); return lauf_brotkiste(h.x + 2, b - h.h * .5, h.w - 4, h.h * .44);
     case 'apfelstapel': lauf_apfelkiste(h.x, b, h.w, h.h * .54); return lauf_apfelkiste(h.x + 2, b - h.h * .46, h.w - 4, h.h * .54);
+    case 'geschenkstapel': lauf_geschenk(h.x, b, h.w, h.h * .55); return lauf_geschenk(h.x + 5, b - h.h * .46, h.w - 10, h.h * .54, 1);
     case 'pfuetze': return lauf_pfuetze(h.x, b, h.w, t);
     case 'rollbrot': return lauf_rollbrot(h.x, b, h.w, h.h, h.dreh || 0);
-    default: return ({ wagen: lauf_wagen, korb: lauf_korb, kundenkorb: lauf_kundenkorb, brotkiste: lauf_brotkiste, aufsteller: lauf_aufsteller, kuebel: lauf_kuebel, rad: lauf_fahrrad, kuerbis: lauf_kuerbis, apfelkiste: lauf_apfelkiste, marktkarre: lauf_marktkarre, eimer: lauf_eimer, sackkarre: lauf_sackkarre }[h.art] || lauf_kisten)(h.x, b, h.w, h.h);
+    default: return ({ schneeball: lauf_schneeball, geschenk: lauf_geschenk, schneemann: lauf_schneemann, wecker: lauf_wecker, riesenbrezel: lauf_riesenbrezel, wagen: lauf_wagen, korb: lauf_korb, kundenkorb: lauf_kundenkorb, brotkiste: lauf_brotkiste, aufsteller: lauf_aufsteller, kuebel: lauf_kuebel, rad: lauf_fahrrad, kuerbis: lauf_kuerbis, apfelkiste: lauf_apfelkiste, marktkarre: lauf_marktkarre, eimer: lauf_eimer, sackkarre: lauf_sackkarre }[h.art] || lauf_kisten)(h.x, b, h.w, h.h);
   }
 }
 
@@ -1787,6 +1886,7 @@ SPIELE.lauf = {
     this.naechstAb = 620; this.korbGruppe = 0; this.gruppen = {};
     this.k = 0; this.extra = 0; this.ofenIn = 22; this.brezelIn = 16; this.marke = 100; this.schutz = 0; this.tot = -1; this.trefferArt = '';
     this.gem = typeof rundeGemuetlich !== 'undefined' ? rundeGemuetlich : (typeof GEMUETLICH !== 'undefined' && GEMUETLICH);
+    this.meister = !this.gem && !!MEISTER; this.dieb = null; this.diebIn = zufall(42, 55); this.regenIn = 0; this.st2 = null;
     this.herz = this.gem ? 3 : 1; this.magnet = 0; this.schild = 0; this.extras = []; this.extraIn = zufall(12, 18); this.extraArt = Math.random() < .5 ? 'magnet' : 'schild'; this.flagge = null; this.verb = {}; this.doppel = 0; this.zeitlupe = 0; this.kartenIn = 0;
     // Version 297: Ducken, Regale, Körner-Serie, Rausch, Aufträge
     this.duck = 0; this.duckHalten = false; this.duckTaste = false; this.gehalten = false; this.luft = 0; this.anfang = null; this.stand = 0;
@@ -1798,6 +1898,7 @@ SPIELE.lauf = {
   },
   meter(){ return Math.floor(this.weg / 32); },
   punkte(){ return this.meter() + this.k * 5 + this.extra; },
+  meisterText: 'Viel schneller, ohne Schutzschild. Eigener Meister-Rekord.',
   aktuellePunkte(){ return this.punkte(); },
   medaillen: [250, 1200, 4000],
   springen(){
@@ -1850,6 +1951,12 @@ SPIELE.lauf = {
       this.koernerReihe(px - 18, 5, 18);
       this.naechstAb = this.weg + (px + m[0] - sx) + zufall(300, 430) * weit + this.tempo * .35; return;
     }
+    // Goldweg (Version 309): zwei Regale mit Lücke, oben doppelt so viele Körner und eine goldene Brezel, unten wird es eng
+    if (t > 45 && w1 < .26 && bNach - p > 1250) {
+      const l1 = Math.round(klemm(this.tempo * .8, 300, 440)), lue = Math.round(this.tempo * .32), a = LAUF_ARTEN[ort].klein, m = LAUF_MASSE[a], px = sx + 60;
+      for (const q of [px, px + l1 + lue]) { this.regale.push({ x: q, w: l1, h: LAUF_REGAL, ort, gold: true }); this.koernerReihe(q + 40, Math.floor((l1 - 60) / 18), LAUF_REGAL + 30, true, 18); this.hind.push({ art: a, x: q + l1 * .5, w: m[0], h: m[1], wackel: 0 }); }
+      this.brezeln.push({ x: px + l1 * 2 + lue - 30, y: LAUF_BODEN - LAUF_REGAL - 44 }); this.naechstAb = this.weg + 60 + l1 * 2 + lue + zufall(300, 400) * weit + this.tempo * .35; return;
+    }
     // Regal: oben laufen (viele Körner) oder unten zwischen den Beinen
     const lang = Math.round(klemm(this.tempo * 1.25, 380, 700));
     if (t > 24 && w1 < .34 && bNach - p > lang + 420) {
@@ -1862,7 +1969,7 @@ SPIELE.lauf = {
     }
     // Rollender Laib oder fahrender Wagen: kommt Teigi entgegen
     if (t > 32 && w1 < .48) {
-      const a = Math.random() < .6 || ort === 'strasse' || ort === 'markt' ? 'rollbrot' : 'wagen', m = LAUF_MASSE[a], px = sx + 90;
+      const a = Math.random() < .6 || LAUF_DRAUSSEN.includes(ort) ? 'rollbrot' : 'wagen', m = LAUF_MASSE[a], px = sx + 90;
       this.hind.push({ art: a, x: px, w: m[0], h: m[1], wackel: 0, rollt: a === 'wagen' ? .16 : .24, neu: 1 });
       this.naechstAb = this.weg + 90 + m[0] + zufall(260, 400) * weit + this.tempo * .3; return;
     }
@@ -1909,9 +2016,9 @@ SPIELE.lauf = {
     }
     this.zeit += dt;
     // Version 283: wird immer schneller (vorher ab 55 s gleich schnell), höchstens 760
-    this.tempo = this.gem ? 180 + Math.min(30, this.zeit * .5) : Math.min(760, 215 + (Math.min(230, this.zeit * 4.2) + Math.max(0, this.zeit - 55) * 2.4) * (1 - .15 * ((this.verb && this.verb.ruhig) || 0))) * (this.zeitlupe > 0 && this.rausch <= 0 ? .65 : 1);
+    this.tempo = this.gem ? 180 + Math.min(30, this.zeit * .5) : Math.min(this.meister ? 860 : 760, (this.meister ? 300 : 215) + (Math.min(230, this.zeit * 4.2) + Math.max(0, this.zeit - 55) * 2.4) * (1 - .15 * ((this.verb && this.verb.ruhig) || 0))) * (this.zeitlupe > 0 && this.rausch <= 0 ? .65 : 1);
     if (this.rausch > 0) this.tempo = Math.min(Math.max(900, this.tempo), this.tempo * 1.45);
-    if (!this.gem && this.zeit >= (this.schnellerBei || 60)) { this.schnellerBei = (this.schnellerBei || 60) + 30; if (this.tempo < 760) { schwebText('Schneller!', 200, 150, '#C0392B', 24); brumm(25); } }
+    if (!this.gem && this.zeit >= (this.schnellerBei || 60)) { this.schnellerBei = (this.schnellerBei || 60) + 30; if (this.tempo < (this.meister ? 860 : 760)) { schwebText('Schneller!', 200, 150, '#C0392B', 24); brumm(25); } }
     const v = this.tempo * dt; this.weg += v;
     this.schutz = Math.max(0, this.schutz - dt);
 
@@ -1961,7 +2068,7 @@ SPIELE.lauf = {
 
     // Neuer Ort: kurz einblenden
     const oiJetzt = lauf_ortIndex(this.weg);
-    if (oiJetzt !== this.ortIdx) { if (!this.gem && this.tot < 0 && this.meter() > 150) this.kartenIn = 1.8; this.ortIdx = oiJetzt; this.ortBanner = { name: LAUF_ORT_NAME[LAUF_ORTE[oiJetzt % LAUF_ORTE.length]], t: 0 }; teilchen(180, 118, { n: 16, form: 'stern', tempo: 150, groesse: [2, 4] }); brumm(20); }
+    if (oiJetzt !== this.ortIdx) { if (!this.gem && this.tot < 0 && this.meter() > 150) this.kartenIn = 1.8; this.ortIdx = oiJetzt; if (LAUF_ORTE[oiJetzt % LAUF_ORTE.length] === 'traum') this.regenIn = 5; this.ortBanner = { name: LAUF_ORT_NAME[LAUF_ORTE[oiJetzt % LAUF_ORTE.length]], t: 0 }; teilchen(180, 118, { n: 16, form: 'stern', tempo: 150, groesse: [2, 4] }); brumm(20); }
     if (this.ortBanner) { this.ortBanner.t += dt; if (this.ortBanner.t > 2.4) this.ortBanner = null; }
     lauf_statMax('meter', this.meter());
     // Goldkorn: schwebt langsam heran, auf und ab, nach ein paar Sekunden ist es weg
@@ -1978,11 +2085,12 @@ SPIELE.lauf = {
     }
 
     // Nachschub
-    if (this.weg >= this.naechstAb && !this.ofenSperre) this.erzeugen();
+    if (this.weg >= this.naechstAb && !this.ofenSperre && !this.dieb && this.regenIn <= 0) this.erzeugen();
+    this.diebTick(dt); this.regenTick(dt);
     if (this.rausch > 0) { this.rausch -= dt; this.schutz = Math.max(this.schutz, .05); if (this.rausch <= 0) { this.rausch = 0; this.schutz = 1.5; schwebText('Rausch vorbei', 190, 200, '#8A6A3A', 17); } }
     this.auftragTick(dt);
     this.ofenIn -= dt; this.brezelIn -= dt;
-    if (this.ofenIn <= 0 && !this.ofen) {
+    if (this.ofenIn <= 0 && !this.ofen && !this.gem && !this.dieb) {
       // Ofen erscheint in einer freien Lücke
       const frei = this.freiBis((h) => h.x + h.w < W - 60);
       const op = this.weg + W + 30 - LAUF_TX, oi = lauf_ortIndex(op);
@@ -2001,6 +2109,7 @@ SPIELE.lauf = {
     if (this.magnet > 0 || this.rausch > 0) for (const k of this.koerner) { const dx = k.x - LAUF_TX; if (dx < 230 && dx > -30) { const f = Math.min(1, dt * (dx < 120 ? 9 : 4)); k.x += (LAUF_TX - k.x) * f; k.y += (mitte - k.y) * f; } }
     // Extras: auftauchen, mitlaufen, einsammeln
     this.extraIn -= dt;
+    if (this.meister && this.extraArt === 'schild') this.extraArt = 'magnet';
     if (this.extraIn <= 0 && this.rausch <= 0 && this.magnet <= 0 && this.schild <= 0 && this.doppel <= 0 && this.zeitlupe <= 0 && !this.extras.length) {
       const frei = this.freiBis((h) => h.x + h.w < W - 40 || h.x > W + 160);
       if (frei) { this.extras.push({ art: this.extraArt, x: W + 40, y: LAUF_BODEN - 92 }); const reihe = ['magnet', 'schild', 'doppel', 'zeitlupe'].filter((a) => a !== this.extraArt); this.extraArt = reihe[ganz(0, reihe.length - 1)]; this.extraIn = zufall(22, 32) * (1 - .25 * (this.verb.glueck || 0)); }
@@ -2089,6 +2198,16 @@ SPIELE.lauf = {
     }
     this.hud();
   },
+  /** Zwischengegner: läuft voraus und rollt drei Brote zurück. Wer allen ausweicht, jagt ihm die Beute ab */
+  diebTick(dt){
+    const d = this.dieb; if (!d) { if (this.rausch <= 0) this.diebIn -= dt; if (this.diebIn <= 0 && this.regenIn <= 0 && !this.ofen && !this.regale.length && this.hind.every((h) => h.x < 200) && lauf_grenze(this.ortIdx + 1) - this.weg > this.tempo * 9) { this.dieb = { x: W + 40, t: 0, wurf: 0, naechst: 1.6, herz: this.herz }; schwebText('Der Krümeldieb!', 190, 160, '#B0301C', 22); brumm(50); } return; }
+    d.t += dt; const weg = d.wurf >= 3 && !this.hind.some((h) => h.dieb && !h.vorbei && !h.flug);
+    if (weg) { if (!d.ende) { d.ende = true; this.extra += 100; this.st.dieb = (this.st.dieb || 0) + 1; schwebText('Beute gerettet! +100', 190, 160, '#2F7A3A', 21); teilchen(d.x, LAUF_BODEN - 40, { n: 24, form: 'stern', tempo: 220 }); this.koernerReihe(d.x + 30, 10, 30, true, 20); } d.x += dt * 190; if (d.x > W + 60) { this.dieb = null; this.diebIn = zufall(48, 65); this.naechstAb = this.weg + 260; } return; }
+    d.x += (W - 52 - d.x) * Math.min(1, dt * 3); d.naechst -= dt;
+    if (d.wurf < 3 && d.naechst <= 0) { d.wurf++; d.naechst = 1.75; const m = LAUF_MASSE.rollbrot; this.hind.push({ art: 'rollbrot', x: d.x - 20, w: m[0], h: m[1], wackel: 0, rollt: .1, neu: 0, dieb: true }); brumm(20); }
+  },
+  /** Körner-Regen am Anfang der Traumwelt: ein paar Sekunden nur sammeln */
+  regenTick(dt){ if (this.regenIn <= 0) return; const vor = this.regenIn; this.regenIn -= dt; if (vor === 5) schwebText('Körner-Regen!', 190, 160, '#7A4FB0', 23); if (Math.floor(vor * 6) !== Math.floor(this.regenIn * 6)) { const g = ++this.korbGruppe; this.gruppen[g] = 99; this.koerner.push({ x: W + 30, y: LAUF_BODEN - 74 - Math.sin(this.regenIn * 3.2) * 44, g, p: this.regenIn, frei: true }); } if (this.regenIn <= 0) this.naechstAb = this.weg + 200; },
   /** Prüft Hindernisse und Regale: ist rechts Platz für Ofen, Brezel, Extras? */
   freiBis(f){ return this.hind.every((h) => h.flug || f(h)) && this.regale.every((g) => g.x + g.w < W - 40 || g.x > W + 260); },
   kornGeholt(){
@@ -2193,6 +2312,8 @@ SPIELE.lauf = {
   },
   /** Ortsname und Hinweis am Anfang */
   schilder(t){
+    if (this.dieb && !this.drei) lauf_diebBild(this.dieb, t);
+    lauf_wetterMalen(this, t);
     if (this.ortBanner) {
       const b = this.ortBanner, a = Math.min(1, b.t * 4, (2.4 - b.t) * 2.5), sk = b.t < .3 ? ease.feder(b.t / .3) : 1;
       x.save(); x.globalAlpha = Math.max(0, a); x.translate(W / 2, 112); x.scale(sk, sk);
@@ -7629,6 +7750,35 @@ const L3_ORT = {
     const g = B.fertig(); for (const [px, py, z, s, liegt] of sk) { const m = d3_modell('st_sack', () => m3_sack(56, 70)).clone(); m.scale.setScalar(s); if (liegt) { m.scale.set(s * .8, s * .62, s); } m.position.set(px, py, z); g.add(m); } if (i) { const s = l3_brett(90, 34, [['MEHL', 22, 18, 1]], { grund: '#FFF6E0', r: 6 }); s.position.set(110, 230, -34); g.add(s); } return g;
   },
 };
+/** Wand weit hinten als gemaltes Bild (Himmel, Fluss, Sterne) */
+function l3_kulisse(malen, z = -420, w = 362, h = 1500, py = 430){ const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), d3_bildMat(d3_malbild(w / 2, h / 2, malen, 1), { hell: true })); m.position.set(180, py, z); return m; }
+const l3_sterne = (g, w, h, n) => { g.fillStyle = '#FFF6D8'; for (let i = 0; i < n; i++) { g.globalAlpha = .4 + L3_RND(i) * .6; g.beginPath(); g.arc(L3_RND(i + 9) * w, L3_RND(i + 70) * h * .62, .7 + L3_RND(i + 5) * 1.1, 0, 7); g.fill(); } g.globalAlpha = 1; };
+const l3_verlauf = (g, w, h, st) => { const v = g.createLinearGradient(0, 0, 0, h); st.forEach(([p, f]) => v.addColorStop(p, f)); g.fillStyle = v; g.fillRect(0, 0, w, h); };
+function l3_tanne(B, px, pz, s = 1){ B.zyl(px, 0, pz, 7 * s, 8 * s, 26 * s, '#5A3A1E'); for (let k = 0; k < 4; k++) { B.zyl(px, (18 + k * 36) * s, pz, 2 * s, (54 - k * 11) * s, 58 * s, k & 1 ? '#2F7448' : '#28653E', { n: 20 }); for (let i = 0; i < 8; i++) { const a = i * .785 + k * .4, r = (50 - k * 11) * s; B.kugel(px + Math.cos(a) * r, (22 + k * 36) * s, pz + Math.sin(a) * r, 4.4 * s, ['#FFD84A', '#E8534F', '#8CC8F0'][(i + k) % 3], { n: 9, m: 7, art: 'glanz' }); } } B.kugel(px, 190 * s, pz, 8 * s, '#FFE07A', { art: 'gold' }); }
+Object.assign(L3_ORT, {
+  altstadt(i){
+    const B = new Bau(); l3_boden(B, 'gehweg'); B.zyl(i ? 40 : 330, 0, -60, 4, 7, 14, '#2F3A36'); B.zyl(i ? 40 : 330, 10, -60, 2.4, 3, 190, '#2F3A36'); B.zyl(i ? 40 : 330, 198, -60, 11, 7, 24, '#FFF0C0', { art: 'glanz' }); B.zyl(i ? 40 : 330, 222, -60, 2, 15, 10, '#2F3A36'); const g0 = [];
+    B.zyl(180, 34, -86, 30, 30, 4, '#B97C42', { n: 26 }); B.zyl(180, 0, -86, 3, 12, 34, '#3A3F44'); for (const s of [-44, 44]) { B.kasten(180 + s, 0, -90, 22, 20, 22, '#8E5A2C', { r: 3 }); B.kasten(180 + s * 1.2, 20, -90, 4, 26, 22, '#8E5A2C', { r: 2 }); } g0.push(['brezel', 172, 38, -80, .3, .9], ['broetchen', 196, 38, -90, .3, .9]); for (let k = 0; k < 10; k++) B.kasten(103 + k * 17, 176, -100, 17.2, 4, 84, k & 1 ? '#FFFDF6' : i ? '#3E6FB5' : '#FFC72C', { rx: .25 }); for (const s of [106, 254]) B.kasten(s, 0, -64, 4, 168, 4, '#6A4220');
+    const g = B.fertig(); for (const q of g0) l3_kleinbrot(g, ...q); [[i ? 1 : 3, 90], [i ? 4 : 0, 270]].forEach(([n, px]) => l3_haus(g, 'altstadt', n, px, -170, 1)); return g;
+  },
+  rhein(i){
+    const B = new Bau(); l3_boden(B, 'gehweg'); B.kasten(180, 58, -92, L3_B, 5, 7, '#EFE6D4', { r: 1 }); for (let k = 0; k < 18; k++) B.kasten(10 + k * 20, 0, -92, 3, 60, 3, '#EFE6D4'); B.kasten(180, -30, -330, L3_B, 20, 470, '#5E97B6', { art: 'glanz' });
+    if (i) { B.kasten(180, 150, -330, L3_B, 9, 40, '#8C98A2'); B.kasten(180, -10, -330, 12, 330, 14, '#A3AEB8', { r: 2 }); for (const d of [50, 95, 140, 176]) for (const s of [-1, 1]) B.rohr([[180, 312 - d * .1, -330], [180 + s * d / 2, 235 - d * .05, -330], [180 + s * d, 158, -330]], 1, '#6E7C88', { n: 3, m: 5 }); }
+    else { B.kasten(200, -8, -250, 190, 20, 46, '#7A2E22', { r: 8 }); B.kasten(272, 12, -250, 34, 32, 34, '#FFFDF6', { r: 4 }); for (let k = 0; k < 4; k++) B.kasten(128 + k * 28, 12, -250, 26, 16, 30, ['#E0A526', '#3E6FB5', '#D0453A', '#3F8F4E'][k], { r: 1 }); B.zyl(80, 0, -390, 5, 8, 260, '#C9D0D6'); B.zyl(80, 236, -390, 27, 20, 18, '#D9DEE2', { n: 26 }); B.zyl(80, 222, -390, 20, 14, 14, '#5E7280', { n: 26 }); B.zyl(80, 256, -390, 1, 3, 70, '#D0453A'); for (const [a, b, h] of [[150, 34, 80], [190, 30, 130], [226, 40, 70], [290, 36, 100], [328, 26, 60]]) B.kasten(a, 0, -400, b, h, 24, '#B4C3CC', { r: 1 }); }
+    B.kasten(180, -10, -412, L3_B, 24, 20, '#8FB38A', { r: 4 }); const g = B.fertig(), t = d3_modell('t3bk', () => m3_baum(112, 0, true)).clone(); t.scale.setScalar(1.7); t.position.set(i ? 60 : 316, 0, -70); g.add(t); return g;
+  },
+  weihnacht(i){
+    const B = new Bau(); l3_boden(B, 'gehweg'); B.kasten(180, -6, -60, L3_B, 8, 260, '#F4F8FF', { r: 2 }); B.kasten(180, -13, 260, L3_B, 7, 370, '#E3EAF6'); for (let k = 0; k < 9; k++) B.kugel(20 + k * 40, -7, 110 + (k * 53) % 200, 22 + (k % 3) * 6, '#F4F8FF', { sy: .12, n: 14, m: 8 }); const g0 = [], px = i ? 250 : 100, f = i ? '#2F7A3A' : '#B8322A';
+    B.kasten(px, 2, -112, 170, 60, 60, '#8E5A2C', { r: 3 }); B.kasten(px, 62, -106, 178, 7, 72, '#D7A266', { r: 2 }); B.kasten(px, 2, -146, 170, 176, 8, '#6A4220'); for (const s of [-82, 82]) B.kasten(px + s, 0, -78, 6, 176, 6, '#6A4220'); B.kasten(px, 176, -108, 192, 9, 92, f, { rx: .2, r: 2 }); B.kasten(px, 184, -108, 194, 7, 90, '#FFFFFF', { rx: .2, r: 3 }); for (let k = 0; k < 11; k++) B.kugel(px - 86 + k * 17.2, 164, -60, 4.4, ['#FFE07A', '#FF8A6E', '#9CF08A'][k % 3], { n: 9, m: 7, art: 'glut' });
+    for (let k = 0; k < 5; k++) g0.push([['stuten', 'brezel', 'laib', 'broetchen', 'stuten'][k], px - 64 + k * 32, 69, -92, .2, 1]); l3_tanne(B, i ? 86 : 280, -110, .92); const g = B.fertig(); for (const q of g0) l3_kleinbrot(g, ...q); [[i ? 0 : 2, 90], [i ? 3 : 1, 270]].forEach(([n, qx]) => l3_haus(g, 'altstadt', n, qx, -330)); g.add(l3_kulisse((q) => { l3_verlauf(q, 181, 750, [[0, '#0A1230'], [.5, '#17244E'], [.75, '#5A5B94'], [1, '#5A5B94']]); l3_sterne(q, 181, 750, 90); }, -520)); return g;
+  },
+  traum(i){
+    const B = new Bau(); for (let k = 0; k < 12; k++) for (let r = 0; r < 4; r++) B.kugel(15 + k * 30, -20 - (r === 0 ? 6 : 0), 34 - r * 52, 27, (k + r) & 1 ? '#FFFFFF' : '#FBE3F5', { n: 14, m: 10, sy: .72 }); B.kasten(180, -8, 0, L3_B, 8, 70, '#FFF2FA', { r: 3 }); B.kasten(180, -330, 60, L3_B, 316, 20, '#B08AD8');
+    for (const [wx, wy, wz, s] of i ? [[70, 120, -190, 1], [280, 230, -230, 1.1]] : [[120, 210, -210, 1.1], [310, 110, -190, .9]]) for (const [a, b, r] of [[0, 0, 24], [24, -4, 18], [-24, -4, 17], [6, 12, 18]]) B.kugel(wx + a * s, wy + b * s, wz, r * s, '#FCEAF7', { n: 14, m: 10 });
+    const g = B.fertig(); for (const [a, px, py, z, r, s] of i ? [['brezel', 70, 146, -186, .3, 2], ['baguette', 280, 258, -226, .4, 2.2], ['krusti', 200, 96, -150, -.3, 1.4]] : [['laib', 120, 238, -206, .3, 2.4], ['stuten', 310, 132, -186, -.4, 1.8], ['broetchen', 210, 128, -160, .3, 1.6]]) l3_kleinbrot(g, a, px, py, z, r, s);
+    g.add(l3_kulisse((q) => { l3_verlauf(q, 181, 750, [[0, '#140E3C'], [.45, '#2B1F6A'], [.68, '#7A4FB0'], [.8, '#F3A6C4'], [1, '#F3A6C4']]); l3_sterne(q, 181, 750, 130); }, -520)); return g;
+  },
+});
 /** Torbogen zum nächsten Ort */
 function l3_tor(ort){ const B = new Bau(); B.kasten(0, -6, -120, 34, 720, 134, '#B98450'); B.kasten(0, -6, -50, 44, 330, 16, '#7A4E2A', { r: 5 }); B.kasten(0, 316, 60, 44, 34, 230, '#7A4E2A', { r: 6 }); B.kasten(0, 350, 60, 34, 380, 226, '#B98450'); for (const y of [0, 306]) B.kasten(0, y, -46, 56, 20, 24, '#9A6A3C', { r: 4 }); const g = B.fertig(), s = l3_brett(130, 34, [[LAUF_ORT_NAME[ort], 17, 18, 1]], { grund: '#5A3418', farbe: '#FFE08A', r: 9 }); s.position.set(0, 262, -36); g.add(s); return g; }
 // ── Hindernisse (linke untere Ecke = Nullpunkt, Breite w, Höhe h) ──
@@ -7652,18 +7802,27 @@ const L3_HIND = {
   sackkarre: (w, h) => { const B = new Bau(); B.kasten(w * .82, 6, 0, 4, h, 26, '#D0342A', { rz: -.12, r: 1 }); B.kasten(w * .5, 3, 0, w * .7, 4, 34, '#8D99A3', { r: 1, art: 'metall' }); for (const z of [-20, 20]) { B.zyl(w * .84, 9, z, 9, 9, 6, '#2A2724', { rx: Math.PI / 2, mitte: true }); B.zyl(w * .84, 9, z, 4, 4, 7, '#FFC72C', { rx: Math.PI / 2, mitte: true }); } const r = new THREE.Group(); r.add(B.fertig()); [0, 1].forEach((k) => { const s = m3_sack(w * .62, h * .5); s.position.set(w * .42, 6 + k * h * .42, 0); r.add(s); }); return r; },
   rollbrot: (w, h) => { const g = new THREE.Group(), b = m3_brot('laib', { w, h, d: w * .9 }); b.position.y = -h * .1; const i = new THREE.Group(); i.add(b); i.position.set(w / 2, h / 2, 0); g.add(i); g.userData.dreh = i; return g; },
 };
+const l3_paket = (f) => (w, h) => { const B = new Bau(); B.kasten(w / 2, 0, 0, w, h * .84, w * .9, f, { r: 3, art: 'glanz' }); B.kasten(w / 2, -.4, 0, 9, h * .84 + 1, w * .9 + 1.4, '#FFD84A', { art: 'glanz' }); B.kasten(w / 2, -.4, 0, w + 1.4, h * .84 + 1, 9, '#FFD84A', { art: 'glanz' }); for (const s of [-1, 1]) B.ring(w / 2 + s * 9, h * .9, 0, 7, 2.6, '#FFD84A', { rz: s * .4, n: 16 }); return B.fertig(); };
+Object.assign(L3_HIND, {
+  geschenk: l3_paket('#D0453A'),
+  schneeball: (w, h) => { const B = new Bau(); B.kugel(w / 2, h / 2, 0, h / 2, '#F4F8FF', { n: 22, m: 16 }); return B.fertig(); },
+  schneemann: (w, h) => { const B = new Bau(), m = w / 2; for (const [y, r] of [[.24, .27], [.58, .2], [.84, .14]]) B.kugel(m, h * y, 0, h * r, '#F4F8FF', { n: 22, m: 16 }); for (const s of [-1, 1]) B.kugel(m - 4 + s * 4, h * .88, h * .13, 1.8, '#2B170A', { n: 8, m: 6 }); B.zyl(m - 8, h * .82, h * .13, .5, 3, 13, '#F08A2E', { rz: 1.4, mitte: true }); B.ring(m, h * .72, 0, h * .13, 3.4, '#C2362B', { rx: Math.PI / 2, n: 22 }); B.zyl(m, h * .95, 0, 13, 13, 2.4, '#33323A'); B.zyl(m, h * .97, 0, 8.4, 8.4, 9, '#33323A'); return B.fertig(); },
+  riesenbrezel: (w, h) => { const g = new THREE.Group(), b = m3_brot('brezel', { w: w * 1.08, h: h, d: 14 }); b.position.set(w / 2, h * .5, 0); g.add(b); return g; },
+  wecker: (w, h) => { const B = new Bau(), r = Math.min(w, h) * .42, y = r + 6; B.zyl(w / 2, y, 0, r, r, 22, '#E0609A', { rx: Math.PI / 2, mitte: true, n: 34, art: 'glanz' }); B.zyl(w / 2, y, 11.4, r * .78, r * .78, 1.4, '#FFFDF6', { rx: Math.PI / 2, mitte: true, n: 34 }); B.kasten(w / 2, y, 12.6, 3, r * .5, 1.4, '#2B170A'); B.kasten(w / 2 + r * .18, y - 1, 12.6, r * .4, 3, 1.4, '#2B170A'); for (const s of [-1, 1]) { B.kugel(w / 2 + s * r * .6, y + r * .95, 0, r * .33, '#FFC72C', { art: 'gold' }); B.zyl(w / 2 + s * r * .55, 0, 0, 3, 2, 14, '#C98A00', { rz: s * .3 }); } return B.fertig(); },
+});
 const l3_doppelt = (key, b2) => (w, h) => { const g = new THREE.Group(), a = L3_HIND[key](w, h * .62), b = L3_HIND[key](w - 4, h * .56); b.position.set(2, h * .45, 0); b.rotation.y = .06; g.add(a, b); return g; };
-Object.assign(L3_HIND, { kistenstapel: l3_doppelt('brotkiste'), apfelstapel: l3_doppelt('apfelkiste'), kisten: l3_doppelt('brotkiste') });
+Object.assign(L3_HIND, { kistenstapel: l3_doppelt('brotkiste'), apfelstapel: l3_doppelt('apfelkiste'), kisten: l3_doppelt('brotkiste'), geschenkstapel: l3_doppelt('geschenk') });
 /** Hängende Hindernisse: Nullpunkt = linke Unterkante */
 function l3_haenger(ort, w, h){
+  if (ort === 'rhein') { const B = new Bau(); for (let k = 0; k < 4; k++) { const mx = w * (.3 + (k % 2) * .4), my = 14 + k * (h - 26) / 3, z = (k % 2) * 12; B.kugel(mx, my, z, 13, '#FFFFFF', { sy: .5, sz: .5 }); B.kugel(mx - 13, my + 4, z, 5.4, '#FFFFFF', { n: 12, m: 9 }); B.zyl(mx - 21, my + 3, z, .4, 2.2, 8, '#F0A020', { rz: 1.57, mitte: true, n: 8 }); for (const s of [-1, 1]) { B.kugel(mx - 16, my + 5.4, z + s * 3.6, 1.2, '#2B170A', { n: 6, m: 5 }); B.kasten(mx + 6, my + 5, z + s * 15, 12, 2, 26, '#B9C6D0', { r: .9, rx: s * -.45 }); } } return B.fertig(); }
   const B = new Bau(), g0 = []; let bild = null; for (const s of [12, w - 12]) B.zyl(s, h - 6, 0, 1.6, 1.6, 420, ort === 'lager' ? '#59646C' : '#6A4220');
   if (ort === 'backstube') { for (let k = 0; k < 3; k++) { const y = 4 + k * (h - 40) / 2; B.kasten(w / 2, y, 0, w, 4, 46, '#DDE3E8', { r: 1, art: 'metall' }); g0.push(['brezel', w * .28, y + 2, 6, .2, .78], ['brezel', w * .72, y + 2, -2, -.2, .78]); } for (const s of [2, w - 2]) for (const z of [-20, 20]) B.kasten(s, 0, z, 4, h, 4, '#AEB9C1', { art: 'metall' }); }
   else if (ort === 'lager') { B.kasten(w / 2, 0, 0, w + 10, 9, 50, '#FFC72C', { r: 2 }); for (let k = 0; k < 5; k++) B.kasten(4 + k * 17, .6, 25.4, 8, 8, 1, '#2E2A28', { rz: -.5 }); }
   else if (ort === 'laden') { B.kasten(w / 2, 0, 0, w + 4, h, 12, '#7C5128', { r: 5 }); bild = l3_brett(w - 8, h - 12, [['Frisch', 17, h - 48, 1], ['gebacken', 12, h - 30]]); bild.position.set(w / 2, h / 2, 6.6); g0.push(['brezel', w / 2, h - 62, 10, 0, 1.05]); }
-  else { const f = ort === 'strasse' ? '#FFC72C' : '#D0453A', n = 5, b = (w + 8) / n; for (let k = 0; k < n; k++) { B.kasten(-4 + (k + .5) * b, 9, 0, b, h - 9, 40, k & 1 ? '#FFFDF6' : f); B.form(new THREE.CylinderGeometry(b / 2, b / 2, 40, 14, 1, false, Math.PI / 2, Math.PI), k & 1 ? '#FFFDF6' : f, { x: -4 + (k + .5) * b, y: 9, rx: Math.PI / 2 }); } B.kasten(w / 2, h - 5, 0, w + 16, 9, 48, '#9C6A3C', { r: 2 }); bild = l3_brett(w - 12, 26, [[ort === 'strasse' ? 'Brot' : 'Markt', 16, 14, 1]], { grund: '#4B2A14', farbe: '#FFE7A0', r: 5 }); bild.position.set(w / 2, h - 50, 20.8); }
+  else { const f = LAUF_TUCH[ort][0], n = 5, b = (w + 8) / n; for (let k = 0; k < n; k++) { B.kasten(-4 + (k + .5) * b, 9, 0, b, h - 9, 40, k & 1 ? '#FFFDF6' : f); B.form(new THREE.CylinderGeometry(b / 2, b / 2, 40, 14, 1, false, Math.PI / 2, Math.PI), k & 1 ? '#FFFDF6' : f, { x: -4 + (k + .5) * b, y: 9, rx: Math.PI / 2 }); } B.kasten(w / 2, h - 5, 0, w + 16, 9, 48, '#9C6A3C', { r: 2 }); bild = l3_brett(w - 12, 26, [[LAUF_TUCH[ort][1], LAUF_TUCH[ort][1].length > 6 ? 13 : 16, 14, 1]], { grund: '#4B2A14', farbe: '#FFE7A0', r: 5 }); bild.position.set(w / 2, h - 50, 20.8); }
   const g = B.fertig(); for (const q of g0) l3_kleinbrot(g, ...q); if (bild) g.add(bild); if (ort === 'lager') [0, 1].forEach((k) => { const s = m3_sack(w * (k ? .84 : .98), h * .5); s.position.set(w / 2, 8 + k * h * .42, 0); g.add(s); }); return g;
 }
-function l3_regal(ort, w, h){ const B = new Bau(), m = ort === 'lager', tuch = ort === 'markt' ? '#D0453A' : ort === 'strasse' ? '#FFC72C' : null, n = Math.max(1, Math.round(w / 120)); for (let k = 0; k <= n; k++) for (const z of [-26, 26]) B.kasten(10 + k * (w - 20) / n, 0, z, 8, h - 8, 8, m ? '#3E7ABA' : '#9A683A', { r: 1.4 }); B.kasten(w / 2, h - 11, 0, w + (m ? 0 : 6), 11, 66, m ? '#FF9A3E' : '#DDAE74', { r: 3, fein: 2 }); B.kasten(w / 2, 22, 0, w - 16, 5, 56, m ? '#3E7ABA' : '#B98450', { r: 1 }); if (tuch) for (let k = 0; k * 20 < w; k++) { const b = Math.min(20, w - k * 20); B.kasten(k * 20 + b / 2, h - 22, 34, b, 16, 1.6, k & 1 ? '#FFFDF6' : tuch); B.form(new THREE.CylinderGeometry(b / 2, b / 2, 1.6, 12, 1, false, Math.PI / 2, Math.PI), k & 1 ? '#FFFDF6' : tuch, { x: k * 20 + b / 2, y: h - 22, z: 34, rx: Math.PI / 2 }); } const g = B.fertig(); for (let k = 0; k * 74 < w - 60; k++) if (m) { const s = d3_modell('st_sack', () => m3_sack(56, 70)).clone(); s.scale.setScalar(.68); s.position.set(46 + k * 74, 27, 0); g.add(s); } else l3_kleinbrot(g, L3_BROT[k % 4], 46 + k * 74, 27, 6, .3, .9); return g; }
+function l3_regal(ort, w, h){ const B = new Bau(), m = ort === 'lager', tuch = LAUF_TUCH[ort] ? LAUF_TUCH[ort][0] : null, n = Math.max(1, Math.round(w / 120)); for (let k = 0; k <= n; k++) for (const z of [-26, 26]) B.kasten(10 + k * (w - 20) / n, 0, z, 8, h - 8, 8, m ? '#3E7ABA' : '#9A683A', { r: 1.4 }); B.kasten(w / 2, h - 11, 0, w + (m ? 0 : 6), 11, 66, m ? '#FF9A3E' : '#DDAE74', { r: 3, fein: 2 }); B.kasten(w / 2, 22, 0, w - 16, 5, 56, m ? '#3E7ABA' : '#B98450', { r: 1 }); if (tuch) for (let k = 0; k * 20 < w; k++) { const b = Math.min(20, w - k * 20); B.kasten(k * 20 + b / 2, h - 22, 34, b, 16, 1.6, k & 1 ? '#FFFDF6' : tuch); B.form(new THREE.CylinderGeometry(b / 2, b / 2, 1.6, 12, 1, false, Math.PI / 2, Math.PI), k & 1 ? '#FFFDF6' : tuch, { x: k * 20 + b / 2, y: h - 22, z: 34, rx: Math.PI / 2 }); } const g = B.fertig(); for (let k = 0; k * 74 < w - 60; k++) if (m) { const s = d3_modell('st_sack', () => m3_sack(56, 70)).clone(); s.scale.setScalar(.68); s.position.set(46 + k * 74, 27, 0); g.add(s); } else l3_kleinbrot(g, L3_BROT[k % 4], 46 + k * 74, 27, 6, .3, .9); return g; }
 function l3_extra(art){ const g = new THREE.Group(), b = new THREE.Mesh(new THREE.SphereGeometry(20, 26, 18), new THREE.MeshPhysicalMaterial({ color: art === 'schild' ? '#FFE27A' : '#CFEAFF', roughness: .04, transparent: true, opacity: .34, emissive: art === 'schild' ? '#FFC72C' : '#58B4FF', emissiveIntensity: .18, depthWrite: false })), t = d3_abmalen(40, 40, () => { if (art === 'doppel' || art === 'zeitlupe') { x.scale(.9, .9); x.lineCap = 'round'; (art === 'doppel' ? SYM.korn : SYM.uhr)(); } else if (art === 'schild') lauf_schildBild(0, 1, 1.15); else lauf_magnetBild(0, 1, 1.1); }, 4), m = new THREE.Mesh(new THREE.PlaneGeometry(38, 38), d3_bildMat(t, { durch: true, hell: true, tief: false })); m.renderOrder = 2; b.renderOrder = 3; g.add(m, b); return g; }
 DREI.lauf = {
   bauen(){
@@ -7673,7 +7832,8 @@ DREI.lauf = {
     this.schein = Array.from({ length: 5 }, () => { const s = d3_schein('#FFD95A'); w.szene.add(s); return s; }); this.rausch = Array.from({ length: 5 }, () => { const s = d3_schein('#FFC72C'); w.szene.add(s); return s; });
   },
   bild(s, t){
-    const w = this.w, v = this.v, weg = (s.weg || 0) + (s.rollen || 0), by = -LAUF_BODEN; D3.biegen.value.set(0, 0); d3_mat('licht', true).emissiveIntensity = 0; d3_kamera(w, 620, 205, 232, 40, 2600); v.anfang();
+    const w = this.w, v = this.v, weg = (s.weg || 0) + (s.rollen || 0), by = -LAUF_BODEN; D3.biegen.value.set(0, 0); d3_mat('licht', true).emissiveIntensity = 0; { const z = this.kz = (this.kz ?? 0) + ((s.rausch > 0 ? 1 : 0) - (this.kz ?? 0)) * .06, h = this.kh = (this.kh ?? 0) + ((s.y || 0) - (this.kh ?? 0)) * .12; ohneBewegung ? d3_kamera(w, 620, 205, 232, 40, 2600) : d3_kamera(w, 620 - z * 150, 205 - z * 40, 232 + h * .55, 40, 2600); } // Kamera geht beim Springen und im Rausch mit, die Bahn bleibt genau an ihrem Platz
+    v.anfang();
     const setz = (key, bauen, px, py, z = 0) => { const o = v.nimm(key, bauen); o.position.set(px, py, z); o.rotation.set(0, 0, 0); o.scale.setScalar(1); return o; }, grenze = (i) => i <= 0 ? -1e9 : lauf_grenze(i);
     const links = weg - LAUF_TX - 320, rechts = weg - LAUF_TX + W + 330; for (let oi = Math.max(0, lauf_ortIndex(Math.max(0, links))); oi <= lauf_ortIndex(Math.max(0, rechts)); oi++) { const a = oi ? grenze(oi) : -L3_B * 2, e = grenze(oi + 1), ort = LAUF_ORTE[oi % LAUF_ORTE.length]; for (let k = Math.max(0, Math.floor((links - a) / L3_B)); a + k * L3_B < Math.min(e, rechts); k++) { const px = a + k * L3_B, i = k & 1, o = setz(`l3_${ort}${i}`, () => L3_ORT[ort](i), LAUF_TX + px - weg, by); const rest = e - px; if (rest < L3_B) o.scale.x = Math.max(.02, rest / L3_B); } if (oi && a > links && a < rechts) setz('l3t_' + ort, () => l3_tor(ort), LAUF_TX + a - weg, by); }
     for (const g of s.regale || []) if (g.x < W + 200) { const b = Math.round(g.w / 40) * 40, o = setz(`l3r_${g.ort}_${b}`, () => l3_regal(g.ort, b, g.h), g.x, by); o.scale.x = g.w / b; }
@@ -7683,6 +7843,7 @@ DREI.lauf = {
     for (const b of s.brezeln || []) { const o = setz('l3brez', () => m3_brotNormal('brezel'), b.x, -b.y); o.rotation.y = t * 2; o.scale.setScalar(1.1); }
     let n = 0; const glanz = (px, py, gr, f, a = .8) => { const o = this.schein[n++]; if (o) { o.visible = true; o.position.set(px, py, -26); o.scale.setScalar(gr); o.material.color.set(f); o.material.opacity = a; } };
     for (const e of s.extras || []) if (e.x < W + 60) { const o = setz('l3e_' + e.art, () => l3_extra(e.art), e.x, -(e.y + Math.sin(t * 3 + e.x * .02) * 4)); o.rotation.y = Math.sin(t * 2) * .4; glanz(e.x, o.position.y, 110, e.art === 'schild' ? '#FFD95A' : '#FFB0A0', .6); }
+    if (s.dieb) { const o = setz('l3dieb', () => m3_maus(26, { fell: '#6E6460' }), s.dieb.x, by + 26 + Math.abs(Math.sin(t * 11)) * 7); o.rotation.y = -Math.PI / 2 + .35 + Math.sin(t * 9) * .1; const q = setz('l3beute', () => m3_brotNormal('broetchen'), s.dieb.x + 20, by + 62 + Math.abs(Math.sin(t * 11)) * 7, 16); q.scale.setScalar(.8); }
     if (s.gold) { const o = setz('l3gold', () => m3_korn(false, 2.2), s.gold.x, -s.gold.y); o.rotation.y = t * 2.6; glanz(s.gold.x, -s.gold.y, 170, '#FFD95A', 1); }
     // Teigi
     let sockel = 0; for (const g of s.regale || []) if (g.x - 8 < LAUF_TX && g.x + g.w + 8 > LAUF_TX && (s.y || 0) <= -g.h + .5) sockel = -g.h;
@@ -7699,7 +7860,7 @@ DREI.lauf = {
     for (const h of s.hind || []) { if (h.rollt && h.neu > 0 && h.x > W) { x.globalAlpha = .55 + Math.sin(t * 18) * .4; x.fillStyle = '#C0392B'; x.beginPath(); x.arc(W - 20, LAUF_BODEN - 34, 13, 0, 7); x.fill(); text('!', W - 20, LAUF_BODEN - 33.5, { gr: 18, farbe: '#FFFFFF', schat: false }); x.globalAlpha = 1; } if (h.haengt && !h.flug) { const m = h.x + h.w / 2, u = LAUF_BODEN - LAUF_LUECKE; x.globalAlpha = .55 + Math.sin(t * 6) * .35; x.strokeStyle = '#FFFFFF'; x.lineWidth = 4; x.lineCap = x.lineJoin = 'round'; x.beginPath(); x.moveTo(m - 9, u + 9); x.lineTo(m, u + 17); x.lineTo(m + 9, u + 9); x.stroke(); x.globalAlpha = 1; } }
     if (s.rausch > 0) { x.save(); x.globalAlpha = Math.min(1, s.rausch * 1.6); x.fillStyle = linear(0, 0, 0, H, [[0, 'rgba(255,190,30,.28)'], [.5, 'rgba(255,215,90,.04)'], [1, 'rgba(255,190,30,.28)']]); VOLL(); x.strokeStyle = 'rgba(255,250,220,.7)'; x.lineCap = 'round'; for (let i = 0; i < 14; i++) { const l = 40 + zufallFest(i) * 70, sy = 70 + zufallFest(i + 40) * 320, sx = W + 60 - ((t * (700 + zufallFest(i + 9) * 500) + i * 97) % (W + 180)); x.lineWidth = 1 + zufallFest(i + 5) * 2; x.beginPath(); x.moveTo(sx, sy); x.lineTo(sx + l, sy); x.stroke(); } x.restore(); }
     let u = LAUF_TX - (s.magnet > 0 && s.schild > 0 ? 15 : 0); if (s.magnet > 0) { lauf_restUhr(u, fy - 66, s.magnet / (s.verb.magnet ? 16 : 8), 'magnet'); u += 30; } if (s.schild > 0) { lauf_restUhr(u, fy - 66, s.schild / 20, 'schild'); u += 30; } if (s.doppel > 0) { lauf_restUhr(u, fy - 66, s.doppel / 10, 'doppel'); u += 30; } if (s.zeitlupe > 0) lauf_restUhr(u, fy - 66, s.zeitlupe / 6, 'zeitlupe');
-    kartenLeiste(LAUF_VERB, s.verb, 466); if (laeuft && s.tot < 0) s.anzeigen(t); vignette(.2); s.schilder(t);
+    kartenLeiste(LAUF_VERB, s.verb, 466); if (laeuft && s.tot < 0) s.anzeigen(t); vignette(.2); s.drei = true; try { s.schilder(t); } finally { s.drei = false; }
   },
 };
 
@@ -8372,11 +8533,15 @@ const RD_LAUF = {
   laden: [(a, b) => rd_dachboden(a, b, '#8A6038'), (a, b) => rd_keller(a, b, ['#C98458', '#7A4426'])],
   strasse: [(a, b) => rd_himmel(a, b, '#7FB8E6', '#4F93CF'), (a, b) => rd_erde(a, b, '#4E535E')],
   markt: [(a, b) => rd_himmel(a, b, '#8CC3EA', '#5A9FD6'), (a, b) => rd_erde(a, b, '#8D8172')],
+  altstadt: [(a, b) => rd_himmel(a, b, '#7DB9E8', '#4F93CF'), (a, b) => rd_erde(a, b, '#8D8172')],
+  rhein: [(a, b) => rd_himmel(a, b, '#6FA9D6', '#4A7FAE'), (a, b) => rd_erde(a, b, '#8D8172')],
+  weihnacht: [(a, b) => { x.fillStyle = linear(0, b, 0, a, [[0, '#17244E'], [1, '#0A1230']]); x.fillRect(0, a, W, b - a); x.fillStyle = '#FFFFFF'; for (let i = 0; i < 40; i++) { x.globalAlpha = .3 + rd_r(i) * .6; x.fillRect(rd_r(i + 5) * W, a + rd_r(i + 50) * (b - a), 1.8, 1.8); } x.globalAlpha = 1; }, (a, b) => rd_erde(a, b, '#B4C3E0')],
+  traum: [(a, b) => { x.fillStyle = linear(0, b, 0, a, [[0, '#2B1F6A'], [1, '#140E3C']]); x.fillRect(0, a, W, b - a); x.fillStyle = '#FFF6D8'; for (let i = 0; i < 50; i++) { x.globalAlpha = .3 + rd_r(i) * .6; x.beginPath(); x.arc(rd_r(i + 5) * W, a + rd_r(i + 50) * (b - a), 1 + rd_r(i + 8), 0, 7); x.fill(); } x.globalAlpha = 1; }, (a, b) => { x.fillStyle = linear(0, a, 0, b, [[0, '#A98AD0'], [1, '#3A2A78']]); x.fillRect(0, a, W, b - a); for (let i = 0; i < 14; i++) { x.fillStyle = `rgba(255,235,250,${.1 + rd_r(i) * .18})`; x.beginPath(); x.ellipse(30 + rd_r(i + 3) * 300, a + 16 + rd_r(i + 9) * (b - a - 20), 34, 10, 0, 0, 7); x.fill(); } }],
   lager: [(a, b) => { rd_ziegel(a, b, ['#C08763', '#B57A57', '#A96E4C'], '#9C6A4C', 0); rd_regal(20, b - 26, 140, ['sack', 'sack', 'sack']); rd_regal(196, b - 26, 140, ['sack', 'glas', 'sack']); rd_dunkel(a, b, true, .6); }, (a, b) => rd_keller(a, b, ['#C9BCA8', '#7E7060'], ['#7C6A5C', '#6F5E51', '#877466'], '#4C3F36')],
 };
 SPIELE.lauf.rand = function(){
   const weg = (this.weg || 0) + (this.rollen || 0), oi = lauf_ortIndex(weg), n = LAUF_ORTE.length, pxVor = oi > 0 ? LAUF_TX + lauf_grenze(oi) - weg : -9999, pxNach = LAUF_TX + lauf_grenze(oi + 1) - weg;
-  const teil = (ort, a, b) => { if (b <= a) return; const drau = ort === 'strasse' || ort === 'markt'; rd_band('lo_' + ort, rd_oben(), 0, weg * (drau ? .15 : .22), RD_LAUF[ort][0], a, b); rd_band('lu_' + ort, H, rd_unten(), weg, RD_LAUF[ort][1], a, b); };
+  const teil = (ort, a, b) => { if (b <= a) return; const drau = LAUF_DRAUSSEN.includes(ort); rd_band('lo_' + ort, rd_oben(), 0, weg * (drau ? .15 : .22), RD_LAUF[ort][0], a, b); rd_band('lu_' + ort, H, rd_unten(), weg, RD_LAUF[ort][1], a, b); };
   if (pxVor > 0) teil(LAUF_ORTE[(oi + n - 1) % n], 0, Math.min(W, pxVor)); teil(LAUF_ORTE[oi % n], Math.max(0, pxVor), Math.min(W, pxNach)); if (pxNach < W) teil(LAUF_ORTE[(oi + 1) % n], Math.max(0, pxNach), W);
 };
 

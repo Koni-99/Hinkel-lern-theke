@@ -1317,6 +1317,23 @@ async function offlineTests() {
     ok('Backstuben-Chaos: eigene Bäckerei wächst, Bus, große Bestellung, Sonderwunsch, Teigi krank, Meister', Object.values(r).every(Boolean), JSON.stringify(r)); ok('Version 308: keine Fehler', !f.length, f[0]);
     const A = kompiliere(['src/hilfen/abschalten.ts']).hilfen_abschalten, pr = {}; ok('Erfahrung je Spiel wächst nur', A.erfMerken(pr, 'chaos', 50) && !A.erfMerken(pr, 'chaos', 40) && !A.erfMerken(pr, 'quatsch', 9) && pr._abErf.chaos === 50); await c.close();
   }]);
+  // Version 309: Teigi-Lauf mit neuen Welten, Wetter, Krümeldieb, Goldweg und Meister
+  teile.push(['Version 309: Teigi-Lauf Welten', async () => {
+    const c = await browser.newContext({ viewport: { width: 390, height: 700 } }); const p = await c.newPage(); const f = []; p.on('pageerror', (e) => f.push(String(e)));
+    await p.goto(APP + 'abschalten/index.html#lauf'); await p.locator('.modus button').first().waitFor();
+    const r = await p.evaluate(() => {
+      const aus = {}, start = (m) => { modusSetzen(m); starten(); laeuft = false; return spiel; };
+      aus.advent = lauf_istAdvent(new Date(2026, 10, 20)) && lauf_istAdvent(new Date(2026, 11, 24)) && !lauf_istAdvent(new Date(2026, 11, 25)) && !lauf_istAdvent(new Date(2026, 9, 1));
+      let s = start('normal'); const ruhe = () => { s.naechstAb = s.ofenIn = s.brezelIn = s.extraIn = s.auftragIn = s.goldZeit = s.kartenIn = 1e9; s.kartenIn = 0; s.herz = 99; }; ruhe();
+      s.weg = lauf_grenze(3) + 100; s.ortIdx = 3; s.diebIn = 0; let war = false; for (let i = 0; i < 60 * 14; i++) { s.schutz = 1; s.tick(1 / 60); s.naechstAb = 1e9; if (s.dieb) { war = true; s.schilder(i / 60); } if (s.st.dieb) break; } aus.dieb = war && s.st.dieb === 1 && s.extra >= 100;
+      s = start('normal'); ruhe(); s.weg = lauf_grenze(7) - 40; s.ortIdx = 6; for (let i = 0; i < 60; i++) s.tick(1 / 60); aus.regen = s.regenIn > 0 && s.koerner.length > 0;
+      s = start('normal'); s.zeit = 50; s.warHaenger = true; s.weg = lauf_grenze(2) + 200; const zuf = Math.random; Math.random = () => .22; s.erzeugen(); Math.random = zuf; aus.goldweg = s.regale.filter((g) => g.gold).length === 2 && s.brezeln.length === 1;
+      s = start('normal'); s.tick(.01); const v = s.tempo; s = start('meister'); s.tick(.01); aus.meister = s.meister && s.tempo > v + 60;
+      LAUF_ORTE.forEach((o, i) => { s.weg = lauf_grenze(i) + 600; s.hind = Object.values(LAUF_ARTEN[o]).map((a, k) => ({ art: a, x: 20 + k * 80, w: LAUF_MASSE[a][0], h: LAUF_MASSE[a][1], wackel: 0 })); s.hind.push({ art: 'haenger', ort: o, haengt: true, x: 100, w: 74, h: 114, wackel: 0 }); s.regale = [{ x: 10, w: 300, h: LAUF_REGAL, ort: o }]; s.malen(1); s.schilder(1); }); aus.gemalt = true;
+      return aus;
+    });
+    ok('Teigi-Lauf: Weihnachtsmarkt nur bis 24.12., Krümeldieb, Körner-Regen, Goldweg, Meister', Object.values(r).every(Boolean), JSON.stringify(r)); ok('Version 309: keine Fehler', !f.length, f[0]); await c.close();
+  }]);
   // Version 307: drei Arten zu spielen, Schädlinge mit Bossen, Schwächen und Auswertung
   teile.push(['Version 307: Schädlinge und Spielarten', async () => {
     const c = await browser.newContext({ viewport: { width: 390, height: 700 } }); const p = await c.newPage(); const f = []; p.on('pageerror', (e) => f.push(String(e)));
@@ -1599,7 +1616,7 @@ async function offlineTests() {
       L.verpasst = {}; for (let i = 0; i < 2; i++) L.koerner.push({ x: 41, y: 300, g: 5, p: 0 }); lauf(.1); aus.serieFaellt = L.stufe === 2;
       neu(); L.balken = .999; L.kornGeholt(); L.hind.push({ art: 'sack', x: 150, w: 46, h: 52, wackel: 0 }); lauf(.4); aus.rausch = L.rausch > 4 && L.tot < 0 && L.extra >= 10;
       neu(); L.auftragIn = 0; L.tick(1 / 60); const a = L.auftrag; L.st[a.stat] += a.n; const e0 = L.extra; L.tick(1 / 60); aus.auftrag = L.auftraege === 1 && L.extra === e0 + 40;
-      aus.orte = LAUF_ORTE.length === 5 && [0, 260, 560, 860, 1160, 1460].map((m) => lauf_ortBei(m * 32)).join() === 'backstube,laden,strasse,markt,lager,backstube';
+      aus.orte = LAUF_ORTE.length === 8 && [0, 260, 560, 860, 1160, 1460, 1760, 2060, 2360].map((m) => lauf_ortBei(m * 32)).join().replace('weihnacht', 'markt') === 'backstube,laden,strasse,markt,altstadt,lager,rhein,traum,backstube';
       // Bot: 5 Runden, alle Orte und Muster ohne Fehler zeichnen
       let muster = new Set();
       for (let n = 0; n < 5; n++) { L.start(); L.herz = 99; for (let i = 0; i < 60 * 60; i++) { if (frageOffen) { document.querySelectorAll('.frage').forEach((q) => q.remove()); frageOffen = false; } kartenOffen = null; const z = L.testZug(); if (z.y < 480) L.runter(z); L.tick(1 / 60); L.hind.forEach((h) => muster.add(h.haengt ? 'haengt' : h.rollt ? 'rollt' : 'normal')); if (L.regale.length) muster.add('regal'); if (i % 120 === 0) L.malen(i / 60); } }
@@ -1611,7 +1628,7 @@ async function offlineTests() {
     ok('Teigi-Lauf: auf dem Regal laufen und am Ende runterfallen', r.regal && r.runter, JSON.stringify(r));
     ok('Teigi-Lauf: Körner-Serie ×2, ×3 und fällt beim Verpassen', r.serie && r.serie3 && r.serieFaellt, JSON.stringify(r));
     ok('Teigi-Lauf: Rausch räumt Hindernisse weg, Auftrag gibt Punkte', r.rausch && r.auftrag, JSON.stringify(r));
-    ok('Teigi-Lauf: 5 Orte, alle Hindernis-Arten kommen vor', r.orte && r.muster === 'haengt,normal,regal,rollt', r.muster);
+    ok('Teigi-Lauf: 8 Orte, alle Hindernis-Arten kommen vor', r.orte && r.muster === 'haengt,normal,regal,rollt', r.muster);
     ok('Version 297: keine Fehler', d.errors.length === 0, d.errors[0]);
     await d.ctx.close();
   }]);

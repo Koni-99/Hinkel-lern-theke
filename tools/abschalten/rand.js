@@ -64,11 +64,15 @@ const RD_LAUF = {
   laden: [(a, b) => rd_dachboden(a, b, '#8A6038'), (a, b) => rd_keller(a, b, ['#C98458', '#7A4426'])],
   strasse: [(a, b) => rd_himmel(a, b, '#7FB8E6', '#4F93CF'), (a, b) => rd_erde(a, b, '#4E535E')],
   markt: [(a, b) => rd_himmel(a, b, '#8CC3EA', '#5A9FD6'), (a, b) => rd_erde(a, b, '#8D8172')],
+  altstadt: [(a, b) => rd_himmel(a, b, '#7DB9E8', '#4F93CF'), (a, b) => rd_erde(a, b, '#8D8172')],
+  rhein: [(a, b) => rd_himmel(a, b, '#6FA9D6', '#4A7FAE'), (a, b) => rd_erde(a, b, '#8D8172')],
+  weihnacht: [(a, b) => { x.fillStyle = linear(0, b, 0, a, [[0, '#17244E'], [1, '#0A1230']]); x.fillRect(0, a, W, b - a); x.fillStyle = '#FFFFFF'; for (let i = 0; i < 40; i++) { x.globalAlpha = .3 + rd_r(i) * .6; x.fillRect(rd_r(i + 5) * W, a + rd_r(i + 50) * (b - a), 1.8, 1.8); } x.globalAlpha = 1; }, (a, b) => rd_erde(a, b, '#B4C3E0')],
+  traum: [(a, b) => { x.fillStyle = linear(0, b, 0, a, [[0, '#2B1F6A'], [1, '#140E3C']]); x.fillRect(0, a, W, b - a); x.fillStyle = '#FFF6D8'; for (let i = 0; i < 50; i++) { x.globalAlpha = .3 + rd_r(i) * .6; x.beginPath(); x.arc(rd_r(i + 5) * W, a + rd_r(i + 50) * (b - a), 1 + rd_r(i + 8), 0, 7); x.fill(); } x.globalAlpha = 1; }, (a, b) => { x.fillStyle = linear(0, a, 0, b, [[0, '#A98AD0'], [1, '#3A2A78']]); x.fillRect(0, a, W, b - a); for (let i = 0; i < 14; i++) { x.fillStyle = `rgba(255,235,250,${.1 + rd_r(i) * .18})`; x.beginPath(); x.ellipse(30 + rd_r(i + 3) * 300, a + 16 + rd_r(i + 9) * (b - a - 20), 34, 10, 0, 0, 7); x.fill(); } }],
   lager: [(a, b) => { rd_ziegel(a, b, ['#C08763', '#B57A57', '#A96E4C'], '#9C6A4C', 0); rd_regal(20, b - 26, 140, ['sack', 'sack', 'sack']); rd_regal(196, b - 26, 140, ['sack', 'glas', 'sack']); rd_dunkel(a, b, true, .6); }, (a, b) => rd_keller(a, b, ['#C9BCA8', '#7E7060'], ['#7C6A5C', '#6F5E51', '#877466'], '#4C3F36')],
 };
 SPIELE.lauf.rand = function(){
   const weg = (this.weg || 0) + (this.rollen || 0), oi = lauf_ortIndex(weg), n = LAUF_ORTE.length, pxVor = oi > 0 ? LAUF_TX + lauf_grenze(oi) - weg : -9999, pxNach = LAUF_TX + lauf_grenze(oi + 1) - weg;
-  const teil = (ort, a, b) => { if (b <= a) return; const drau = ort === 'strasse' || ort === 'markt'; rd_band('lo_' + ort, rd_oben(), 0, weg * (drau ? .15 : .22), RD_LAUF[ort][0], a, b); rd_band('lu_' + ort, H, rd_unten(), weg, RD_LAUF[ort][1], a, b); };
+  const teil = (ort, a, b) => { if (b <= a) return; const drau = LAUF_DRAUSSEN.includes(ort); rd_band('lo_' + ort, rd_oben(), 0, weg * (drau ? .15 : .22), RD_LAUF[ort][0], a, b); rd_band('lu_' + ort, H, rd_unten(), weg, RD_LAUF[ort][1], a, b); };
   if (pxVor > 0) teil(LAUF_ORTE[(oi + n - 1) % n], 0, Math.min(W, pxVor)); teil(LAUF_ORTE[oi % n], Math.max(0, pxVor), Math.min(W, pxNach)); if (pxNach < W) teil(LAUF_ORTE[(oi + 1) % n], Math.max(0, pxNach), W);
 };
 
