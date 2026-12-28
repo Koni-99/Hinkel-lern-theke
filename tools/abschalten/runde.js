@@ -6,11 +6,11 @@ function standLesen(k = spiel.key){ if ((imRahmen && !WER) || !SPIELE[k].laden) 
 function standWeg(k = spiel.key){ try { localStorage.removeItem(stand_key(k)); } catch {} }
 function standSpeichern(){
   if (!laeuft || !spiel.sichern || (imRahmen && !WER)) return; const d = spiel.sichern(); if (!d) return;
-  try { localStorage.setItem(stand_key(spiel.key), JSON.stringify({ v: 1, d, gem: rundeGemuetlich, stat: RUNDE_STAT, text: spiel.standText(), zeit: spielZeit })); } catch {}
+  try { localStorage.setItem(stand_key(spiel.key), JSON.stringify({ v: 1, d, gem: rundeGemuetlich, meister: rundeMeister, stat: RUNDE_STAT, text: spiel.standText(), zeit: spielZeit })); } catch {}
 }
 function fortsetzen(){
   const s = standLesen(); if (!s) { starten(); return; }
-  const merk = GEMUETLICH; GEMUETLICH = !!s.gem; starten(true); GEMUETLICH = merk; RUNDE_STAT = s.stat || {}; spielZeit = s.zeit || 0;
+  const merk = [GEMUETLICH, MEISTER]; GEMUETLICH = !!s.gem; MEISTER = !!s.meister; starten(true); [GEMUETLICH, MEISTER] = merk; RUNDE_STAT = s.stat || {}; spielZeit = s.zeit || 0;
   try { spiel.laden(s.d); } catch { standWeg(); starten(); }
 }
 
@@ -19,7 +19,7 @@ const ZIEL_LISTE = {
   lauf: [['Sammle 60 Körner', (s, r) => r.koerner, 60], ['Spring auf 3 Regale', (s) => s.st && s.st.regal, 3], ['Schaffe 2-mal den Teigi-Rausch', (s) => s.st && s.st.rausch, 2], ['Lauf 800 Meter', (s, r) => r.meter, 800], ['Schaffe eine Körner-Serie ×3', (s) => s.stufe, 3], ['Lauf 1.500 Meter', (s, r) => r.meter, 1500]],
   chaos: [['Verkaufe 30 Backwaren', (s, r) => r.verkauft, 30], ['Backe 20-mal perfekt', (s) => s.perfekt, 20], ['Kaufe zwei neue Öfen', (s) => s.einr && s.einr.ofen, 2], ['Schaffe 5 Tage', (s, r) => r.tage, 5], ['Hol 15 Sterne', (s) => s.sterne, 15], ['Schaffe 8 Tage', (s, r) => r.tage, 8]],
   tour: [['Spring über 10 Hindernisse', (s) => s.st && s.st.sprung, 10], ['Fahr auf 3 Laster-Dächer', (s) => s.st && s.st.dach, 3], ['Beliefere 4 Filialen ohne Unfall', (s, r) => r.ohneUnfall, 4], ['Schaffe 3 kleine Aufträge', (s) => (s.faktor || 1) - 1, 3], ['Sammle 250 Körner', (s) => s.st && s.st.koerner, 250], ['Beliefere 10 Filialen', (s, r) => r.filialen, 10]],
-  schutz: [['Schaffe 5 Wellen', (s, r) => r.wellen, 5], ['Baue eine Falle auf Stufe 4 aus', (s) => Math.max(0, ...(s.fallen || []).map((f) => Math.max(f.a, f.b))), 4], ['Bring Teigi auf Stufe 5', (s) => Math.max(0, ...(s.fallen || []).filter((f) => f.art === 'teigi').map((f) => f.st)), 5], ['Schaffe 10 Wellen', (s, r) => r.wellen, 10], ['Vertreibe 300 Schädlinge', (s, r) => r.gefangen, 300], ['Rette das Lager: 20 Wellen', (s, r) => r.wellen, 20]],
+  schutz: [['Schaffe 5 Wellen', (s, r) => r.wellen, 5], ['Baue eine Falle auf Stufe 4 aus', (s) => Math.max(0, ...(s.fallen || []).map((f) => Math.max(f.a, f.b))), 4], ['Bring Teigi auf Stufe 5', (s) => Math.max(0, ...(s.fallen || []).filter((f) => f.art === 'teigi').map((f) => f.st)), 5], ['Schaffe 10 Wellen', (s, r) => r.wellen, 10], ['Vertreibe 300 Schädlinge', (s, r) => r.gefangen, 300], ['Schaffe 20 Wellen', (s, r) => r.wellen, 20]],
   schleuder: [['Verjage 15 Mäuse', (s, r) => r.maeuse, 15], ['Fülle 6 Backformen', (s, r) => r.formen, 6], ['Erreiche das Mehllager', (s) => s.level, 6], ['Hol 12 Sterne in einer Runde', (s, r) => r.sterne, 12], ['Erreiche den Kühlraum', (s) => s.level, 11], ['Erreiche den Dachboden', (s) => s.level, 26]],
   stapler: [['Staple 15 Brote', (s, r) => r.brote, 15], ['Setze 5 Brote perfekt hintereinander', (s, r) => r.perfektFolge, 5], ['Staple 25 Brote', (s, r) => r.brote, 25], ['Setze 8 Brote perfekt hintereinander', (s, r) => r.perfektFolge, 8], ['Staple 40 Brote', (s, r) => r.brote, 40], ['Staple 60 Brote', (s, r) => r.brote, 60]],
 };

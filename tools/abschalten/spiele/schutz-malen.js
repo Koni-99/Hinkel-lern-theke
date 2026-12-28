@@ -6,7 +6,7 @@ function sz_knopfFlaeche(b, oben, unten, rand, r = 11){
 }
 /** Text, der notfalls kleiner wird, damit er in die Breite passt */
 function sz_passtText(t, px, py, breite, opt){ x.font = `${opt.art || '800'} ${opt.gr}px "Plus Jakarta Sans", system-ui, sans-serif`; const w = x.measureText(t).width; text(t, px, py, w > breite ? Object.assign({}, opt, { gr: opt.gr * breite / w }) : opt); }
-function sz_preisSchild(px, py, preis, geht, farbe){ const t = String(preis), w = 21 + t.length * 6; rr(px - w / 2, py - 7.5, w, 15, 7.5); x.fillStyle = geht ? farbe || '#4B2A14' : '#8C7F70'; x.fill(); sz_kornIcon(px - w / 2 + 9, py, .62); text(t, px + 6, py + .5, { gr: 11, farbe: geht ? '#FFE9B0' : '#EFE6DA', schat: false }); }
+function sz_preisSchild(px, py, preis, geht, farbe){ const t = String(preis), kl = t.length > 2 && farbe === undefined, w = kl ? 8 + t.length * 7 : 21 + t.length * 6; rr(px - w / 2, py - 7.5, w, 15, 7.5); x.fillStyle = geht ? farbe || '#4B2A14' : '#8C7F70'; x.fill(); if (!kl) sz_kornIcon(px - w / 2 + 9, py, .62); text(t, px + (kl ? 0 : 6), py + .5, { gr: 11, farbe: geht ? '#FFE9B0' : '#EFE6DA', schat: false }); }
 const SZ_MALEN = {
   malen(zeit){
     const flach = !this.drei; if (flach && (!sz_bg || sz_bg.width !== c.width || sz_bg.height !== FELD_PX || sz_bgKarte !== SZ_K)) { sz_bg = sz_hintergrund(SZ_K); sz_bgKarte = SZ_K; }
@@ -22,7 +22,7 @@ const SZ_MALEN = {
     for (const t of this.tiere) if (!SZ_TIERE[t.art].luft) sz_tierMalen(t, zeit);
     for (const f of this.fallen) {
       if (f === this.ausw) { x.strokeStyle = '#FFFFFF'; x.lineWidth = 2.5; x.beginPath(); x.arc(f.x, f.y, 21 + Math.sin(zeit * 6), 0, 7); x.stroke(); }
-      sz_falleMalen(f, zeit);
+      sz_falleMalen(f, zeit); if (f.aus > 0) { x.fillStyle = 'rgba(255,253,245,.82)'; for (let i = 0; i < 5; i++) { sz_kreis(x, f.x + Math.cos(i * 1.3) * 9, f.y + Math.sin(i * 1.3) * 7 - 3, 8 + Math.sin(zeit * 3 + i)); x.fill(); } text(String(Math.ceil(f.aus)), f.x, f.y - 2, { gr: 14, farbe: '#7A5A34', schat: false }); }
       if (f.hilfe) { const b = Math.sin(zeit * 4 + f.x) * 1.5; x.fillStyle = '#5BD46E'; x.strokeStyle = '#1D6A2E'; x.lineWidth = 1; x.beginPath(); x.moveTo(f.x + 13, f.y - 19 + b); x.lineTo(f.x + 18, f.y - 13 + b); x.lineTo(f.x + 8, f.y - 13 + b); x.closePath(); x.fill(); x.stroke(); }
     }
     for (const t of this.tiere) if (SZ_TIERE[t.art].luft) sz_tierMalen(t, zeit);
@@ -66,7 +66,7 @@ const SZ_MALEN = {
   },
   balkenMalen(){
     let boss = null;
-    for (const t of this.tiere) { if (!t.p) continue; if (t.art === 'boss') { if (!boss || t.d > boss.d) boss = t; } if (t.art !== 'boss' && t.art !== 'wagen' && !(t.art === 'dick' && t.hp < t.max)) continue; const bw = t.art === 'dick' ? 22 : t.art === 'boss' ? 48 : 38, yy = t.y - (t.art === 'dick' ? 20 : t.art === 'boss' ? 34 : 26), v = Math.max(0, t.hp / t.max); rr(t.x - bw / 2, yy, bw, 5, 2.5); x.fillStyle = 'rgba(40,20,5,.65)'; x.fill(); if (v > .04) { rr(t.x - bw / 2 + 1, yy + 1, (bw - 2) * v, 3, 1.5); x.fillStyle = v > .5 ? '#5BD46E' : v > .25 ? '#F2B400' : '#E0452E'; x.fill(); } }
+    for (const t of this.tiere) { if (!t.p) continue; const B = SZ_TIERE[t.art].boss; if (B) { if (!boss || t.d > boss.d) boss = t; } if (t.brandT > 0 && !this.drei) { x.fillStyle = 'rgba(255,130,30,.55)'; sz_kreis(x, t.x, t.y - 6, 5); x.fill(); } if (!B && !SZ_TIERE[t.art].zaeh && !(t.art === 'dick' && t.hp < t.max)) continue; const bw = t.art === 'dick' ? 22 : B ? 48 : 38, yy = t.y - (t.art === 'dick' ? 20 : B ? 36 : 26), v = Math.max(0, t.hp / t.max); rr(t.x - bw / 2, yy, bw, 5, 2.5); x.fillStyle = 'rgba(40,20,5,.65)'; x.fill(); if (v > .04) { rr(t.x - bw / 2 + 1, yy + 1, (bw - 2) * v, 3, 1.5); x.fillStyle = v > .5 ? '#5BD46E' : v > .25 ? '#F2B400' : '#E0452E'; x.fill(); } }
     this.boss = boss;
   },
   geistMalen(g, zeit){
@@ -89,9 +89,9 @@ const SZ_MALEN = {
     // Mitte: nächste Welle oder Erklärung zur gewählten Falle
     const lw = 226 - lx, info = this.bau; rr(lx, 378, lw, 40, 10); x.fillStyle = 'rgba(40,20,8,.72)'; x.fill();
     if (info) { const A = SZ_ARTEN[info]; sz_passtText(A.n, lx + lw / 2, 390, lw - 12, { gr: 13, farbe: '#FFE08A', schat: false }); sz_passtText(this.finger ? A.info : 'Tippe aufs Feld', lx + lw / 2, 406, lw - 12, { gr: 11, farbe: '#F5E6C8', art: '700', schat: false }); }
-    else if (this.boss && !this.boss.weg) { const v = Math.max(0, this.boss.hp / this.boss.max), bx = lx + 30, bb = lw - 36; sz_tierIcon('boss', lx + 15, 400, .42); text('Riesenratte', bx + bb / 2, 388, { gr: 11.5, farbe: '#FFB49C', schat: false }); rr(bx, 397, bb, 13, 6.5); x.fillStyle = 'rgba(0,0,0,.5)'; x.fill(); if (v > .03) { rr(bx + 1.5, 398.5, (bb - 3) * v, 10, 5); x.fillStyle = linear(0, 398, 0, 409, [[0, '#FF8A6A'], [1, '#C0281C']]); x.fill(); } x.fillStyle = 'rgba(255,246,220,.75)'; for (const q of [1 / 3, 2 / 3]) x.fillRect(bx + bb * q, 398, 1.5, 11); }
+    else if (this.boss && !this.boss.weg) { const v = Math.max(0, this.boss.hp / this.boss.max), bx = lx + 30, bb = lw - 36; sz_tierIcon(this.boss.art, lx + 15, 400, .42); sz_passtText(SZ_TIERE[this.boss.art].name, bx + bb / 2, 388, bb, { gr: 11.5, farbe: '#FFB49C', schat: false }); rr(bx, 397, bb, 13, 6.5); x.fillStyle = 'rgba(0,0,0,.5)'; x.fill(); if (v > .03) { rr(bx + 1.5, 398.5, (bb - 3) * v, 10, 5); x.fillStyle = linear(0, 398, 0, 409, [[0, '#FF8A6A'], [1, '#C0281C']]); x.fill(); } x.fillStyle = 'rgba(255,246,220,.75)'; for (const q of [1 / 3, 2 / 3]) x.fillRect(bx + bb * q, 398, 1.5, 11); }
     else {
-      const w = this.pause > 0 || this.fertigBis >= this.welle ? this.welle + 1 : this.warteschlange && !this.warteschlange.length ? this.welle + 1 : this.welle, zaehl = {}; for (const [art, n] of sz_welle(w)) zaehl[art] = (zaehl[art] || 0) + n;
+      const w = this.vorschauWelle(), zaehl = {}; for (const [art, n] of sz_welle(w)) zaehl[art] = (zaehl[art] || 0) + n;
       const arten = SZ_TIER_REIHE.filter((a) => zaehl[a]), br = Math.min(42, (lw - 8) / arten.length); text(w === this.welle ? 'Jetzt' : 'Gleich', lx + lw / 2, 385, { gr: 10.5, farbe: '#E8CFA0', art: '700', schat: false });
       arten.forEach((a, i) => { const px = lx + lw / 2 + (i - (arten.length - 1) / 2) * br; sz_tierIcon(a, px - 3, 400, .62); x.lineWidth = 3; x.strokeStyle = 'rgba(40,20,8,.95)'; x.font = '800 11px "Plus Jakarta Sans", system-ui, sans-serif'; x.textAlign = 'center'; x.strokeText(String(zaehl[a]), px + 9, 411); text(String(zaehl[a]), px + 9, 411, { gr: 11, farbe: '#FFFFFF', schat: false }); });
     }
@@ -106,8 +106,8 @@ const SZ_MALEN = {
     for (const b of this.leiste()) {
       const geht = b.frei && !b.voll && this.geld >= b.preis, an = this.bau === b.art, mx = b.rx + b.w / 2, neu = this.neuArt > 0 && b.frei && SZ_ARTEN[b.art].ab === this.fertigBis + 1;
       sz_knopfFlaeche(b, !b.frei ? '#8E7A64' : an ? '#FFF6C8' : geht ? '#FFFBF2' : '#D8CBB6', !b.frei ? '#6A5540' : an ? '#FFC72C' : geht ? '#EBD3A2' : '#B5A48A', an ? '#FFFFFF' : neu ? '#5BD46E' : '#5E3A1E', 9);
-      x.save(); x.globalAlpha = geht || an ? 1 : b.frei ? .55 : .3; if (neu) x.translate(0, -Math.abs(Math.sin(zeit * 5)) * 3); sz_falleMalen({ art: b.art, x: mx, y: 440 + (b.art === 'teigi' ? 1 : 0), a: 0, b: 0, st: 1 }, zeit, 'icon'); x.restore();
-      if (!b.frei) { x.fillStyle = '#FFF6E4'; rr(mx - 6, 438, 12, 9, 2); x.fill(); x.strokeStyle = '#FFF6E4'; x.lineWidth = 2; x.beginPath(); x.arc(mx, 438, 4, Math.PI, 0); x.stroke(); text(`Welle ${SZ_ARTEN[b.art].ab}`, mx, 466, { gr: 10.5, farbe: '#FFF6E4', schat: false }); }
+      x.save(); x.globalAlpha = geht || an ? 1 : b.frei ? .55 : .3; if (neu) x.translate(0, -Math.abs(Math.sin(zeit * 5)) * 3); x.translate(mx, 440 + (b.art === 'teigi' ? 1 : 0)); x.scale(.86, .86); sz_falleMalen({ art: b.art, x: 0, y: 0, a: 0, b: 0, st: 1 }, zeit, 'icon'); x.restore();
+      if (!b.frei) { x.fillStyle = '#FFF6E4'; rr(mx - 6, 438, 12, 9, 2); x.fill(); x.strokeStyle = '#FFF6E4'; x.lineWidth = 2; x.beginPath(); x.arc(mx, 438, 4, Math.PI, 0); x.stroke(); text(`W. ${SZ_ARTEN[b.art].ab}`, mx, 466, { gr: 10.5, farbe: '#FFF6E4', schat: false }); }
       else if (b.voll) text('steht', mx, 466, { gr: 10.5, farbe: '#5E4A34', schat: false });
       else sz_preisSchild(mx, 467, b.preis, geht);
     }
@@ -116,7 +116,7 @@ const SZ_MALEN = {
     const f = this.ausw, A = SZ_ARTEN[f.art], k = this.menuKnoepfe();
     x.fillStyle = 'rgba(35,16,5,.55)'; x.fillRect(0, 368, W, 112); x.fillStyle = '#FFC72C'; x.fillRect(0, 367, W, 2);
     sz_passtText(A.held ? `Teigi, Stufe ${f.st}` : A.n, 10, 383, 126, { gr: 14, farbe: '#FFE08A', ausr: 'left' });
-    sz_passtText(f.art === 'korn' ? `${f.s.ertrag} Körner je Ernte` : f.art === 'minz' ? `Bremst ${Math.round(f.s.bremse * 100)} %` : `Schaden ${Math.round(f.s.schaden * f.s.n)}${f.hilfe ? `, +${Math.round(f.hilfe * 100)} % Tempo` : ''}`, 10, 399, 126, { gr: 11, farbe: '#F5E6C8', art: '700', ausr: 'left', schat: false });
+    sz_passtText(f.art === 'korn' ? `${f.s.ertrag} Körner je Ernte` : f.art === 'minz' ? `Bremst ${Math.round(f.s.bremse * 100)} %` : `Schaden ${Math.round(f.s.schaden * (f.s.n || 1))}${f.hilfe ? `, +${Math.round(f.hilfe * 100)} % Tempo` : ''}`, 10, 399, 126, { gr: 11, farbe: '#F5E6C8', art: '700', ausr: 'left', schat: false });
     for (const b of k) {
       const mx = b.rx + b.w / 2;
       if (b.typ === 'ziel') { sz_knopfFlaeche(b, '#FFFBF2', '#E4CDA0', '#5E3A1E'); text('Zielt auf', mx, b.ry + 11, { gr: 10.5, farbe: '#7A5A34', art: '700', schat: false }); text(SZ_ZIELWAHL[f.wahl], mx, b.ry + 25, { gr: 13, farbe: '#4B2A14', schat: false }); }
@@ -147,7 +147,7 @@ const SZ_MALEN = {
       const p = (zeit * .45) % 1, t = ease.aus(Math.min(1, p * 1.5)), zx = 150, zy = 214, px = lerp(26, zx, t), py = lerp(440, zy + 30, t); this.zettel('Zieh die Mausefalle neben den Weg', 104);
       x.globalAlpha = p > .85 ? (1 - p) / .15 : 1; if (t > .1) sz_falleMalen({ art: 'falle', x: px, y: py - 26, a: 0, b: 0, ein: 1 }, zeit, this.drei ? 'icon' : undefined); x.fillStyle = '#FFE3C4'; x.strokeStyle = '#4B2A14'; x.lineWidth = 2; x.beginPath(); x.moveTo(px - 5, py + 26); x.lineTo(px - 5, py + 2); x.quadraticCurveTo(px, py - 6, px + 5, py + 2); x.lineTo(px + 5, py + 12); x.quadraticCurveTo(px + 16, py + 12, px + 14, py + 26); x.closePath(); x.fill(); x.stroke(); x.globalAlpha = 1;
     } else if (this.hinweise.length && this.banner <= 0 && !this.bau) { const h = this.hinweise[0]; x.globalAlpha = Math.min(1, h.z * 5, (4 - h.z) * 3); this.zettel(h.t, 104); x.globalAlpha = 1; }
-    if (this.gem) text('Gemütlich', 14, 58, { gr: 10.5, farbe: 'rgba(255,240,215,.9)', ausr: 'left', schat: false });
+    if (this.gem || this.meister) text(this.gem ? 'Feierabend' : 'Meister', 14, 58, { gr: 10.5, farbe: 'rgba(255,240,215,.9)', ausr: 'left', schat: false });
     if (this.banner > 0 && !this.bau) { const a = klemm(this.banner * 3, 0, 1); x.save(); x.globalAlpha = a; x.translate(W / 2, 48); x.scale(.9 + a * .1, .9 + a * .1); x.font = '700 10.5px "Plus Jakarta Sans", system-ui, sans-serif'; const bw = klemm(x.measureText(this.bannerSub).width + 30, 130, 336); rr(-bw / 2, -17, bw, 34, 13); x.fillStyle = linear(0, -17, 0, 17, [[0, '#8C3F2E'], [1, '#5A2014']]); x.fill(); x.strokeStyle = '#FFC72C'; x.lineWidth = 1.8; x.stroke(); text(this.bannerText, 0, -6, { gr: 15, farbe: '#FFE08A', schrift: 'Fraunces' }); sz_passtText(this.bannerSub, 0, 9, bw - 20, { gr: 10.5, farbe: '#FFF0D4', art: '700', schat: false }); x.restore(); }
   },
   zettel(t, yy){ x.font = '800 13px "Plus Jakarta Sans", system-ui, sans-serif'; const bw = Math.min(340, x.measureText(t).width + 28); rr(W / 2 - bw / 2, yy - 14, bw, 28, 14); x.fillStyle = 'rgba(43,23,10,.92)'; x.fill(); x.strokeStyle = '#FFC72C'; x.lineWidth = 1.6; x.stroke(); sz_passtText(t, W / 2, yy, bw - 22, { gr: 13, farbe: '#FFE08A', schat: false }); },

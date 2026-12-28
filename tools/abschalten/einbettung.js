@@ -9,7 +9,7 @@ function waehle(k){
 }
 const melde = (d) => { try { if (parent !== window) parent.postMessage(d, location.origin); } catch {} };
 // Gemütliche Runden zählen nicht (Version 267)
-const altEnde = ende; ende = function (p, z) { const gem = rundeGemuetlich; altEnde(p, z); if (!gem) melde({ typ: 'lt-abschalten-ende', key: spiel.key, punkte: p }); };
+const altEnde = ende; ende = function (p, z) { const gem = rundeGemuetlich || rundeMeister; altEnde(p, z); if (!gem) melde({ typ: 'lt-abschalten-ende', key: spiel.key, punkte: p }); };
 addEventListener('message', (e) => {
   if (e.origin !== location.origin) return;
   const d = e.data || {};

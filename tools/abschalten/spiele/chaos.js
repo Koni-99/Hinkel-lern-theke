@@ -237,7 +237,7 @@ SPIELE.chaos = {
     if (this.phase !== 'abschluss') return;
     if (this.gem && this.tag >= 7) { this.phase = 'fertig'; ende(this.aktuellePunkte(), `Eine gemütliche Woche gebacken, ${this.serviert} Kunden bedient, ${this.sterne} Sterne geholt.`); return; }
     this.phase = 'zwischen'; const weiter = () => { this.phase = 'laden'; this.phaseT = 0; FX.texte = []; standSpeichern(); };
-    if (this.tag % 2) frage((ok) => { if (ok) { this.punkte += 25; this.kasse += 25; schwebText('+25 Geld', W / 2, 240, F.gruen, 24); teilchen(W / 2, 240, { n: 24, form: 'stern' }); } weiter(); });
+    if (this.tag % 2 && !this.gem) frage((ok) => { if (ok) { this.punkte += 25; this.kasse += 25; schwebText('+25 Geld', W / 2, 240, F.gruen, 24); teilchen(W / 2, 240, { n: 24, form: 'stern' }); } weiter(); });
     else if (!karten(kartenAuswahl(CH_VERB, this.verb, (k) => !this.gem || !['geduld', 'leben', 'ruhig'].includes(k)), 'Geschenk des Tages', (k) => { this.karteNehmen(k); weiter(); })) weiter();
   },
   karteNehmen(k){ this.verb[k]++; if (k === 'leben') { this.maxLeben++; this.leben++; } },

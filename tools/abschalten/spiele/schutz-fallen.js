@@ -74,17 +74,39 @@ const SZ_ARTEN = {
       { n: 'Feierabend-Korn', z: '+25 nach jeder Welle', p: 90, m: (s) => { s.welle = 25; } },
       { n: 'Einkaufshilfe', z: 'Alles 10 % billiger', p: 210, m: (s) => { s.rabatt = .1; } },
       { n: 'Marktstand', z: '+1 Korn je Schädling', p: 460, m: (s) => { s.markt = 1; s.welle = 60; } }]] },
+  ofen: { n: 'Backofen', kurz: 'Ofen', preis: 95, ab: 7, info: 'Hitze für alle ringsum', basis: { reich: 54, schaden: 2.4, cd: .7, ziel: 'alle' },
+    wege: [[
+      { n: 'Mehr Glut', z: 'Mehr Schaden', p: 60, m: (s) => { s.schaden += 1.8; } },
+      { n: 'Oberhitze', z: 'Brennt kurz nach', p: 120, m: (s) => { s.brand = 3; } },
+      { n: 'Steinofen', z: 'Viel heißer', p: 290, m: (s) => { s.schaden += 7; s.brand = 9; } },
+      { n: 'Drachenofen', z: 'Glutheiß, auf Panzer', p: 620, m: (s) => { s.schaden += 20; s.brand = 26; s.wucht = true; } }], [
+      { n: 'Umluft', z: 'Mehr Reichweite', p: 55, m: (s) => { s.reich += 12; } },
+      { n: 'Schnell-Aufheizen', z: 'Heizt öfter', p: 110, m: (s) => { s.cd *= .7; } },
+      { n: 'Heißer Dampf', z: 'Zeigt getarnte, bremst', p: 260, m: (s) => { s.sieht = true; s.blend = .4; s.schaden += 3; } },
+      { n: 'Etagenofen', z: 'Riesig, Nachbarn +30 %', p: 580, m: (s) => { s.reich += 26; s.boost = .3; s.schaden += 9; } }]] },
+  kuehl: { n: 'Kühlkammer', kurz: 'Kühlung', preis: 105, ab: 9, info: 'Friert Gruppen ein', basis: { reich: 78, schaden: 4, cd: 3.4, radius: 30, eis: .9, ziel: 'alle' },
+    wege: [[
+      { n: 'Dicke Tür', z: 'Friert länger', p: 60, m: (s) => { s.eis += .4; } },
+      { n: 'Eis-Splitter', z: 'Mehr Schaden', p: 125, m: (s) => { s.schaden += 8; } },
+      { n: 'Schockfroster', z: 'Gefrorene: +35 %', p: 290, m: (s) => { s.sproede = .35; s.schaden += 10; } },
+      { n: 'Ewiges Eis', z: 'Klirrt, trifft Bosse', p: 640, m: (s) => { s.sproede = .7; s.schaden += 45; s.boss = 2; s.wucht = true; } }], [
+      { n: 'Zweiter Lüfter', z: 'Friert öfter', p: 55, m: (s) => { s.cd *= .78; } },
+      { n: 'Großer Hauch', z: 'Trifft mehr', p: 115, m: (s) => { s.radius += 14; s.reich += 10; } },
+      { n: 'Nordwind', z: 'Weht sie zurück', p: 270, m: (s) => { s.wind = 26; s.schaden += 5; } },
+      { n: 'Schneesturm', z: 'Riesig und schnell', p: 610, m: (s) => { s.radius += 30; s.cd *= .62; s.wind = 34; s.schaden += 12; } }]] },
   teigi: { n: 'Teigi', kurz: 'Teigi', preis: 60, ab: 2, max: 1, held: true, info: 'Wird selbst stärker', basis: { reich: 78, schaden: 2, cd: .8, n: 1, durch: 1, ziel: 'alle' } },
 };
-const SZ_REIHE = ['falle', 'licht', 'teigi', 'minz', 'korn', 'kleber', 'teig', 'katze'];
-const SZ_WEGNAME = { falle: ['Kraft', 'Tempo'], licht: ['Blitz', 'Licht'], minz: ['Frost', 'Duft'], kleber: ['Klebrig', 'Flott'], teig: ['Wumms', 'Regen'], katze: ['Krallen', 'Jagd'], korn: ['Ernte', 'Handel'] };
+const SZ_REIHE = ['falle', 'licht', 'teigi', 'minz', 'korn', 'kleber', 'teig', 'katze', 'ofen', 'kuehl'];
+/** Schadensart je Falle: entscheidet mit SZ_TIERE[…].mal, wie gut sie wirkt */
+const SZ_TYP = { falle: 'wurf', teigi: 'wurf', licht: 'blitz', minz: 'duft', kleber: 'kleber', teig: 'wucht', katze: 'kralle', ofen: 'hitze', kuehl: 'kaelte' };
+const SZ_WEGNAME = { falle: ['Kraft', 'Tempo'], licht: ['Blitz', 'Licht'], minz: ['Frost', 'Duft'], kleber: ['Klebrig', 'Flott'], teig: ['Wumms', 'Regen'], katze: ['Krallen', 'Jagd'], korn: ['Ernte', 'Handel'], ofen: ['Glut', 'Umluft'], kuehl: ['Eis', 'Wind'] };
 const SZ_WEGFARBE = [['#F08A3C', '#C4501A'], ['#4FA8E0', '#1F6CA8']];
 /** Teigi steigt von selbst auf: so viel Erfahrung braucht jede Stufe (1 je Schädling, 8 je Welle) */
 const SZ_HELD = [0, 22, 50, 90, 140, 205, 285, 380, 490, 620];
 const sz_heldStufe = (xp) => { let s = 1; while (s < 10 && xp >= SZ_HELD[s]) s++; return s; };
 /** Fertige Werte einer Falle aus Grundwerten, Ausbau und Karten */
 function sz_werte(f, verb = {}){
-  const A = SZ_ARTEN[f.art], s = Object.assign({}, A.basis);
+  const A = SZ_ARTEN[f.art], s = Object.assign({ typ: SZ_TYP[f.art] }, A.basis);
   if (A.held) { const l = f.st || 1; s.schaden = 1.6 + l * 1; s.cd = .84 - l * .035; s.reich = 74 + l * 4; if (l >= 5) s.sieht = true; if (l >= 4) s.n = 2; if (l >= 8) { s.n = 3; s.durch = 2; } if (l >= 6) s.wucht = true; }
   else { for (let i = 0; i < f.a; i++) A.wege[0][i].m(s); for (let i = 0; i < f.b; i++) A.wege[1][i].m(s); }
   s.reich *= 1 + .1 * (verb.reich || 0); s.cd *= 1 - .12 * (verb.tempo || 0);
@@ -162,6 +184,21 @@ const SZ_AUFBAU = {
     if (b >= 1) { g.fillStyle = '#2E86C8'; g.beginPath(); g.moveTo(-7, 4.4); g.quadraticCurveTo(0, 8.2, 7, 4.4); g.lineTo(6.6, 6.6); g.quadraticCurveTo(0, 10.4, -6.6, 6.6); g.closePath(); g.fill(); g.fillStyle = '#FFC72C'; sz_kreis(g, 0, 8.4, 1.8); g.fill(); }
     if (a >= 4) { g.fillStyle = '#FFC72C'; g.strokeStyle = '#8A5A00'; g.lineWidth = .9; g.beginPath(); g.moveTo(-6, -10); g.lineTo(-7, -17); g.lineTo(-3, -13.4); g.lineTo(0, -18.6); g.lineTo(3, -13.4); g.lineTo(7, -17); g.lineTo(6, -10); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#E0452E'; sz_kreis(g, 0, -13, 1.4); g.fill(); }
     if (b >= 4) { g.fillStyle = '#1E2230'; g.beginPath(); g.moveTo(-10, -6); g.quadraticCurveTo(0, -9, 10, -6); g.lineTo(10, -2); g.quadraticCurveTo(0, -4, -10, -2); g.closePath(); g.fill(); for (const s of [-1, 1]) { g.fillStyle = '#C8F75A'; sz_oval(g, s * 4.3, -4.4, 2.3, 1.4); g.fill(); } }
+  },
+  ofen(g, a, b){
+    const l = Math.max(a, b), f = l >= 4 ? ['#FFE48A', '#B57A10'] : l >= 3 ? ['#D8E0E8', '#7C8896'] : ['#D8754A', '#8E3E1C'], w = 11 + b * .5;
+    g.strokeStyle = 'rgba(50,20,5,.75)'; g.lineWidth = 1.1; g.fillStyle = linear(0, -12, 0, 12, [[0, f[0]], [1, f[1]]]); g.beginPath(); g.moveTo(-w, 11); g.lineTo(-w, -2); g.quadraticCurveTo(-w, -12, 0, -12); g.quadraticCurveTo(w, -12, w, -2); g.lineTo(w, 11); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = f[1]; sz_rr(g, -3, -17, 6, 6, 1.5); g.fill(); g.stroke();
+    const m = b >= 4 ? 2 : 1; for (let i = 0; i < m; i++) { const y = m > 1 ? -5 + i * 9 : 0, h = m > 1 ? 7 : 15; g.fillStyle = radial(0, y + h * .5, 1, 9, [[0, '#FFF6B0'], [.5, a >= 3 ? '#FF7A1E' : '#FFA82E'], [1, '#6E1E08']]); g.beginPath(); g.moveTo(-7.5, y + h * .55); g.quadraticCurveTo(-7.5, y - h * .5, 0, y - h * .5); g.quadraticCurveTo(7.5, y - h * .5, 7.5, y + h * .55); g.closePath(); g.fill(); g.stroke(); }
+    if (a >= 1) for (let i = 0; i < 1 + a; i++) { const px = (i - a / 2) * 3.4; g.fillStyle = i % 2 ? '#FFE27A' : '#FF8A2E'; g.beginPath(); g.moveTo(px - 2, 8); g.quadraticCurveTo(px - 1.6, 3, px, 0 - (i % 2) * 2); g.quadraticCurveTo(px + 1.6, 3, px + 2, 8); g.closePath(); g.fill(); }
+    if (b >= 1) { g.strokeStyle = '#BFE4FA'; g.lineWidth = 1.5; for (const s of [-1, 1]) { g.beginPath(); g.arc(s * 13, -4, 3 + b * .5, s > 0 ? -1.2 : 1.9, s > 0 ? 1.2 : 4.4); g.stroke(); } }
+  },
+  kuehl(g, a, b){
+    const l = Math.max(a, b), h = 24 + a, f = l >= 4 ? ['#FFFFFF', '#5CB8E8'] : l >= 3 ? ['#F2FBFF', '#8FC4DE'] : ['#FFFFFF', '#A9BECB'];
+    g.strokeStyle = 'rgba(20,50,75,.75)'; g.lineWidth = 1.1; g.fillStyle = linear(-10, 0, 10, 0, [[0, f[0]], [1, f[1]]]); sz_rr(g, -10, -h / 2, 20, h, 3); g.fill(); g.stroke(); g.fillStyle = '#CFEFFD'; sz_rr(g, -7, -h / 2 + 3, 14, h * .5, 2); g.fill(); g.stroke();
+    g.strokeStyle = a >= 3 ? '#1F6CA8' : '#4FA8E0'; g.lineWidth = 1.5; for (let i = 0; i < 3; i++) { const w = i * 1.047, r = 4.4 + a * .4; g.beginPath(); g.moveTo(Math.cos(w) * r, -h / 4 + 3 + Math.sin(w) * r); g.lineTo(-Math.cos(w) * r, -h / 4 + 3 - Math.sin(w) * r); g.stroke(); }
+    g.fillStyle = '#5E6E7A'; sz_rr(g, 5, 3, 2, 7, 1); g.fill(); if (b >= 1) for (let i = 0; i < Math.min(2, b); i++) { g.fillStyle = '#2E86C8'; sz_kreis(g, -5 + i * 6, h / 2 - 5, 2.8); g.fill(); g.stroke(); }
+    if (a >= 2) for (let i = 0; i < 2 + a; i++) { const px = -9 + i * 18 / (1 + a); g.fillStyle = '#E9FBFF'; g.beginPath(); g.moveTo(px - 2, -h / 2); g.lineTo(px, -h / 2 - 5 - (i % 2) * 2); g.lineTo(px + 2, -h / 2); g.closePath(); g.fill(); g.stroke(); }
   },
   korn(g, a, b){
     g.strokeStyle = 'rgba(80,45,10,.7)'; g.lineWidth = 1.1;

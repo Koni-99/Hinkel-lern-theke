@@ -15,7 +15,7 @@ export const abschaltenSpiel = (k: string) => ABSCHALTEN_SPIELE.find((s) => s.ke
 
 /** Version 267: Medaillen je Spiel [Bronze, Silber, Gold] (gleiche Werte wie `medaillen` in tools/abschalten/spiele/*.js) */
 export const MEDAILLEN: Record<string, [number, number, number]> = {
-  lauf: [250, 1200, 4000], chaos: [600, 1800, 4000], tour: [800, 2000, 4000], schutz: [800, 2400, 5000], schleuder: [500, 1300, 2600], stapler: [150, 500, 1200],
+  lauf: [250, 1200, 4000], chaos: [600, 1800, 4000], tour: [800, 2000, 4000], schutz: [800, 2400, 8000], schleuder: [500, 1300, 2600], stapler: [150, 500, 1200],
 };
 export const MEDAILLE_NAMEN = ['', 'Bronze', 'Silber', 'Gold'];
 /** 0 = keine, 1 Bronze, 2 Silber, 3 Gold */

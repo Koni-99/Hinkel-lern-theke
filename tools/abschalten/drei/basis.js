@@ -9,8 +9,8 @@ const d3_wunsch = () => { try { const v = localStorage.getItem('lt_ab_3d') || ''
 function d3_setzen(v){ try { localStorage.setItem('lt_ab_3d', v === 'lahm' ? 'lahm ' + tagKey() : v); } catch {} D3.an = D3.da && v !== 'aus' && v !== 'lahm'; if (D3.cv) D3.cv.style.display = D3.an ? '' : 'none'; D3.fein = 1; D3.schatten = true; for (const k of Object.keys(DREI)) if (DREI[k].w) DREI[k].w.sonne.castShadow = true; groesse(); if (!D3.da && v !== 'aus' && v !== 'lahm') d3_laden(); }
 /** Schalter „3D-Grafik“ auf der Startkarte: nur, wenn das Gerät 3D kann (oder es hier ausgeschaltet wurde) */
 function d3_schalter(){
-  document.querySelector('.schalter-3d')?.remove(); const vor = ueber.querySelector('.schalter'); if (!vor || !ueber.classList.contains('start') || !(D3.da || ['aus', 'lahm'].includes(d3_wunsch()))) return;
-  const b = document.createElement('button'); b.type = 'button'; b.className = 'schalter schalter-3d'; b.setAttribute('aria-pressed', String(D3.an)); b.innerHTML = `<span class="spur"></span><span>3D-Grafik<small>${d3_wunsch() === 'lahm' ? 'Hat heute geruckelt, darum einfacher. Hier wieder an.' : 'Ohne 3D braucht das Spiel weniger Akku.'}</small></span>`; vor.after(b);
+  document.querySelector('.schalter-3d')?.remove(); const vor = ueber.querySelector('.modus') || ueber.querySelector('.los'); if (!vor || !ueber.classList.contains('start') || !(D3.da || ['aus', 'lahm'].includes(d3_wunsch()))) return;
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'schalter schalter-3d'; b.setAttribute('aria-pressed', String(D3.an)); b.innerHTML = `<span class="spur"></span><span>3D-Grafik<small>${d3_wunsch() === 'lahm' ? 'Hat heute geruckelt, darum einfacher. Hier wieder an.' : 'Ohne 3D braucht das Spiel weniger Akku.'}</small></span>`; if (vor.classList.contains('los')) vor.before(b); else vor.after(b);
   b.addEventListener('click', () => { const an = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(an)); d3_setzen(an ? 'an' : 'aus'); });
 }
 function d3_hinweis(an){ feld.classList.toggle('laedt-3d', an); }

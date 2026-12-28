@@ -246,6 +246,7 @@ const SYM = {
 /** Text von außen (Namen, Fragen) nie als Seiten-Code einsetzen (Version 301) */
 const sicher = (t) => String(t ?? '').replace(/[&<>"']/g, (z) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[z]);
 function frage(cb){
+  if (rundeGemuetlich) return; // Feierabend: keine Wissensfragen (Version 307)
   frageOffen = true;
   const [q, opts, ok] = FRAGEN[Math.floor(Math.random() * FRAGEN.length)];
   const reihe = opts.map((t, i) => ({ t, ok: i === ok })).sort(() => Math.random() - .5);
@@ -274,6 +275,14 @@ function brumm(ms = 30){ try { if (!ohneBewegung && navigator.vibrate) navigator
 /** Gemütlich: langsamer, ohne Zeitdruck (jedes Spiel liest GEMUETLICH in start/tick). Zählt nicht für Rekord und Bestenliste. */
 let GEMUETLICH = (() => { try { return localStorage.getItem('lt_abschalten_gemuetlich') === '1'; } catch { return false; } })();
 let rundeGemuetlich = false;
+/** Meister (Version 307): deutlich schwerer, mit eigenem Rekord nur auf diesem Gerät. Jedes Spiel liest MEISTER in start(). */
+let MEISTER = (() => { try { return !GEMUETLICH && localStorage.getItem('lt_abschalten_meister') === '1'; } catch { return false; } })();
+let rundeMeister = false;
+const MODI = { feierabend: ['Feierabend', 'Ruhig, ohne Fragen. Zählt nicht für den Rekord.'], normal: ['Normal', 'Zählt für Rekord, Medaillen und Bestenliste.'], meister: ['Meister', 'Viel schwerer, mit eigenem Meister-Rekord.'] };
+const modusJetzt = () => GEMUETLICH ? 'feierabend' : MEISTER ? 'meister' : 'normal';
+function modusSetzen(m){ GEMUETLICH = m === 'feierabend'; MEISTER = m === 'meister'; try { localStorage.setItem('lt_abschalten_gemuetlich', GEMUETLICH ? '1' : '0'); localStorage.setItem('lt_abschalten_meister', MEISTER ? '1' : '0'); } catch {} }
+const modusHtml = () => `<div class="modus"><div role="group" aria-label="Spielart">${Object.keys(MODI).map((k) => `<button type="button" data-m="${k}" aria-pressed="${k === modusJetzt()}">${MODI[k][0]}</button>`).join('')}</div><small>${modusText()}</small></div>`;
+const modusText = () => { const r = MEISTER ? rekordLesen('meister_' + spiel.key) : 0; return MODI[modusJetzt()][1] + (r ? ` Bisher ${r.toLocaleString('de-DE')}.` : ''); };
 /** Kollegen-Rekorde je Spiel (von der App): { lauf: [{ name, punkte }], … }, ohne mich selbst */
 let ZIELE = {};
 /** Medaillen-Grenzen je Spiel [Bronze, Silber, Gold]; Standard aus dem Spiel (spiel.medaillen), die App darf überschreiben */
@@ -291,7 +300,7 @@ function setTeigiSvg(svg, skala = 1){ if (!svg || typeof svg !== 'string' || svg
 let zielStand = { schon: new Set() };
 function naechstesZiel(p){ return (ZIELE[spiel.key] || []).filter((z) => z.punkte > p).sort((a, b) => a.punkte - b.punkte)[0] || null; }
 function zielTick(p){
-  if (rundeGemuetlich) return;
+  if (rundeGemuetlich || rundeMeister) return;
   for (const z of ZIELE[spiel.key] || []) {
     if (p > z.punkte && z.punkte > 0 && !zielStand.schon.has(z.name) && zielStand.start <= z.punkte) {
       zielStand.schon.add(z.name);
@@ -301,7 +310,7 @@ function zielTick(p){
 }
 let zielSicht = { name: '', ab: 0 };
 function zielMalen(){
-  if (!laeuft || rundeGemuetlich || !spiel.aktuellePunkte || spiel.banner > 0) return;
+  if (!laeuft || rundeGemuetlich || rundeMeister || !spiel.aktuellePunkte || spiel.banner > 0) return;
   const p = spiel.aktuellePunkte(), z = naechstesZiel(p); if (!z) return;
   // Version 304: nur kurz zeigen, und wieder, wenn es knapp wird
   if (zielSicht.name !== z.name || spielZeit < zielSicht.ab) zielSicht = { name: z.name, ab: spielZeit }; const da = spielZeit - zielSicht.ab, sicht = p > z.punkte * .85 ? 1 : klemm((4 - da) * 2, 0, 1); if (!sicht) return;
@@ -349,6 +358,8 @@ const pauseStil = document.createElement('style');
 pauseStil.textContent = '.pause-knopf{position:absolute;left:50%;top:calc(10px + var(--oben,0px));transform:translateX(-50%);z-index:3;width:36px;height:36px;border-radius:50%;border:none;display:flex;align-items:center;justify-content:center;background:rgba(43,23,10,.55);color:#FFE9B0;cursor:pointer;box-shadow:0 4px 10px -4px rgba(0,0,0,.5)}.pause-knopf:active{transform:translateX(-50%) scale(.92)}'
   + '.schalter{display:flex;align-items:center;gap:10px;width:100%;padding:5px 12px;border-radius:12px;border:2px solid #EADBC0;background:#FFFFFF;cursor:pointer;text-align:left;font:700 14px var(--text);color:#2B170A}.schalter .spur{flex:0 0 42px;height:24px;border-radius:999px;background:#D9CBB2;position:relative;transition:background .2s}.schalter .spur::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .2s}.schalter[aria-pressed="true"] .spur{background:#2F9A47}.schalter[aria-pressed="true"] .spur::after{left:21px}.schalter small{display:block;font-weight:600;font-size:12px;color:#8A6A3A}'
   + '.medaillen{display:flex;gap:10px;justify-content:center;align-items:flex-end}.medaillen span{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:800;color:#8A6A3A}.medaillen span.weg{opacity:.35;filter:grayscale(1)}'
+  + '.modus{width:100%;display:flex;flex-direction:column;gap:4px;text-align:center}.modus div{display:flex;gap:4px;padding:4px;border-radius:14px;background:#F1E4CB}.modus button{flex:1;min-height:38px;border:none;border-radius:10px;background:transparent;font:800 13.5px var(--text);color:#6B4A2A;cursor:pointer}.modus button[aria-pressed="true"]{background:#4B2A14;color:#FFE9B0}.modus small{font-size:12px;font-weight:600;color:#7A5A34}'
+  + '.leist{display:block;text-align:left;margin-top:8px;font-size:12.5px;line-height:1.35}.leist>span{display:flex;align-items:center;gap:7px;margin:3px 0}.leist b{flex:0 0 106px;font-weight:700}.leist i{display:block;height:9px;border-radius:5px;background:#E0A526}.leist u{text-decoration:none;color:#7A5A34;font-weight:700}.leist em{display:block;font-style:normal;color:#7A3A1A;font-weight:700;margin-top:5px}'
   + '.ueber .zeile{font-size:13.5px;font-weight:700;color:#8A6A3A}';
 document.head.appendChild(pauseStil);
 function pausieren(){
@@ -370,32 +381,31 @@ function zeigeStart(){
   const r = rekordLesen(spiel.key);
   const ziel = naechstesZiel(r);
   const da = standLesen();
-  ueber.innerHTML = `<div class="karte"><h2>${spiel.name}</h2>${da ? `<p>Deine Runde wartet: ${da.text}.</p>` : `<p>${spiel.anleitung}</p>`}${medaillenHtml(spiel.key, r)}${r ? `<span class="rekord">${ICON.punkte}Dein Rekord: ${r.toLocaleString('de-DE')}</span>` : ''}${ziel && !da ? `<span class="zeile">Als Nächstes überholen: ${sicher(ziel.name)} mit ${ziel.punkte.toLocaleString('de-DE')}</span>` : ''}${zieleHtml()}${aufgabeHtml()}<button class="schalter" type="button" aria-pressed="${GEMUETLICH}"><span class="spur"></span><span>Gemütlich spielen<small>Zählt nicht für den Rekord.</small></span></button>${da ? '<button class="los">Weiterspielen</button><button class="neu-an" type="button">Neue Runde anfangen</button>' : `<button class="los">Los geht's</button>`}</div>`;
-  const sch = ueber.querySelector('.schalter');
-  sch.addEventListener('click', () => { GEMUETLICH = !GEMUETLICH; sch.setAttribute('aria-pressed', String(GEMUETLICH)); try { localStorage.setItem('lt_abschalten_gemuetlich', GEMUETLICH ? '1' : '0'); } catch {} });
+  ueber.innerHTML = `<div class="karte"><h2>${spiel.name}</h2>${da ? `<p>Deine Runde wartet: ${da.text}.</p>` : `<p>${spiel.anleitung}</p>`}${medaillenHtml(spiel.key, r)}${r ? `<span class="rekord">${ICON.punkte}Dein Rekord: ${r.toLocaleString('de-DE')}</span>` : ''}${ziel && !da ? `<span class="zeile">Als Nächstes überholen: ${sicher(ziel.name)} mit ${ziel.punkte.toLocaleString('de-DE')}</span>` : ''}${zieleHtml()}${aufgabeHtml()}${da ? '' : modusHtml()}${da ? '<button class="los">Weiterspielen</button><button class="neu-an" type="button">Neue Runde anfangen</button>' : `<button class="los">Los geht's</button>`}</div>`;
+  ueber.querySelectorAll('.modus button').forEach((b) => b.addEventListener('click', () => { modusSetzen(b.dataset.m); ueber.querySelectorAll('.modus button').forEach((q) => q.setAttribute('aria-pressed', String(q === b))); ueber.querySelector('.modus small').textContent = modusText(); }));
   ueber.querySelector('.los').addEventListener('click', () => (da ? fortsetzen() : starten()));
   ueber.querySelector('.neu-an')?.addEventListener('click', () => starten()); d3_schalter();
   aufgabeKnopf();
 }
-function starten(weiter){ if (weiter !== true) standWeg(); zielNeu = []; runde++; pausiert = false; kartenOffen = null; rundeGemuetlich = GEMUETLICH; zielStand = { schon: new Set(), start: rekordLesen(spiel.key) }; ueber.hidden = true; FX.teile = []; FX.texte = []; rundeVorbereiten(); spiel.start(); laeuft = true; nachAussen({ typ: 'lt-abschalten-start' }); startZeit = performance.now(); spielZeit = 0; if (rundeSanft) setTimeout(() => { if (laeuft) schwebText('Sanfter Start', W / 2, 150, '#2F7A3A', 20); }, 300); }
+function starten(weiter){ if (weiter !== true) standWeg(); zielNeu = []; runde++; pausiert = false; kartenOffen = null; rundeGemuetlich = GEMUETLICH; rundeMeister = MEISTER && !GEMUETLICH; zielStand = { schon: new Set(), start: rekordLesen(spiel.key) }; ueber.hidden = true; FX.teile = []; FX.texte = []; rundeVorbereiten(); spiel.start(); laeuft = true; nachAussen({ typ: 'lt-abschalten-start' }); startZeit = performance.now(); spielZeit = 0; if (rundeSanft) setTimeout(() => { if (laeuft) schwebText('Sanfter Start', W / 2, 150, '#2F7A3A', 20); }, 300); }
 function ende(punkte, zeile){
   zielePruefen(); standWeg();
   laeuft = false; pausiert = false; brumm(rundeGemuetlich ? 30 : 80); nachAussen({ typ: 'lt-abschalten-stopp' });
   sanftMerken(spielZeit);
-  const alt = rekordLesen(spiel.key);
-  if (!rundeGemuetlich) rekordSetzen(spiel.key, punkte);
+  const rk = (rundeMeister ? 'meister_' : '') + spiel.key, alt = rekordLesen(rk);
+  if (!rundeGemuetlich) rekordSetzen(rk, punkte);
   const neu = !rundeGemuetlich && punkte > alt && punkte > 0;
-  const medAlt = medailleFuer(spiel.key, alt), medNeu = rundeGemuetlich ? 0 : medailleFuer(spiel.key, punkte);
-  const m = medaillenVon(spiel.key), naechste = m ? m.find((g) => g > Math.max(alt, punkte)) : null;
+  const medAlt = medailleFuer(spiel.key, alt), medNeu = rundeGemuetlich || rundeMeister ? 0 : medailleFuer(spiel.key, punkte);
+  const m = rundeMeister ? null : medaillenVon(spiel.key), naechste = m ? m.find((g) => g > Math.max(alt, punkte)) : null;
   const meineRunde = runde, meinSpiel = spiel;
-  if (neu && spiel.geistDaten) geistSchreiben(spiel.key, spiel.geistDaten());
+  if (neu && !rundeMeister && spiel.geistDaten) geistSchreiben(spiel.key, spiel.geistDaten());
   const goldZeile = goldEndZeile();
   setTimeout(() => {
     if (meineRunde !== runde || meinSpiel !== spiel) return; // inzwischen neu gestartet oder anderes Spiel gewählt
     ueber.hidden = false; ueber.className = 'ueber ende';
     const medZeile = medNeu > medAlt ? `<span class="marke gold" style="display:inline-flex;align-items:center;gap:6px">${medailleSvg(medNeu, 20)}${MEDAILLE_NAME[medNeu]} geschafft!</span>` : '';
     const nochZeile = !rundeGemuetlich && naechste ? `<span class="zeile">Noch ${(naechste - Math.max(alt, punkte)).toLocaleString('de-DE')} bis ${MEDAILLE_NAME[m.indexOf(naechste) + 1]}</span>` : '';
-    ueber.innerHTML = `<div class="karte">${rundeGemuetlich ? '<span class="marke">Gemütliche Runde</span>' : neu ? '<span class="marke gold">Neuer Rekord</span>' : '<span class="marke">Runde vorbei</span>'}${medZeile}<div class="zahl">${punkte.toLocaleString('de-DE')}</div><p>${zeile}</p>${rundeGemuetlich ? '<span class="zeile">Gemütlich zählt nicht für den Rekord.</span>' : `<span class="rekord">${ICON.punkte}Rekord: ${Math.max(alt, punkte).toLocaleString('de-DE')}</span>`}${nochZeile}${zielEndZeile()}${goldZeile}<button class="los">Nochmal</button>${!rundeGemuetlich && punkte > 0 && imRahmen ? '<button class="fordern" type="button">Kollegen herausfordern</button>' : ''}</div>`;
+    ueber.innerHTML = `<div class="karte">${rundeGemuetlich ? '<span class="marke">Feierabend-Runde</span>' : neu ? `<span class="marke gold">Neuer ${rundeMeister ? 'Meister-Rekord' : 'Rekord'}</span>` : '<span class="marke">Runde vorbei</span>'}${medZeile}<div class="zahl">${punkte.toLocaleString('de-DE')}</div><p>${zeile}</p>${rundeGemuetlich ? '<span class="zeile">Feierabend zählt nicht für den Rekord.</span>' : `<span class="rekord">${ICON.punkte}${rundeMeister ? 'Meister-Rekord' : 'Rekord'}: ${Math.max(alt, punkte).toLocaleString('de-DE')}</span>`}${nochZeile}${zielEndZeile()}${goldZeile}<button class="los">Nochmal</button>${!rundeGemuetlich && !rundeMeister && punkte > 0 && imRahmen ? '<button class="fordern" type="button">Kollegen herausfordern</button>' : ''}</div>`;
     ueber.querySelector('.los').addEventListener('click', starten);
     ueber.querySelector('.fordern')?.addEventListener('click', () => nachAussen({ typ: 'lt-abschalten-herausfordern', key: meinSpiel.key, punkte }));
     if (neu || medNeu > medAlt) { brumm(60); for (let i = 0; i < 4; i++) setTimeout(() => teilchen(zufall(60, 300), zufall(80, 200), { n: 26, farben: ['#FFC72C', '#FFF1B8', '#E8534F', '#7DBE6E', '#FFFFFF'], tempo: 260, form: 'stern', groesse: [3, 6], leben: [.8, 1.4] }), i * 180); }
@@ -531,4 +541,4 @@ function sanftFaktor(){
   return Math.min(1, .75 + (spielZeit - 25) / 5 * .25);
 }
 const altVorbereiten = rundeVorbereiten;
-rundeVorbereiten = function(){ altVorbereiten(); rundeSanft = !GEMUETLICH && sanftZaehler() >= 3; };
+rundeVorbereiten = function(){ altVorbereiten(); rundeSanft = !GEMUETLICH && !MEISTER && sanftZaehler() >= 3; };

@@ -12,7 +12,7 @@ const SZ_KARTEN = [
   { key: 'keller', name: 'Kellerlager', schwer: 3, faktor: 1.25, hart: 1.15, wort: 'Knifflig', stil: 'stein', boden: ['#8E93A3', '#7B8092'], wand: ['#5E6274', '#3D4052'], pfad: ['#454A5C', '#CFC6B4', '#E9E2D2'],
     wege: [[[-26, 246], [80, 246], [190, 252], [282, 226], [304, 156], [252, 100], [170, 98], [112, 140], [112, 230], [124, 306], [190, 334], [262, 322], [316, 322]]], tor: [328, 316],
     dinge: [['kiste', 28, 96, 14], ['sack', 64, 94, 13], ['lampe', 32, 190, 9], ['kiste', 32, 342, 15], ['sack', 70, 346, 12], ['lampe', 336, 226, 9]] },
-  { key: 'gross', name: 'Großes Lager', schwer: 4, faktor: 1.4, hart: .8, lauf: .82, koerner: 60, wort: 'Schwer', stil: 'halle', boden: ['#D59C6C', '#C78A59'], wand: ['#8C3F2E', '#5C2519'], pfad: ['#7A4A2A', '#F6E6C8', '#FFF6E2'],
+  { key: 'gross', name: 'Großes Lager', schwer: 4, faktor: 1.4, hart: .8, lauf: .82, koerner: 90, wort: 'Schwer', stil: 'halle', boden: ['#D59C6C', '#C78A59'], wand: ['#8C3F2E', '#5C2519'], pfad: ['#7A4A2A', '#F6E6C8', '#FFF6E2'],
     wege: [[[-26, 104], [58, 102], [124, 128], [180, 172], [240, 214], [300, 236], [304, 296], [240, 318], [196, 322], [180, 338], [180, 346]],
            [[386, 104], [302, 102], [236, 128], [180, 172], [120, 214], [60, 236], [56, 296], [120, 318], [164, 322], [180, 338], [180, 346]]], tor: [180, 354],
     dinge: [['kiste', 180, 96, 15], ['sack', 180, 262, 14], ['kiste', 30, 346, 13], ['sack', 330, 346, 13], ['sack', 334, 166, 12], ['kiste', 26, 166, 12]] },

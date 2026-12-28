@@ -195,3 +195,4 @@ Neue Versionen hier unten anhängen, kurz halten.
 
 - 305: Nachkontrolle aller Szenen (jedes Hindernis, alle Orte, Lager, Ausbaustufen): Brückenbögen mit beiden Pfosten, Tafel im Laden wieder beschriftet (Schild steckte im Brett), Kamin und Wolken stechen nicht mehr durchs Dach im Stapler, Kellerlampen stehen, Blumen im Chaos hängen in Töpfen.
 - 306: Fragen zu Weihnachtsware (Gruppe Weihnachtsgebäck, dazu Fragetexte mit Stollen, Printen usw., auch Prüfung) nur vom 1.10. bis 24.12. in Quiz und allen Spielen (`hilfen/weihnachten.ts`); Nachschlagen zeigt sie immer. Prozent, Stufe, Abzeichen rechnen mit `stammFragen` (immer ohne Weihnachtsware). Adventskalender ab 25.12. weg.
+- 307: Abschalt-Spiele mit drei Arten (Feierabend ohne Fragen, Normal, Meister mit eigenem Geräte-Rekord, `MEISTER`/`modusSetzen` in `core.js`). Schädlinge: 30 Wellen, 6 Bosse, Stärken/Schwächen (`mal`, `malWert`), Backofen und Kühlkammer, Auswertung; Gold ab 8.000.

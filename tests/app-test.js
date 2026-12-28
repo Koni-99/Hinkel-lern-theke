@@ -1128,7 +1128,7 @@ async function offlineTests() {
     for (let w = 0; w < 80 && !los; w++) { los = await rahmen.locator('.ueber .los').count().catch(() => 0); if (!los) await sleep(100); }
     ok('Abschalten: Spiel lädt im Rahmen (Brot-Stapler)', los === 1 && /Brot-Stapler/.test(await rahmen.locator('.ueber').innerText().catch(() => '')));
     ok('Abschalten: Teigi-Begleiter ausgeblendet', await d.page.evaluate(() => { const t = document.querySelector('.lt-teigi-begleiter'); return !t || getComputedStyle(t).display === 'none'; }));
-    ok('Abschalten: Startkarte mit Medaillen und Schalter „Gemütlich spielen“', (await rahmen.locator('.ueber .medaillen span').count()) === 3 && (await rahmen.locator('.ueber .schalter').count()) === 1);
+    ok('Abschalten: Startkarte mit Medaillen und drei Arten zu spielen', (await rahmen.locator('.ueber .medaillen span').count()) === 3 && (await rahmen.locator('.ueber .modus button').allInnerTexts()).join(',') === 'Feierabend,Normal,Meister');
     await rahmen.locator('.ueber .los').click();
     await sleep(600);
     ok('Abschalten: Pause-Knopf im Spiel', await rahmen.locator('.pause-knopf').isVisible().catch(() => false));
@@ -1236,7 +1236,7 @@ async function offlineTests() {
     const rahmen = d.page.frameLocator('iframe.lt-abschalten-rahmen');
     let los = 0;
     for (let w = 0; w < 80 && !los; w++) { los = await rahmen.locator('.ueber .los').count().catch(() => 0); if (!los) await sleep(100); }
-    ok('Schädlinge: Startkarte da', los === 1 && /Stufe 4/.test(await rahmen.locator('.ueber').innerText().catch(() => '')));
+    ok('Schädlinge: Startkarte da', los === 1 && /30 Wellen/.test(await rahmen.locator('.ueber').innerText().catch(() => '')));
     ok('Vor dem Start: Spielfeld normal in der Seite', !(await d.page.locator('iframe.lt-abschalten-rahmen.gross').count()));
     await rahmen.locator('.ueber .los').click();
     const gross = d.page.locator('iframe.lt-abschalten-rahmen.gross');
@@ -1250,10 +1250,10 @@ async function offlineTests() {
       const s = spiel, aus = {};
       const L = SPIELE.lauf; L.start(); L.zeit = 30; L.tick(.001); const v30 = L.tempo; L.zeit = 90; L.tick(.001); const v90 = L.tempo; L.zeit = 150; L.tick(.001); aus.laufSchneller = v90 > v30 + 50 && L.tempo > v90 + 100;
       aus.ohneDeko = typeof saisonMalen === 'undefined' && typeof SAISON === 'undefined' && typeof SPIELE.lauf.geistJetzt === 'undefined';
-      // Freie Fallen (seit 298): Leiste mit 8 Fallen ganz im Bild, Katze bis Stufe 4, 4 Lager
+      // Freie Fallen (seit 298): Leiste mit 10 Fallen ganz im Bild, Katze bis Stufe 4, 4 Lager
       waehle('schutz'); starten(); s.kartenWahl(0); s.geld = 5000; s.welle = 6; s.pause = 1;
       const k = s.leiste();
-      aus.acht = k.length === 8 && k.every((b) => b.frei && b.rx >= 0 && b.rx + b.w <= W && b.ry >= 0 && b.ry + b.h <= H) && k.every((b, i) => i === 0 || b.rx >= k[i - 1].rx + k[i - 1].w);
+      s.welle = 9; k.splice(0, 99, ...s.leiste()); s.welle = 6; aus.acht = k.length === 10 && k.every((b) => b.frei && b.rx >= 0 && b.rx + b.w <= W && b.ry >= 0 && b.ry + b.h <= H) && k.every((b, i) => i === 0 || b.rx >= k[i - 1].rx + k[i - 1].w);
       const f = s.aufstellen('katze', 200, 139);
       for (let i = 0; i < 6; i++) { s.ausw = f; const up = s.menuKnoepfe().find((b) => b.typ === 'up' && b.weg === 0); if (up) s.knopf(up); }
       aus.stufe4 = f.art === 'katze' && f.a === 4; s.ausw = null;
@@ -1263,7 +1263,7 @@ async function offlineTests() {
     });
     ok('Saison-Deko und Teigi-Lauf-Geist sind weg', r.ohneDeko);
     ok('Teigi-Lauf wird immer schneller (auch nach einer Minute)', r.laufSchneller);
-    ok('Schädlinge: 8 Fallen-Knöpfe in einer Leiste, ganz im Bild, ohne Überlappen', r.acht);
+    ok('Schädlinge: 10 Fallen-Knöpfe in einer Leiste, ganz im Bild, ohne Überlappen', r.acht);
     ok('Schädlinge: Katze bis Stufe 4', r.stufe4);
     ok('Schädlinge: 4 Lager zur Wahl (Großes Lager mit zwei Mauselöchern)', r.karten === 'Mehllager1,Hinterhof1,Kellerlager1,Großes Lager2', r.karten);
     ok('Schädlinge: Welle 7 bringt getarnte Motten und Panzer-Käfer', r.welle7);
@@ -1300,6 +1300,25 @@ async function offlineTests() {
     ok('Ohne 3D läuft die gemalte Fassung', Object.values(zwei).every((v) => v === true), JSON.stringify(zwei));
     await seite.evaluate(() => waehle('lauf')); ok('Ausgeschaltet: Schalter bleibt zum Einschalten da', (await seite.locator('.schalter-3d[aria-pressed="false"]').count()) === 1);
     ok('Version 300: keine Fehler', !fehler.length, fehler[0]); await d.ctx.close();
+  }]);
+  // Version 307: drei Arten zu spielen, Schädlinge mit Bossen, Schwächen und Auswertung
+  teile.push(['Version 307: Schädlinge und Spielarten', async () => {
+    const c = await browser.newContext({ viewport: { width: 390, height: 700 } }); const p = await c.newPage(); const f = []; p.on('pageerror', (e) => f.push(String(e)));
+    await p.goto(APP + 'abschalten/index.html#schutz'); await p.locator('.modus button').first().waitFor();
+    await p.locator('.modus button[data-m="meister"]').click();
+    const r = await p.evaluate(() => {
+      const aus = {}; aus.gemerkt = MEISTER === true && !GEMUETLICH; starten(); laeuft = false; let s = spiel; s.kartenWahl(0); aus.meister = s.meister && s.lagerMax < 20;
+      modusSetzen('feierabend'); starten(); laeuft = false; frage(() => {}); aus.ohneFragen = !document.querySelector('.frage') && !frageOffen;
+      modusSetzen('normal'); starten(); laeuft = false; s = spiel; s.kartenWahl(0);
+      aus.wellen = SZ_WELLEN.length === 30; aus.bosse = [5, 10, 15, 20, 25, 30].every((w) => SZ_WELLEN[w - 1].some(([a]) => SZ_TIERE[a].boss));
+      s.welle = 25; aus.schwaeche = Object.keys(SZ_TIERE).some((a) => Object.keys(SZ_TIERE[a].mal || {}).some((t) => s.malWert(SZ_TIERE[a], t) > 1.2)) && Object.keys(SZ_TIERE).some((a) => Object.keys(SZ_TIERE[a].mal || {}).some((t) => s.malWert(SZ_TIERE[a], t) < .8));
+      s.geld = 9000; aus.neueFallen = ['ofen', 'kuehl'].every((a, i) => !!s.aufstellen(a, 150 + i * 70, 139));
+      s.ausw = s.fallen[0]; s.malen(1); aus.keineNaN = !/NaN/.test(JSON.stringify(s.menuKnoepfe()));
+      const t = s.spawn('maus', 1, 200, 0); s.zaehlen(s.fallen[0], t, 50); aus.auswertung = /Backofen/.test(s.auswertung()) && !/NaN|undefined/.test(s.auswertung());
+      return aus;
+    });
+    ok('Schädlinge: 30 Wellen mit 6 Bossen, Schwächen, neue Fallen, Auswertung, drei Spielarten', Object.values(r).every(Boolean), JSON.stringify(r)); ok('Version 307: keine Fehler', !f.length, f[0]);
+    await c.close();
   }]);
   // Version 306: Weihnachtsware nur vom 1.10. bis 24.12. abfragen, Adventskalender danach weg
   teile.push(['Version 306: Weihnachtsware nur in ihrer Zeit', async () => {
