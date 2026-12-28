@@ -75,37 +75,37 @@ export function QuizCategories({ username, questions, isAdmin, setActiveTab, set
       <h2 style={{ margin: '4px 0 -10px', fontFamily: LT.serif, fontWeight: 400, fontSize: '30px' }}>Mehr zum Üben</h2>
       <div className="lt-uebung" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px' }}>
         <button disabled={isDailyDone} onClick={launchDailyChallenge} className="lt-card lt-zeile" style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '22px', borderRadius: '22px', border: 'none', backgroundColor: dc('#FFFFFF'), boxShadow: '0 1px 2px rgba(31,20,12,.05), 0 10px 24px -16px rgba(31,20,12,.4)', color: LT.ink, textAlign: 'left', cursor: isDailyDone ? 'default' : 'pointer', opacity: isDailyDone ? 0.7 : 1 }}>
-          <span style={{ display: 'flex', width: '44px', height: '44px', borderRadius: '12px', backgroundColor: '#1F140C', color: '#FFD86B', alignItems: 'center', justifyContent: 'center', boxShadow: 'inset 0 1px 0 rgba(255,216,107,.18), 0 4px 10px -6px rgba(31,20,12,.6)' }} aria-hidden="true"><LtIcon paths={ICON.bolt} size={22} width={1.9} /></span>
+          <span className="lt-zeile-sym" style={{ display: 'flex', width: '44px', height: '44px', borderRadius: '12px', backgroundColor: '#1F140C', color: '#FFD86B', alignItems: 'center', justifyContent: 'center', boxShadow: 'inset 0 1px 0 rgba(255,216,107,.18), 0 4px 10px -6px rgba(31,20,12,.6)' }} aria-hidden="true"><LtIcon paths={ICON.bolt} size={22} width={1.9} /></span>
           <span style={{ fontFamily: LT.serif, fontSize: '24px', lineHeight: 1.1 }}>Tages-Challenge</span>
           <span style={{ fontSize: '17px' }}>{isDailyDone ? 'Heute erledigt, bis morgen!' : '5 Fragen, Extra-Punkte'}</span>
         </button>
         <button onClick={launchPersonalWeaknessQuiz} className="lt-card lt-zeile" style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '22px', borderRadius: '22px', border: 'none', backgroundColor: dc('#FFFFFF'), boxShadow: '0 1px 2px rgba(31,20,12,.05), 0 10px 24px -16px rgba(31,20,12,.4)', color: LT.ink, textAlign: 'left', cursor: 'pointer' }}>
-          <span style={{ display: 'flex', width: '44px', height: '44px', borderRadius: '12px', backgroundColor: '#1F140C', color: '#FFD86B', alignItems: 'center', justifyContent: 'center', boxShadow: 'inset 0 1px 0 rgba(255,216,107,.18), 0 4px 10px -6px rgba(31,20,12,.6)' }} aria-hidden="true"><LtIcon paths={ICON.repeat} size={24} /></span>
+          <span className="lt-zeile-sym" style={{ display: 'flex', width: '44px', height: '44px', borderRadius: '12px', backgroundColor: '#1F140C', color: '#FFD86B', alignItems: 'center', justifyContent: 'center', boxShadow: 'inset 0 1px 0 rgba(255,216,107,.18), 0 4px 10px -6px rgba(31,20,12,.6)' }} aria-hidden="true"><LtIcon paths={ICON.repeat} size={24} /></span>
           <span style={{ fontFamily: LT.serif, fontSize: '24px', lineHeight: 1.1 }}>Fehler-Stapel</span>
           <span style={{ fontSize: '17px' }}>{myWrongCount === 0 ? 'Leer, prima!' : fehlerDue > 0 ? `${fehlerDue} heute fällig · ${myWrongCount} im Stapel` : `${myWrongCount} im Stapel · heute nichts fällig`}</span>
         </button>
         {lieblingsZahl > 0 && onLieblings && (
           <button onClick={onLieblings} className="lt-card lt-zeile lt-lieblingsfragen" style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '22px', borderRadius: '22px', border: 'none', backgroundColor: dc('#FFFFFF'), boxShadow: '0 1px 2px rgba(31,20,12,.05), 0 10px 24px -16px rgba(31,20,12,.4)', textAlign: 'left', cursor: 'pointer', color: LT.ink }}>
-            <span style={{ display: 'flex', width: '44px', height: '44px', borderRadius: '12px', backgroundColor: '#1F140C', color: '#FFD86B', alignItems: 'center', justifyContent: 'center', boxShadow: 'inset 0 1px 0 rgba(255,216,107,.18), 0 4px 10px -6px rgba(31,20,12,.6)' }} aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z" /></svg></span>
+            <span className="lt-zeile-sym" style={{ display: 'flex', width: '44px', height: '44px', borderRadius: '12px', backgroundColor: '#1F140C', color: '#FFD86B', alignItems: 'center', justifyContent: 'center', boxShadow: 'inset 0 1px 0 rgba(255,216,107,.18), 0 4px 10px -6px rgba(31,20,12,.6)' }} aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z" /></svg></span>
             <span style={{ fontFamily: LT.serif, fontSize: '24px', lineHeight: 1.1 }}>Lieblingsfragen</span>
             <span style={{ fontSize: '17px' }}>{lieblingsZahl} {lieblingsZahl === 1 ? 'Frage' : 'Fragen'} mit Stern gemerkt</span>
           </button>
         )}
         <button onClick={() => setActiveTab('hoeren')} className="lt-card lt-zeile" style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '22px', borderRadius: '22px', border: 'none', backgroundColor: dc('#FFFFFF'), boxShadow: '0 1px 2px rgba(31,20,12,.05), 0 10px 24px -16px rgba(31,20,12,.4)', color: LT.ink, textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit' }}>
-          <span style={{ display: 'flex', width: '44px', height: '44px', borderRadius: '12px', backgroundColor: '#1F140C', color: '#FFD86B', alignItems: 'center', justifyContent: 'center', boxShadow: 'inset 0 1px 0 rgba(255,216,107,.18), 0 4px 10px -6px rgba(31,20,12,.6)' }} aria-hidden="true"><LtIcon paths={ICON.headphones} size={22} width={1.9} /></span>
+          <span className="lt-zeile-sym" style={{ display: 'flex', width: '44px', height: '44px', borderRadius: '12px', backgroundColor: '#1F140C', color: '#FFD86B', alignItems: 'center', justifyContent: 'center', boxShadow: 'inset 0 1px 0 rgba(255,216,107,.18), 0 4px 10px -6px rgba(31,20,12,.6)' }} aria-hidden="true"><LtIcon paths={ICON.headphones} size={22} width={1.9} /></span>
           <span style={{ fontFamily: LT.serif, fontSize: '24px', lineHeight: 1.1 }}>Hör-Lernen</span>
           <span style={{ fontSize: '17px' }}>Fragen und Antworten vorlesen lassen, wie ein Hörbuch</span>
         </button>
         {showErsteWoche && (
           <button onClick={() => setActiveTab('einarbeitung')} className="lt-card lt-zeile" style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '22px', borderRadius: '22px', border: 'none', backgroundColor: dc('#FFFFFF'), boxShadow: '0 1px 2px rgba(31,20,12,.05), 0 10px 24px -16px rgba(31,20,12,.4)', color: LT.ink, textAlign: 'left', cursor: 'pointer' }}>
-            <span style={{ display: 'flex', width: '44px', height: '44px', borderRadius: '12px', backgroundColor: '#1F140C', color: '#FFD86B', alignItems: 'center', justifyContent: 'center', boxShadow: 'inset 0 1px 0 rgba(255,216,107,.18), 0 4px 10px -6px rgba(31,20,12,.6)' }} aria-hidden="true"><LtIcon paths={ICON.checklist} size={24} /></span>
+            <span className="lt-zeile-sym" style={{ display: 'flex', width: '44px', height: '44px', borderRadius: '12px', backgroundColor: '#1F140C', color: '#FFD86B', alignItems: 'center', justifyContent: 'center', boxShadow: 'inset 0 1px 0 rgba(255,216,107,.18), 0 4px 10px -6px rgba(31,20,12,.6)' }} aria-hidden="true"><LtIcon paths={ICON.checklist} size={24} /></span>
             <span style={{ fontFamily: LT.serif, fontSize: '24px', lineHeight: 1.1 }}>Erste Woche bei Hinkel</span>
             <span style={{ fontSize: '17px' }}>{onboarding.done} von {onboarding.total} erledigt</span>
           </button>
         )}
         {showAppWeek && (
           <button onClick={() => setActiveTab('appwoche')} className="lt-card lt-zeile" style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '22px', borderRadius: '22px', border: 'none', backgroundColor: dc('#FFFFFF'), boxShadow: '0 1px 2px rgba(31,20,12,.05), 0 10px 24px -16px rgba(31,20,12,.4)', color: LT.ink, textAlign: 'left', cursor: 'pointer' }}>
-            <span style={{ display: 'flex', width: '44px', height: '44px', borderRadius: '12px', backgroundColor: '#1F140C', color: '#FFD86B', alignItems: 'center', justifyContent: 'center', boxShadow: 'inset 0 1px 0 rgba(255,216,107,.18), 0 4px 10px -6px rgba(31,20,12,.6)' }} aria-hidden="true"><LtIcon paths={ICON.phone} size={24} /></span>
+            <span className="lt-zeile-sym" style={{ display: 'flex', width: '44px', height: '44px', borderRadius: '12px', backgroundColor: '#1F140C', color: '#FFD86B', alignItems: 'center', justifyContent: 'center', boxShadow: 'inset 0 1px 0 rgba(255,216,107,.18), 0 4px 10px -6px rgba(31,20,12,.6)' }} aria-hidden="true"><LtIcon paths={ICON.phone} size={24} /></span>
             <span style={{ fontFamily: LT.serif, fontSize: '24px', lineHeight: 1.1 }}>Erste Woche mit der App</span>
             <span style={{ fontSize: '17px' }}>{appWeek.done} von {appWeek.total} erledigt</span>
           </button>
@@ -115,7 +115,7 @@ export function QuizCategories({ username, questions, isAdmin, setActiveTab, set
           const doneToday = localStorage.getItem(`hinkel_expert_${username.toLowerCase()}`) === todayLocal();
           return (
             <button onClick={launchExpertQuiz} className="lt-card lt-zeile" style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '22px', borderRadius: '22px', border: 'none', backgroundColor: dc('#FFFFFF'), boxShadow: '0 1px 2px rgba(31,20,12,.05), 0 10px 24px -16px rgba(31,20,12,.4)', color: open ? LT.ink : LT.muted, textAlign: 'left', cursor: 'pointer', opacity: doneToday ? 0.6 : 1 }}>
-              <span style={{ display: 'flex', width: '44px', height: '44px', borderRadius: '12px', backgroundColor: '#1F140C', color: '#FFD86B', alignItems: 'center', justifyContent: 'center', boxShadow: 'inset 0 1px 0 rgba(255,216,107,.18), 0 4px 10px -6px rgba(31,20,12,.6)' }} aria-hidden="true"><LtIcon paths={open ? ICON.medal : ICON.lock} size={24} /></span>
+              <span className="lt-zeile-sym" style={{ display: 'flex', width: '44px', height: '44px', borderRadius: '12px', backgroundColor: '#1F140C', color: '#FFD86B', alignItems: 'center', justifyContent: 'center', boxShadow: 'inset 0 1px 0 rgba(255,216,107,.18), 0 4px 10px -6px rgba(31,20,12,.6)' }} aria-hidden="true"><LtIcon paths={open ? ICON.medal : ICON.lock} size={24} /></span>
               <span style={{ fontFamily: LT.serif, fontSize: '24px', lineHeight: 1.1 }}>Experten-Ecke</span>
               <span style={{ fontSize: '17px' }}>{!open ? `Beantworte Fragen richtig: ab ${EXPERT_MIN} % gemeistert geht sie auf (du hast ${overallPercent} %)` : doneToday ? 'Heute geschafft, morgen geht es weiter' : '10 knifflige Fragen, doppelte Punkte'}</span>
             </button>
@@ -123,20 +123,20 @@ export function QuizCategories({ username, questions, isAdmin, setActiveTab, set
         })()}
         {!isAdmin && (overallPercent >= 90) && (
           <button onClick={launchMeisterRunde} disabled={!isMeister} className={isMeister ? 'lt-card lt-zeile lt-meister-card' : 'lt-card lt-zeile'} style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '22px', borderRadius: '22px', border: 'none', backgroundColor: isMeister ? dc('#FFF4C7') : dc('#EFE6D8'), color: isMeister ? LT.ink : LT.muted, textAlign: 'left', cursor: isMeister ? 'pointer' : 'default' }}>
-            <span style={{ display: 'flex', width: '44px', height: '44px', borderRadius: '12px', backgroundColor: '#1F140C', color: '#FFD86B', alignItems: 'center', justifyContent: 'center', boxShadow: 'inset 0 1px 0 rgba(255,216,107,.18), 0 4px 10px -6px rgba(31,20,12,.6)' }} aria-hidden="true"><LtIcon paths={isMeister ? ICON.medal : ICON.lock} size={24} /></span>
+            <span className="lt-zeile-sym" style={{ display: 'flex', width: '44px', height: '44px', borderRadius: '12px', backgroundColor: '#1F140C', color: '#FFD86B', alignItems: 'center', justifyContent: 'center', boxShadow: 'inset 0 1px 0 rgba(255,216,107,.18), 0 4px 10px -6px rgba(31,20,12,.6)' }} aria-hidden="true"><LtIcon paths={isMeister ? ICON.medal : ICON.lock} size={24} /></span>
             <span style={{ fontFamily: LT.serif, fontSize: '24px', lineHeight: 1.1 }}>Meister-Runde</span>
             <span style={{ fontSize: '17px' }}>{isMeister ? '15 schwere Fragen, dreifache Punkte, so oft du willst' : `Für alle mit 100 % gemeistert, noch ${meisterLeft} ${meisterLeft === 1 ? 'Frage' : 'Fragen'}`}</span>
           </button>
         )}
         {!isAdmin && (
           <button onClick={() => { setPfadMsg(''); setActiveTab('pfad'); }} className="lt-card lt-zeile" style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '22px', borderRadius: '22px', border: 'none', backgroundColor: dc('#FFFFFF'), boxShadow: '0 1px 2px rgba(31,20,12,.05), 0 10px 24px -16px rgba(31,20,12,.4)', color: LT.ink, textAlign: 'left', cursor: 'pointer' }}>
-            <span style={{ display: 'flex', width: '44px', height: '44px', borderRadius: '12px', backgroundColor: '#1F140C', color: '#FFD86B', alignItems: 'center', justifyContent: 'center', boxShadow: 'inset 0 1px 0 rgba(255,216,107,.18), 0 4px 10px -6px rgba(31,20,12,.6)' }} aria-hidden="true"><LtIcon paths={ICON.dice} size={24} /></span>
+            <span className="lt-zeile-sym" style={{ display: 'flex', width: '44px', height: '44px', borderRadius: '12px', backgroundColor: '#1F140C', color: '#FFD86B', alignItems: 'center', justifyContent: 'center', boxShadow: 'inset 0 1px 0 rgba(255,216,107,.18), 0 4px 10px -6px rgba(31,20,12,.6)' }} aria-hidden="true"><LtIcon paths={ICON.dice} size={24} /></span>
             <span style={{ fontFamily: LT.serif, fontSize: '24px', lineHeight: 1.1 }}>Lernpfad</span>
             <span style={{ fontSize: '17px' }}>{(Number(myProg._pfad) || 0) >= 24 ? 'Ziel erreicht, Brotmeister!' : `Feld ${(Number(myProg._pfad) || 0) + 1} von 24 · Feld für Feld zum Brotmeister`}</span>
           </button>
         )}
         <button onClick={launchSonderverkaufTrainer} className="lt-card lt-zeile" style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '22px', borderRadius: '22px', border: 'none', backgroundColor: dc('#FFFFFF'), boxShadow: '0 1px 2px rgba(31,20,12,.05), 0 10px 24px -16px rgba(31,20,12,.4)', color: LT.ink, textAlign: 'left', cursor: 'pointer' }}>
-          <span style={{ display: 'flex', width: '44px', height: '44px', borderRadius: '12px', backgroundColor: '#1F140C', color: '#FFD86B', alignItems: 'center', justifyContent: 'center', boxShadow: 'inset 0 1px 0 rgba(255,216,107,.18), 0 4px 10px -6px rgba(31,20,12,.6)' }} aria-hidden="true"><LtIcon paths={ICON.swap} size={24} /></span>
+          <span className="lt-zeile-sym" style={{ display: 'flex', width: '44px', height: '44px', borderRadius: '12px', backgroundColor: '#1F140C', color: '#FFD86B', alignItems: 'center', justifyContent: 'center', boxShadow: 'inset 0 1px 0 rgba(255,216,107,.18), 0 4px 10px -6px rgba(31,20,12,.6)' }} aria-hidden="true"><LtIcon paths={ICON.swap} size={24} /></span>
           <span style={{ fontFamily: LT.serif, fontSize: '24px', lineHeight: 1.1 }}>Alternativen-Trainer</span>
           <span style={{ fontSize: '17px' }}>Sonderverkauf & Kundenberatung</span>
         </button>
@@ -144,7 +144,7 @@ export function QuizCategories({ username, questions, isAdmin, setActiveTab, set
     
       {/* Spielen zählt fürs Lernen */}
       <button onClick={() => setActiveTab('spielen')} className="lt-card lt-zeile lt-spielen-zaehlt" style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '20px 22px', borderRadius: '22px', border: 'none', backgroundColor: '#F6EFE2', color: LT.ink, textAlign: 'left', cursor: 'pointer' }}>
-        <span aria-hidden="true" style={{ width: '44px', height: '44px', borderRadius: '12px', backgroundColor: '#1F140C', color: '#FFD86B', boxShadow: 'inset 0 1px 0 rgba(255,216,107,.18), 0 4px 10px -6px rgba(31,20,12,.6)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}><LtIcon paths={ICON.game} size={24} width={1.9} /></span>
+        <span className="lt-zeile-sym" aria-hidden="true" style={{ width: '44px', height: '44px', borderRadius: '12px', backgroundColor: '#1F140C', color: '#FFD86B', boxShadow: 'inset 0 1px 0 rgba(255,216,107,.18), 0 4px 10px -6px rgba(31,20,12,.6)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}><LtIcon paths={ICON.game} size={24} width={1.9} /></span>
         <span style={{ fontFamily: LT.serif, fontSize: '24px', lineHeight: 1.1 }}>Spielen zählt auch!</span>
         <span style={{ fontSize: '17px' }}>{learnableCount} Fragen kannst du nebenbei in Spielen mit „zählt fürs Lernen“ abhaken</span>
       </button>

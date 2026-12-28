@@ -74,8 +74,10 @@ Mehr zum Aufbau: `README.md`.
 
 ## Umgebung
 - Online: https://koni-99.github.io/Hinkel-lern-theke/ (alter Link https://66jqlv.csb.app leitet weiter, `umzug/index.tsx`).
-- Aus der Claude-Umgebung sind `github.io` und die echte Firebase-Datenbank nicht erreichbar → der Nutzer muss
-  Änderungen mit echten Daten selbst kurz testen.
+- **Achtung (28.12.2026): Die echte Firebase-Datenbank ist aus der Claude-Umgebung erreichbar.** Die App verbindet sich ohne
+  `hinkel_cloud_url` von selbst mit ihr und legt dabei Mitarbeiter an. Eigene Skripte deshalb IMMER mit gesperrter Datenbank
+  (`ctx.route(/googleapis|firebasedatabase|firebaseio/, r => r.abort())`) oder mit dem Emulator starten, wie `device()` in `tests/app-test.js`.
+  Änderungen mit echten Daten testet der Nutzer selbst.
 - Firebase-Projekt: `hinkel-lern-app`. Anonyme Anmeldung und „Erstellen aktivieren (Registrierung)“ müssen an sein.
 
 ## Technische Merkpunkte (Kurzfassung, Details in `VERSIONEN.md`)

@@ -131,4 +131,17 @@ ${B} .lt-logo{filter:drop-shadow(0 1px 2px rgba(75,42,20,.28)) !important}
 html.lt-noanim .lt-b-aehre,html.lt-noanim .lt-b-staub{animation:none}
 html.lt-noanim .lt-b-staub{opacity:.5}
 @media (prefers-reduced-motion:reduce){.lt-b-aehre,.lt-b-staub,.lt-dark .lt-bar,.lt-dark .lt-fill{animation:none !important}.lt-b-staub{opacity:.5}}
+/* v315: Handy quer: flacher Kopf und flaches Menü, damit man etwas vom Inhalt sieht */
+@media (orientation:landscape) and (max-height:500px) and (min-width:560px) and (max-width:1050px){
+  html .lt-root.lt-shell>.lt-awnwrap .lt-awning.lt-awning{height:62px !important;min-height:0 !important}
+  html .lt-root.lt-shell>.lt-awnwrap .lt-awning.lt-awning .lt-logo{height:40px !important}
+  html .lt-root.lt-shell .lt-hdr-logo.lt-hdr-logo::before{inset:-4px -12px !important;border-radius:14px !important}
+  html .lt-root.lt-shell>.lt-awnwrap .lt-hdr-row.lt-hdr-row{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) !important;grid-template-areas:"l m r" !important;padding-top:0 !important;padding-bottom:0 !important}
+  html .lt-root.lt-shell .lt-awning .lt-pill.lt-pill{min-height:40px}
+  .lt-shell>.lt-bottomnav.lt-bottomnav{bottom:calc(6px + env(safe-area-inset-bottom));padding:4px;border-radius:20px}
+  .lt-shell>.lt-bottomnav.lt-bottomnav button{flex-direction:row;gap:6px;min-height:40px}
+  .lt-shell>.lt-bottomnav svg{width:19px;height:19px}
+  .lt-ruhe .lt-ruhe-leiste.lt-ruhe-leiste{min-height:46px;padding-top:2px;padding-bottom:2px}
+  .lt-ruhe .lt-ruhe-zu.lt-ruhe-zu{flex-basis:40px;height:40px}
+}
 `;

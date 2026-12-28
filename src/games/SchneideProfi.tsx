@@ -120,7 +120,7 @@ export function SchneideProfiView({ images, best = 0, onSaveScore, onFinished, o
       {state === 'menu' && (
         <div className="lt-pop-in" style={{ ...cardStyle, display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div style={{ fontFamily: TH.serif, fontSize: '30px', lineHeight: 1.1 }}>Merke dir die drei Stärken</div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '10px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))', gap: '10px' }}>
             {[
               { mm: 5.5, t: '5,5 mm', d: 'Vollkornschwarzbrot' },
               { mm: 9, t: '9 mm', d: 'Roggen-, Misch-, Dinkel- und Spezialbrote' },

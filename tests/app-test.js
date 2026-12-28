@@ -1317,6 +1317,44 @@ async function offlineTests() {
     ok('Backstuben-Chaos: eigene Bäckerei wächst, Bus, große Bestellung, Sonderwunsch, Teigi krank, Meister', Object.values(r).every(Boolean), JSON.stringify(r)); ok('Version 308: keine Fehler', !f.length, f[0]);
     const A = kompiliere(['src/hilfen/abschalten.ts']).hilfen_abschalten, pr = {}; ok('Erfahrung je Spiel wächst nur', A.erfMerken(pr, 'chaos', 50) && !A.erfMerken(pr, 'chaos', 40) && !A.erfMerken(pr, 'quatsch', 9) && pr._abErf.chaos === 50); await c.close();
   }]);
+  // Version 315: Funde aus dem Handy-Test (kleines Handy, Nacht-Design, quer, Tippfehler, Startkarte)
+  teile.push(['Version 315: Handy-Test', async () => {
+    const d = await device({ user: 'Anna', viewport: { width: 320, height: 568 } });
+    await clearPopups(d.page);
+    const ragt = () => d.page.evaluate(() => [...document.querySelectorAll('main *')].filter((e) => { const b = e.getBoundingClientRect(); if (b.width < 2 || b.right <= innerWidth + 1 || e.closest('svg')) return false; for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) if (/auto|scroll|hidden|clip/.test(getComputedStyle(p).overflowX)) return false; return true; }).map((e) => e.className || e.tagName).slice(0, 4).join(', '));
+    const nk = d.page.locator('.lt-teigi-name-knopf').first();
+    if (await nk.count()) { await click(nk); await settle(d.page, 300); }
+    ok('Kleines Handy: Teigi-Name passt ins Bild', (await d.page.locator('.lt-teigi-name input').count()) === 1 && !(await ragt()), await ragt());
+    await click(nav(d.page).nth(3)); await settle(d.page, 500);
+    await d.page.fill('.lt-theke-suche input', 'Rogenbrot'); await settle(d.page, 400);
+    const na = await d.page.locator('.lt-theke-ware').allInnerTexts();
+    ok('Suche: Tippfehler „Rogenbrot“ zeigt Roggen-Produkte unter „Meintest du“', (await d.page.locator('.lt-suche-aehnlich').count()) === 1 && na.length > 0 && na.every((t) => /Roggen/i.test(t)), na.join(' | ').slice(0, 120));
+    await d.page.fill('.lt-theke-suche input', 'glutenfre'); await settle(d.page, 400);
+    ok('Suche: bei Allergenen wird nie geraten', (await d.page.locator('.lt-suche-aehnlich').count()) === 0);
+    await click(d.page.locator('main button', { hasText: 'Spickzettel Fachwissen' }).first()); await settle(d.page, 600);
+    ok('Kleines Handy: Suchfeld im Spickzettel passt ins Bild', !(await ragt()), await ragt());
+    await click(nav(d.page).nth(2)); await settle(d.page, 500); await click(d.page.locator('main button', { hasText: 'Schneide-Profi' }).first()); await settle(d.page, 900);
+    const karte = await d.page.evaluate(() => { const h = [...document.querySelectorAll('main div')].find((e) => e.childElementCount === 0 && /Merke dir die drei/.test(e.textContent)); if (!h) return null; const r = h.parentElement.getBoundingClientRect().right; return [...h.nextElementSibling.children].every((k) => k.getBoundingClientRect().right <= r + 1); });
+    ok('Kleines Handy: Schneide-Profi bleibt in der Karte', karte === true, String(karte));
+    await d.page.goto(d.page.url()); await settle(d.page, 900); await clearPopups(d.page);
+    await d.page.setViewportSize({ width: 780, height: 390 }); await click(nav(d.page).nth(1)); await settle(d.page, 500);
+    const quer = await d.page.evaluate(() => ({ kopf: document.querySelector('.lt-awning').getBoundingClientRect().height, menue: document.querySelector('.lt-bottomnav').getBoundingClientRect().height }));
+    ok('Handy quer: Kopf und Menü sind flach', quer.kopf <= 70 && quer.menue <= 56, JSON.stringify(quer));
+    await d.page.setViewportSize({ width: 390, height: 780 }); await d.page.evaluate(() => localStorage.setItem('lt_design', 'nacht')); await d.page.reload(); await settle(d.page, 900); await clearPopups(d.page);
+    for (const i of [1, 2]) {
+      await click(nav(d.page).nth(i)); await settle(d.page, 500);
+      const schief = await d.page.evaluate(() => { const z = [...document.querySelectorAll('.lt-zeile')]; return z.length < 3 ? 'keine Zeilen' : z.filter((e) => { const s = e.children[0].getBoundingClientRect(), t = e.children[1].getBoundingClientRect(); return !(s.right <= t.left + 1 && s.left - e.getBoundingClientRect().left < 30); }).length; });
+      ok(`Nacht-Design: Symbole links neben dem Text (${i === 1 ? 'Lernen' : 'Spielen'})`, schief === 0, String(schief));
+    }
+    ok('Handy-Test: keine Fehler', d.errors.length === 0, d.errors[0]); await d.ctx.close();
+    const s = await device({ user: 'Anna', viewport: { width: 300, height: 400 } });
+    for (const k of ['schutz', 'stapler', 'chaos']) {
+      await s.page.goto(`${APP}abschalten/index.html#${k}`); await s.page.reload(); await s.page.waitForSelector('.ueber .los'); await sleep(700);
+      const los = await s.page.locator('.ueber .los').evaluate((e) => { const b = e.getBoundingClientRect(), m = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return b.top >= 0 && b.bottom <= innerHeight && (m === e || e.contains(m)); });
+      ok(`Startkarte ${k}: „Los geht's“ ist ganz zu sehen`, los);
+    }
+    await s.ctx.close();
+  }]);
   // Version 314: Buchweizenbrot überall gleich: Rezeptur glutenfrei, Spuren möglich, bei Zöliakie nicht geeignet
   teile.push(['Version 314: Gluten-Satz überall gleich', async () => {
     const M = kompiliere(['src/daten/questions.ts', 'src/daten/shopProducts.ts', 'src/daten/thekenSaetze.ts', 'src/daten/data.ts', 'src/games/theke/szenarienAlltag.tsx']), Q = M.daten_questions, nein = /Zöliakie[^.]*nicht geeignet/;
@@ -3097,7 +3135,7 @@ async function cloudTests() {
     let gesehen = false;
     for (let k = 0; k < 14 && !gesehen; k++) {
       await sleep(700);
-      if (await L.page.locator('[aria-label="Neue Stufe erreicht"]').count()) { gesehen = true; break; }
+      if (await L.page.locator('[aria-label="Neue Stufe erreicht"]').count()) { gesehen = true; ok('Stufen-Feier: liegt nicht über einem anderen Fenster', (await L.page.locator('.lt-overlay:visible').count()) === 0); break; }
       const pinFelder = L.page.locator('input[placeholder="4 bis 6 Ziffern"]:visible');
       if ((await pinFelder.count()) === 2) { await pinFelder.nth(0).fill('4711'); await pinFelder.nth(1).fill('4711'); await L.page.getByText('PIN speichern').click().catch(() => {}); continue; }
       const o = L.page.locator('.lt-overlay:visible button:visible, [role=dialog][aria-modal=true]:visible button:visible');
@@ -3231,11 +3269,20 @@ async function cloudTests() {
     const losVorher = Number(await db('GET', '/progress/anna/_jokersLos')) || 0;
     const A = await device({ cloud: true, user: 'Anna' });
     const pop = A.page.locator('.lt-tuete-popup');
-    for (let i = 0; i < 180 && !(await pop.count()); i++) await sleep(100);
+    // Seit Version 315 wartet die Tüte, bis die anderen Fenster (PIN, Tagesbelohnung, Stufe ...) zu sind
+    for (let i = 0; i < 60 && !(await pop.count()); i++) {
+      await sleep(400);
+      if (await pop.count()) break;
+      const pin = A.page.locator('input[placeholder="4 bis 6 Ziffern"]:visible');
+      if ((await pin.count()) === 2) { await pin.nth(0).fill('4711'); await pin.nth(1).fill('4711'); await A.page.getByText('PIN speichern').click().catch(() => {}); continue; }
+      const o = A.page.locator('.lt-overlay:visible button:visible, [role=dialog][aria-modal=true]:visible button:visible');
+      if (await o.count()) await o.last().click({ timeout: 1500 }).catch(() => {});
+    }
     const tueteText = (await pop.count()) ? await pop.innerText() : '';
     ok('Team-Challenge: Überraschungstüte geht auf', /Team-Challenge geschafft/i.test(tueteText));
+    ok('Team-Challenge: nur ein Fenster, mit Punkten und Rubbellos', (await A.page.locator('.lt-overlay').count()) === 1 && /\+500 Punkte und ein Rubbellos/.test(tueteText), tueteText.replace(/\n/g, ' '));
     // Die Tüte kann selbst ein Rubbellos enthalten, dann sind es zwei
-    const losErwartet = losVorher + 1 + (/Rubbellos/.test(tueteText) ? 1 : 0);
+    const losErwartet = losVorher + 1 + (/Rubbellos/.test(tueteText.replace(/Alle zusammen geschafft.*/, '')) ? 1 : 0);
     await sleep(1500);
     const pa = (await db('GET', '/progress/anna')) || {};
     const sa = ((await db('GET', '/scores')) || []).filter((x) => x && x.username === 'Anna' && /Team-Challenge/.test(x.category || ''));

@@ -56,6 +56,9 @@ export function FilterLeiste({ questions, favorites, setFilterMode, filterMode, 
                 placeholder={displayStyle === "dictionary" ? "Deutsch oder englisch suchen, z. B. Nüsse, Rückgeld, Monday" : area === "fach" ? "Fachwissen durchsuchen, z. B. Sauerteig, Gluten, mild …" : "Brotsorte, Zutat oder Allergen suchen …"}
                 style={{
                   flex: "1 1 240px",
+                  minWidth: 0,
+                  maxWidth: "100%",
+                  boxSizing: "border-box",
                   padding: "11px 14px",
                   borderRadius: "12px",
                   border: `2px solid ${dc('#F1E3C8')}`,

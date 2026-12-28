@@ -508,8 +508,7 @@ export default function App() {
       return curr;
     });
     const n = due.length;
-    setToast(`Team-Challenge geschafft! +${punkte.toLocaleString('de-DE')} Punkte, ${n === 1 ? 'ein Rubbellos und eine Überraschungstüte' : `${n} Rubbellose und ${n} Überraschungstüten`} für dich.`);
-    setTuetenInhalt({ ...tueten[0], team: true });
+    setTuetenInhalt({ ...tueten[0], team: `Alle zusammen geschafft: +${punkte.toLocaleString('de-DE')} Punkte und ${n === 1 ? 'ein Rubbellos' : `${n} Rubbellose`} für dich.` });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [team.reached, team.lastReached, team.week, cloudConnected, username, isAdmin, focusWeakKey, JSON.stringify(focusProg._teamPaket || [])]);
 
@@ -1951,7 +1950,7 @@ export default function App() {
     toastJetzt.current = t; setToastRoh(t);
   }, []);
   const [chanceOn, setChanceOn] = useState(false); // Zweite Chance für die aktuelle Frage eingeschaltet
-  const [tuetenInhalt, setTuetenInhalt] = useState<(TuetenInhalt & { team?: boolean }) | null>(null);
+  const [tuetenInhalt, setTuetenInhalt] = useState<(TuetenInhalt & { team?: string }) | null>(null);
   const [adventBeute, setAdventBeute] = useState<{ day: number; ok: boolean; tuete: TuetenInhalt; belohnung: AdventBelohnung; finale: ShopItem[] } | null>(null); // Überraschungstüte: was war drin?
   // Monatsmeister: einmalig Abzeichen und 2 € Trinkgeld
   useEffect(() => {
@@ -1977,8 +1976,9 @@ export default function App() {
     if (pr._login?.d !== dayKey(new Date())) return; // erst nach der Anmelde-Belohnung
     const key = `lt_wheel_note_${username.toLowerCase()}`;
     try { if (localStorage.getItem(key) === weekIdNow()) return; } catch { return; }
-    const t = window.setTimeout(() => { try { localStorage.setItem(key, weekIdNow()); } catch {} setToast(pr._wheel ? 'Das Glücksrad ist wieder bereit! Dreh auf der Startseite.' : 'Dein erstes Glücksrad wartet auf der Startseite!'); }, 1500);
-    return () => window.clearTimeout(t);
+    // Version 315: erst melden, wenn kein Fenster mehr offen ist (die Meldung lag auf den Knöpfen)
+    const t = window.setInterval(() => { if (document.querySelector('.lt-overlay, [aria-modal="true"]')) return; window.clearInterval(t); try { localStorage.setItem(key, weekIdNow()); } catch {} setToast(pr._wheel ? 'Das Glücksrad ist wieder bereit! Dreh auf der Startseite.' : 'Dein erstes Glücksrad wartet auf der Startseite!'); }, 1500);
+    return () => window.clearInterval(t);
   }, [username, cloudConnected, isSyncing, (cloudData.progress || {})[username.toLowerCase()]?._wheel, (cloudData.progress || {})[username.toLowerCase()]?._intro, (cloudData.progress || {})[username.toLowerCase()]?._login?.d, (cloudData.progress || {})[username.toLowerCase()]?._role]);
   useEffect(() => {
     if (!toast) { const n = toastWarte.current.shift(); if (!n) return; const z = window.setTimeout(() => setToast(n), 300); return () => window.clearTimeout(z); }
@@ -2661,6 +2661,8 @@ export default function App() {
   // Pop-up: neue Nachricht vom Ausbilder, pro Nachricht nur einmal (gespeichert in der Cloud beim Mitarbeiter)
   const myPinSeen = (cloudProgress[userKeyLower] || {})._pinSeen;
   const showPinPopup = !needRole && !introDue && !showIntro && !isAdmin && !!activePinboard && !!activePinboard.text && !!activePinboard.timestamp && myPinSeen !== activePinboard.timestamp;
+  // Version 315: die Team-Tüte wartet, bis die anderen Fenster zu sind (sonst lagen zwei übereinander)
+  const fensterVorTuete = needRole || introDue || showIntro || needPinSetup || showFuehrerschein || showAppWeekDone || showPinPopup || showWheel || !!losPrize || !!stampPrize || loginDue || loginOpenDay > 0 || showWeekReview || showLevelUp || newBadges.length > 0 || lobDue;
   // Wichtige Nachricht: „Gelesen und verstanden“ im eigenen Fortschritt vermerken (siehe hilfen/team.ts)
   const pinGelesen = () => {
     if (!activePinboard || !activePinboard.pflicht || isAdmin || !username) return;
@@ -3101,7 +3103,7 @@ export default function App() {
           </div>
         );
       })()}
-      {tuetenInhalt && (
+      {tuetenInhalt && !(tuetenInhalt.team && fensterVorTuete) && (
         <div className="lt-overlay" onClick={() => setTuetenInhalt(null)} style={{ position: 'fixed', inset: 0, zIndex: 125, backgroundColor: 'rgba(43,23,10,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
           <div className="lt-dialog lt-pop-in lt-tuete-popup" role="dialog" aria-modal="true" aria-label="Überraschungstüte" onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: '380px', backgroundColor: LT.cream, borderRadius: '24px', padding: '26px 22px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px', textAlign: 'center' }}>
             <ConfettiOverlay active />
@@ -3110,6 +3112,7 @@ export default function App() {
               {tuetenInhalt.art === 'geld' ? <ShopIcon3D k="coin" size={80} /> : tuetenInhalt.art === 'joker' ? <ShopIcon3D k={tuetenInhalt.it.id} size={80} /> : <span style={{ fontSize: '64px', lineHeight: 1 }}>{tuetenInhalt.it.kind === 'avatar' || tuetenInhalt.it.kind === 'jubel' ? tuetenInhalt.it.icon : tuetenInhalt.it.kind === 'schrift' ? 'Aa' : tuetenInhalt.it.kind === 'effect' ? (myProg._avatar || '🥨') : '🏷️'}</span>}
             </span>
             <div style={{ fontFamily: LT.serif, fontSize: '28px', lineHeight: 1.2 }}>{tuetenInhalt.art === 'geld' ? `${tipEuro(tuetenInhalt.cents)} Trinkgeld${tuetenInhalt.team ? ' für dich' : ' zurück'}!` : tuetenInhalt.art === 'joker' ? `Ein ${tuetenInhalt.it.label}!` : `Neu für dich: ${tuetenInhalt.it.label}`}</div>
+            {tuetenInhalt.team && <div className="lt-tuete-team" style={{ fontSize: '16px', fontWeight: 700 }}>{tuetenInhalt.team}</div>}
             <div style={{ fontSize: '15px', color: LT.muted }}>{tuetenInhalt.art === 'teil' ? 'Liegt jetzt in deinem Laden bereit. Antippen zum Anlegen.' : tuetenInhalt.art === 'joker' ? tuetenInhalt.it.desc : 'Das Geld ist schon wieder in deiner Kasse.'}</div>
             <button onClick={() => setTuetenInhalt(null)} autoFocus style={{ minHeight: '50px', alignSelf: 'stretch', borderRadius: '14px', border: 'none', backgroundColor: LT.ink, color: dc('#FFFFFF'), fontSize: '17px', fontWeight: 700, cursor: 'pointer' }}>Super!</button>
           </div>
@@ -3125,7 +3128,7 @@ export default function App() {
       {showWeekReview && !needRole && !showFuehrerschein && !showAppWeekDone && !showPinPopup && newBadges.length === 0 && !showLevelUp && !loginDue && loginOpenDay === 0 && !showWheel && !losPrize && <Wochenrueckblick {...{ username, wrSlide, setWrSlide, wrTouch, thisMonday, lastMonday, weekPoints, weekDays, favGame, masteredNow, weekMastered, weekTip, closeWeekReview }} />}
 
       {/* ── Pop-up: neue Stufe erreicht ── */}
-      {showLevelUp && !needRole && !showFuehrerschein && !showAppWeekDone && !showPinPopup && newBadges.length === 0 && <NeueStufe {...{ username, myTotalScore, myLevel, markLevelSeen }} />}
+      {showLevelUp && !needRole && !introDue && !showIntro && !showFuehrerschein && !showAppWeekDone && !showPinPopup && !showWheel && !losPrize && !stampPrize && !loginDue && loginOpenDay === 0 && newBadges.length === 0 && <NeueStufe {...{ username, myTotalScore, myLevel, markLevelSeen }} />}
 
       {/* ── Frage melden ── */}
       {activeTab !== 'quiz' && <FloatingReportButton />}
@@ -3150,10 +3153,10 @@ export default function App() {
         onSteckbrief={(n: string) => { setSucheAuf(false); zeigeSteckbrief(n); }}
         onSeite={(t: string) => { setSucheAuf(false); setActiveTab(t); }}
         onHilfe={(t: string) => { setSucheAuf(false); setHilfeThema(t); setActiveTab('hilfe'); }} />}
-      {einzelNeu.length > 0 && !lobDue && !losPrize && !needRole && !introDue && !showIntro && !showFuehrerschein && !showAppWeekDone && !showPinPopup && !showWheel && !loginDue && loginOpenDay === 0 && !showWeekReview && !showLevelUp && newBadges.length === 0 && activeTab !== 'nachrichten' && (
+      {einzelNeu.length > 0 && !tuetenInhalt && !lobDue && !losPrize && !needRole && !introDue && !showIntro && !showFuehrerschein && !showAppWeekDone && !showPinPopup && !showWheel && !loginDue && loginOpenDay === 0 && !showWeekReview && !showLevelUp && newBadges.length === 0 && activeTab !== 'nachrichten' && (
         <EinzelNachrichtPopup key={einzelNeu[0].von + einzelNeu[0].id} n={einzelNeu[0]} onFertig={einzelFertig} onSteckbrief={zeigeSteckbrief} onSpiel={zeigeAbschalten} />
       )}
-      {geschenkNeu.length > 0 && einzelNeu.length === 0 && !lobDue && !losPrize && !needRole && !introDue && !showIntro && !showFuehrerschein && !showAppWeekDone && !showPinPopup && !showWheel && !loginDue && loginOpenDay === 0 && !showWeekReview && !showLevelUp && newBadges.length === 0 && (
+      {geschenkNeu.length > 0 && einzelNeu.length === 0 && !tuetenInhalt && !lobDue && !losPrize && !needRole && !introDue && !showIntro && !showFuehrerschein && !showAppWeekDone && !showPinPopup && !showWheel && !loginDue && loginOpenDay === 0 && !showWeekReview && !showLevelUp && newBadges.length === 0 && (
         <div className="lt-overlay" style={{ position: 'fixed', inset: 0, zIndex: 108, backgroundColor: 'rgba(43,23,10,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
           <div className="lt-dialog lt-pop-in lt-geschenk-popup" role="dialog" aria-modal="true" aria-label={`Geschenk von ${geschenkNeu[0].vonName}`} style={{ width: '100%', maxWidth: '400px', backgroundColor: LT.cream, borderRadius: '24px', padding: '26px 22px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '14px', textAlign: 'center' }}>
             <ConfettiOverlay active />
@@ -3188,7 +3191,7 @@ export default function App() {
         </div>
       )}
       {toast && (
-        <div role="status" style={{ position: 'fixed', left: '50%', bottom: '120px', transform: 'translateX(-50%)', zIndex: 1400, width: 'max-content', maxWidth: 'min(90vw, 460px)', boxSizing: 'border-box', textAlign: 'center', padding: '14px 20px', borderRadius: '16px', backgroundColor: LT.ink, color: dc('#FFF6E0'), fontSize: '17px', fontWeight: 700, boxShadow: '0 12px 28px -8px rgba(0,0,0,.45)', animation: 'ltToast .3s cubic-bezier(.2,.8,.2,1)' }}>{toast}</div>
+        <div role="status" className="lt-toast" style={{ position: 'fixed', left: '50%', bottom: '120px', transform: 'translateX(-50%)', zIndex: 1400, width: 'max-content', maxWidth: 'min(90vw, 460px)', boxSizing: 'border-box', textAlign: 'center', padding: '14px 20px', borderRadius: '16px', backgroundColor: LT.ink, color: dc('#FFF6E0'), fontSize: '17px', fontWeight: 700, boxShadow: '0 12px 28px -8px rgba(0,0,0,.45)', animation: 'ltToast .3s cubic-bezier(.2,.8,.2,1)' }}>{toast}</div>
       )}
 
       {/* ── Pop-up: neues Abzeichen (nur wenn gerade keine Nachricht offen ist) ── */}

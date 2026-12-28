@@ -21,6 +21,28 @@ export function suchen<T>(liste: T[], suche: string, text: (x: T) => string, tit
     .sort((a, b) => b.punkte - a.punkte).slice(0, max).map((f) => f.wert);
 }
 
+// ── Version 315: Tippfehler verzeihen („Rogenbrot“) ──
+/** Wie viele Buchstaben muss man ändern, damit wort irgendwo in text vorkommt? */
+function abstand(wort: string, text: string): number {
+  let zeile = new Array(text.length + 1).fill(0);
+  for (let i = 1; i <= wort.length; i++) {
+    const neu = [i];
+    for (let j = 1; j <= text.length; j++) neu[j] = Math.min(zeile[j] + 1, neu[j - 1] + 1, zeile[j - 1] + (wort[i - 1] === text[j - 1] ? 0 : 1));
+    zeile = neu;
+  }
+  return Math.min(...zeile);
+}
+/** Ähnliche Namen, wenn die genaue Suche nichts findet. Nur Namen, nie Zutaten oder Allergene: dort wäre Raten gefährlich. */
+export function aehnliche<T>(liste: T[], suche: string, namen: (x: T) => string, max = 8): T[] {
+  const w = suchNorm(suche).split(' ').filter(Boolean);
+  if (!w.length || !w.some((x) => x.length >= 4) || w.some((x) => /^(ohne|frei|kein\w*)$|frei$|allerg|vertraeg|zoelia|glut|lakto/.test(x))) return [];
+  return liste.map((wert) => {
+    const n = suchNorm(namen(wert)), t = `${n} ${n.replace(/ /g, '')}`; let fehler = 0;
+    for (const x of w) { const kurz = x.replace(/brote?$/, ''), d = kurz.length >= 5 && kurz !== x ? Math.min(abstand(x, t), abstand(kurz, t) + (abstand(kurz, t) > 1 ? 9 : 0)) : abstand(x, t); if (d > (x.length >= 8 ? 2 : x.length >= 4 ? 1 : 0)) return { wert, fehler: 99 }; fehler += d + (n.split(' ').some((y) => y.startsWith(x.slice(0, 2))) ? 0 : 0.5); }
+    return { wert, fehler };
+  }).filter((f, _i, alle) => f.fehler < 99 && f.fehler === Math.min(...alle.map((a) => a.fehler))).slice(0, max).map((f) => f.wert);
+}
+
 // ── Version 301: Allergene in der Suche ──
 const ALLERGEN_WORTE: [RegExp, RegExp, string][] = [
   [/^(gluten\w*|zoeliakie)$/, /gluten/i, 'Gluten'], [/^(milch\w*|laktose\w*|lactose\w*)$/, /milch/i, 'Milch'], [/^(ei|eier|eifrei|eierfrei)$/, /^eier/i, 'Ei'],

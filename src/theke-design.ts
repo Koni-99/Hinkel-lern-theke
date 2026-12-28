@@ -804,11 +804,17 @@ html .lt-root svg.lt-wheel-spin,html.lt-noanim svg.lt-wheel-spin,html.lt-noanim 
   .lt-nav-lbl{display:block;flex:0 0 auto;white-space:nowrap;font-size:clamp(10.5px,3vw,12px);font-weight:700;line-height:1.15;letter-spacing:-.01em}
   .lt-nav-lang{display:none}.lt-nav-kurz{display:inline}
 }
+/* v315: Meldung nie auf den Knöpfen eines offenen Fensters: dann oben, und Tippen geht durch sie hindurch */
+.lt-toast{pointer-events:none}
+body:has(.lt-overlay) .lt-toast{top:calc(env(safe-area-inset-top, 0px) + 10px);bottom:auto !important}
+/* v315: Wörter im Menü bleiben gleich groß, wenn das Handy die Schrift vergrößert (sonst kleben sie zusammen) */
+.lt-bottomnav{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+.lt-theke-suche input::-webkit-search-cancel-button{display:none;-webkit-appearance:none}
 /* v302: flache Zeilen am Handy (Symbol links, Text rechts), damit die Seiten kürzer sind */
 @media (max-width:640px){
   .lt-root .lt-zeile{display:grid !important;grid-template-columns:44px minmax(0,1fr);column-gap:14px !important;row-gap:3px !important;align-items:center;align-content:center;padding:13px 16px !important;min-height:74px;border-radius:18px !important}
   .lt-root .lt-zeile>span{grid-column:2}
-  .lt-root .lt-zeile>span:first-of-type:not([class]){grid-column:1;grid-row:1/span 3;width:44px !important;height:44px !important}
+  .lt-root .lt-zeile>.lt-zeile-sym{grid-column:1;grid-row:1/span 3;width:44px !important;height:44px !important}
   .lt-root .lt-zeile>span[style*="24px"]{font-size:20px !important}.lt-root .lt-zeile>span[style*="21px"]{font-size:19px !important}
   .lt-root .lt-zeile>span[style*="17px"]{font-size:15px !important;line-height:1.35}
   .lt-root .lt-bereich-karte{padding:14px 16px !important;gap:9px !important;border-radius:18px !important}

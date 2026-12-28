@@ -71,7 +71,7 @@ export function SpielenSeite({ fetchCloudData, cloudData, isAdmin, setActiveTab,
     const g = games[k];
     return (
       <button key={k} onClick={g.action} className="lt-card lt-zeile" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '8px', padding: '16px', minWidth: 0, borderRadius: '20px', border: 'none', backgroundColor: dc('#FFFFFF'), boxShadow: '0 1px 2px rgba(31,20,12,.05), 0 10px 24px -16px rgba(31,20,12,.4)', color: LT.ink, textAlign: 'left', cursor: 'pointer' }}>
-        <span style={{ position: 'relative', width: '48px', height: '48px', borderRadius: '14px', backgroundColor: g.duel ? dc('#FFFFFF') : '#1F140C', display: 'flex', alignItems: 'center', justifyContent: 'center', ...(g.duel ? {} : { boxShadow: 'inset 0 1px 0 rgba(255,216,107,.18), 0 4px 10px -6px rgba(31,20,12,.6)' }) }}>
+        <span className="lt-zeile-sym" style={{ position: 'relative', width: '48px', height: '48px', borderRadius: '14px', backgroundColor: g.duel ? dc('#FFFFFF') : '#1F140C', display: 'flex', alignItems: 'center', justifyContent: 'center', ...(g.duel ? {} : { boxShadow: 'inset 0 1px 0 rgba(255,216,107,.18), 0 4px 10px -6px rgba(31,20,12,.6)' }) }}>
           {g.duel ? <><DuelSwords size={34} /><DuelBadge n={g.duel} /></> : <span style={{ color: '#FFD86B', display: 'flex' }} aria-hidden="true"><LtIcon paths={GAME_ICON[g.title] || ICON.game} size={25} width={1.9} /></span>}
         </span>
         <span style={{ fontFamily: LT.serif, fontSize: '21px', lineHeight: 1.15, overflowWrap: 'anywhere' }}>{g.title}</span>

@@ -10,7 +10,7 @@ import { SHOP_PRODUCTS } from '../daten/shopProducts';
 import { kleinesFoto } from '../daten/fotos';
 import { productImageKey, ProductImages } from '../ui/basis';
 import { SprachKnopf } from '../ui/sprachKnopf';
-import { suchNorm, allergenFrage, ALLERGEN_HINWEIS } from '../hilfen/suche';
+import { suchNorm, aehnliche, allergenFrage, ALLERGEN_HINWEIS } from '../hilfen/suche';
 import { zuletztLesen } from '../hilfen/steckbriefExtras';
 import { getProductEmoji } from '../components/karteikarten/daten';
 
@@ -42,7 +42,7 @@ export function NachschlagenSeite({ openSeasons, setOpenSeasons, setActiveTab, s
   // Version 301: nach Allergenen suchen. „ohne Milch“ zeigt bewusst keine Produkte, sondern den Hinweis auf den Steckbrief
   const allergen = allergenFrage(suche);
   const enthaelt = (p: { allergens: string[] }) => !!allergen && p.allergens.some((a) => allergen.art.test(a));
-  const gefiltert = produkte.filter((p) => {
+  const genau = produkte.filter((p) => {
     if (allergen?.ohne) return false;
     if (reiter !== 'Alles' && p.group !== reiter) return false;
     if (!q) return true;
@@ -50,6 +50,9 @@ export function NachschlagenSeite({ openSeasons, setOpenSeasons, setActiveTab, s
     const text = suchNorm([p.name, ...(p.aliases || []), p.group, p.shortIngredients, p.vegan ? 'vegan' : ''].join(' '));
     return q.split(' ').every((w) => text.includes(w));
   });
+  // Version 315: nichts gefunden? Dann ähnliche Namen zeigen (Tippfehler)
+  const aehnlich = q && !allergen && !genau.length ? aehnliche(produkte.filter((p) => reiter === 'Alles' || p.group === reiter), suche, (p) => [p.name, ...(p.aliases || [])].join(' '), 9) : [];
+  const gefiltert = genau.length ? genau : aehnlich;
   const eingeschraenkt = !q && reiter === 'Alles';
   // Auf einen Blick: zuerst die zuletzt angesehenen, dann die mit Foto
   const liste = eingeschraenkt
@@ -66,7 +69,7 @@ export function NachschlagenSeite({ openSeasons, setOpenSeasons, setActiveTab, s
   const bereich = (opt: { titel: string; text: string; icon: string[]; onClick: () => void; neu?: string }) => (
     <button key={opt.titel} onClick={opt.onClick} className="lt-card lt-theke-bereich lt-zeile" style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '8px', padding: '22px', borderRadius: '22px', border: 'none', backgroundColor: dc('#FFFFFF'), boxShadow: '0 1px 2px rgba(31,20,12,.05), 0 10px 24px -16px rgba(31,20,12,.4)', color: LT.ink, textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit' }}>
       {opt.neu && <span style={{ position: 'absolute', top: '18px', right: '18px', padding: '4px 12px', borderRadius: '999px', backgroundColor: LT.yellow, color: '#2B170A', fontSize: '14px', fontWeight: 800 }} className="lt-papier">{opt.neu}</span>}
-      <span aria-hidden="true" style={{ display: 'flex', width: '44px', height: '44px', borderRadius: '12px', backgroundColor: '#1F140C', color: '#FFD86B', alignItems: 'center', justifyContent: 'center', boxShadow: 'inset 0 1px 0 rgba(255,216,107,.18), 0 4px 10px -6px rgba(31,20,12,.6)' }}><LtIcon paths={opt.icon} size={24} /></span>
+      <span className="lt-zeile-sym" aria-hidden="true" style={{ display: 'flex', width: '44px', height: '44px', borderRadius: '12px', backgroundColor: '#1F140C', color: '#FFD86B', alignItems: 'center', justifyContent: 'center', boxShadow: 'inset 0 1px 0 rgba(255,216,107,.18), 0 4px 10px -6px rgba(31,20,12,.6)' }}><LtIcon paths={opt.icon} size={24} /></span>
       <span style={{ fontFamily: LT.serif, fontSize: '24px', lineHeight: 1.1 }}>{opt.titel}</span>
       <span style={{ fontSize: '17px', lineHeight: 1.4 }}>{opt.text}</span>
     </button>
@@ -105,6 +108,8 @@ export function NachschlagenSeite({ openSeasons, setOpenSeasons, setActiveTab, s
           <button onClick={() => setActiveTab('kundenfragen')} className="lt-papier" style={{ display: 'block', marginTop: '10px', minHeight: '46px', padding: '0 16px', borderRadius: '14px', border: 'none', backgroundColor: '#3A1F0E', color: '#FFC72C', fontSize: '16px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>Den Ausbilder fragen</button>
         </div>
       ) : (
+        <>
+        {aehnlich.length > 0 && <div className="lt-suche-aehnlich" style={{ fontSize: '17px', color: LT.brown }}>Genau das gibt es nicht. Meintest du:</div>}
         <div className="lt-theke-raster" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(104px, 1fr))', gap: '14px 10px' }}>
           {liste.map((p) => {
             const bild = images[productImageKey(p.name)];
@@ -120,6 +125,7 @@ export function NachschlagenSeite({ openSeasons, setOpenSeasons, setActiveTab, s
             );
           })}
         </div>
+        </>
       )}
       {(eingeschraenkt || gefiltert.length > liste.length) && (
         <button onClick={alleSteckbriefe} className="lt-alle-produkte lt-papier" style={{ minHeight: '54px', borderRadius: '16px', border: 'none', backgroundColor: '#3A1F0E', color: '#FFC72C', fontSize: '18px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>

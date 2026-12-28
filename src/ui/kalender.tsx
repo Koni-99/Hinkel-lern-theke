@@ -111,7 +111,7 @@ export function LoginRewardDialog({ day, onClaim, onClose, claimedAlready = fals
           {LOGIN_REWARDS.map((c, i) => {
             const n = i + 1, past = n < day, today = n === day;
             return (
-              <div key={n} className={today ? (claimed ? 'lt-login-got' : 'lt-login-today') : undefined} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px', padding: '8px 2px', borderRadius: '14px', backgroundColor: past || (today && claimed) ? TH.tintSage : today ? TH.yellow : TH.white, border: `2px solid ${today ? TH.brown : TH.line}`, opacity: n > day ? 0.7 : 1 }}>
+              <div key={n} className={today ? (claimed ? 'lt-login-got' : 'lt-login-today') : undefined} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px', padding: '8px 2px', borderRadius: '14px', backgroundColor: past || (today && claimed) ? TH.tintSage : today ? TH.yellow : TH.white, color: TH.ink, border: `2px solid ${today ? TH.brown : TH.line}`, opacity: n > day ? 0.7 : 1 }}>
                 <span style={{ fontSize: '12px', fontWeight: 700, color: TH.muted }}>Tag {n}</span>
                 {/* Gleiche Bilder auf allen Handys (vorher Emojis: Android goldene, iPhone silberne Münzen) */}
                 <span style={{ height: '30px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: TH.green }} aria-hidden="true">{past || (today && claimed) ? <LtIcon paths={['M20 6 9 17l-5-5']} size={24} width={3} /> : <ShopIcon3D k={n === 7 ? 'j_5050' : 'coin'} size={28} />}</span>

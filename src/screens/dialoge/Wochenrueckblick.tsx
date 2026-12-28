@@ -37,7 +37,7 @@ export function Wochenrueckblick({ username, wrSlide, setWrSlide, wrTouch, thisM
         const go = (d: number) => setWrSlide(Math.max(0, Math.min(n - 1, i + d)));
         const finish = () => { setWrSlide(0); closeWeekReview(); };
         return (
-          <div className="lt-dialog" role="dialog" aria-modal="true" aria-label="Dein Wochenrückblick" style={{ width: '100%', maxWidth: '420px', backgroundColor: sl.bg, borderRadius: '28px', boxShadow: '0 24px 60px rgba(0,0,0,0.35)', overflow: 'hidden', transition: 'background-color .35s ease', userSelect: 'none' }}
+          <div className="lt-dialog" role="dialog" aria-modal="true" aria-label="Dein Wochenrückblick" style={{ width: '100%', maxWidth: '420px', backgroundColor: sl.bg, color: LT.ink, borderRadius: '28px', boxShadow: '0 24px 60px rgba(0,0,0,0.35)', overflow: 'hidden', transition: 'background-color .35s ease', userSelect: 'none' }}
             onTouchStart={(e) => { wrTouch.current = e.touches[0].clientX; }}
             onTouchEnd={(e) => { if (wrTouch.current == null) return; const dx = e.changedTouches[0].clientX - wrTouch.current; wrTouch.current = null; if (Math.abs(dx) > 40) go(dx < 0 ? 1 : -1); }}>
             <div style={{ display: 'flex', gap: '5px', padding: '14px 16px 0' }}>
