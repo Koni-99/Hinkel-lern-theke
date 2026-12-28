@@ -3,6 +3,7 @@
 // Was noch nie bestellt wurde, kommt zuerst (im Gerät gemerkt), bis jeder Artikel mindestens einmal dran war.
 // Backtage, Uhrzeiten (Weinstock ab 10, Landbaguette ab 11 Uhr) und Saisonware werden beachtet.
 // Vier Stufen: einfach, mittel, schwer, kompliziert (Korrekturen, Dutzend, halb/halb, streichen, tauschen).
+import { jetztDran } from '../hilfen/weihnachten';
 import { SHOP_PRODUCTS } from '../daten/shopProducts';
 
 export const TAGE = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
@@ -22,7 +23,7 @@ const BACKTAGE: Record<string, number[]> = {
 /** Frühestens ab dieser Uhrzeit (Minuten) frisch */
 const AB_ZEIT: Record<string, number> = { 'Weinstock': 10 * 60, 'Landbaguette': 11 * 60 };
 /** Saisonware: nur in diesen Monaten (0 = Januar) */
-const SAISON_GRUPPE: Record<string, number[]> = { 'Weihnachtsgebäck': [10, 11], 'Saisongebäck': [9, 10] };
+const SAISON_GRUPPE: Record<string, number[]> = { 'Saisongebäck': [9, 10] };
 const SAISON_NAME: Record<string, number[]> = { 'Grünschnabel': [9, 10], 'Kappeskopp': [9, 10] };
 
 const PACKUNG = new Set(['Backmischung Abendschnitte', 'Butterspekulatius', 'Gewürzprinten', 'Gewürzspekulatius', 'Granola', 'Heidesand', 'Hüftgold', 'Knäckebrot', 'Kokosmakronen', 'Mandelsplitter Vollmilch', 'Mandelsplitter Zartbitter', 'Muzenmandeln', 'Paniermehl', 'Pistazien Kekse', 'Printenbruch', 'Schokoladen-Printen', 'Schwarz-Weiß Gebäck', 'Spritzgebäck', 'Stollen-Konfekt', 'Vollmilch-Nuss-Printen', 'Zimtsterne', 'Zimtmonde', 'Dinkel Hafer Cookies', 'Spitzkuchen']);
@@ -43,10 +44,11 @@ export const schneidbar = (n: string) => {
 const istBroetchen = (n: string) => gruppeVon(n) === 'Brötchen';
 
 /** Alles, was man heute (in diesem Monat) bestellen kann */
-export function sortiment(monat = new Date().getMonth()): Art[] {
+export function sortiment(wann: number | Date = new Date()): Art[] {
+  const tag = typeof wann === 'number' ? new Date(2026, wann, 1) : wann, monat = tag.getMonth();
   return SHOP_PRODUCTS.filter((p) => {
     const s = SAISON_NAME[p.name] || SAISON_GRUPPE[p.group];
-    return !s || s.includes(monat);
+    return (!s || s.includes(monat)) && jetztDran(p, tag);
   }).map((p) => ({ name: p.name, group: p.group }));
 }
 const tageVon = (n: string) => BACKTAGE[n] || ALLE_TAGE;
@@ -124,7 +126,7 @@ function waehle(pool: Art[], schon: string[], tage: number[], gesehen: Set<strin
   return (neu.length ? zufall(neu) : passt.length ? zufall(passt) : null);
 }
 
-export function neueBestellung(stufe: Stufe = 'mittel', gesehen: Set<string> = new Set(), monat = new Date().getMonth()): Bestellung {
+export function neueBestellung(stufe: Stufe = 'mittel', gesehen: Set<string> = new Set(), monat: number | Date = new Date()): Bestellung {
   const pool = sortiment(monat);
   const anzahl = { einfach: zw(1, 2), mittel: zw(2, 3), schwer: zw(3, 4), kompliziert: zw(4, 5) }[stufe];
   const positionen: Position[] = [];

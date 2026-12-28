@@ -1,5 +1,6 @@
 // ═══ Produkt des Tages ═══
 // Vorher in components/KassenblitzView.tsx. Inhalt unverändert übernommen.
+import { jetztDran } from '../hilfen/weihnachten';
 import { SHOP_PRODUCTS } from '../daten/shopProducts';
 import { ProductImages } from '../ui/basis';
 import { seededShuffle, imgOf } from './spielBasis';
@@ -13,7 +14,7 @@ export function productOfTheDay(images: ProductImages, date = new Date()): ShopP
   const hasImages = Object.keys(images).length > 0;
   const pool = SHOP_PRODUCTS.filter(p => {
     if (['Sonstiges', 'Backmischung'].includes(p.group)) return false;
-    if (p.group === 'Weihnachtsgebäck' && month !== 10 && month !== 11) return false;
+    if (!jetztDran(p, date)) return false;
     if (p.group === 'Saisongebäck' && month !== 10) return false;
     return !hasImages || !!imgOf(images, p);
   });

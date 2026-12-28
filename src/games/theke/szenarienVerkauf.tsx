@@ -2,6 +2,7 @@
 // Vorher in components/KassenblitzView.tsx. Inhalt unverändert übernommen.
 import { shuffleArray } from '../../hilfen/allgemein';
 import { SHOP_PRODUCTS } from '../../daten/shopProducts';
+import { jetztDran } from '../../hilfen/weihnachten';
 import { ALT_MAP } from '../../daten/data';
 import { ShopItem, SimStep, pick, sample, rnd, closeByName, parseCents, BREADS, SWEETS, ROLLS, TYPE_LABEL, ALLERGY_TARGETS, hasAllergen, allergenText, Core, opts, evenOpts } from './basis';
 
@@ -80,7 +81,7 @@ export function scTaste(): Core | null {
 
 export function scSoldOut(): Core | null {
   // Alternativen laut Liste des Ausbilders (ALT_MAP in data.ts)
-  const priced = (n: string) => SHOP_PRODUCTS.find(p => p.name === n && parseCents(p.price) > 0);
+  const priced = (n: string) => SHOP_PRODUCTS.find(p => p.name === n && jetztDran(p) && parseCents(p.price) > 0);
   const keys = Object.keys(ALT_MAP).filter(k => priced(k) && ALT_MAP[k].some(a => priced(a)));
   if (!keys.length) return null;
   const missingName = pick(keys);

@@ -1,5 +1,6 @@
 // ═══ Theken-Simulator: Alltags-Situationen und Liste aller Situationen ═══
 // Vorher in components/KassenblitzView.tsx. Inhalt unverändert übernommen.
+import { istWeihnachtszeit } from '../../hilfen/weihnachten';
 import { pick, sample, closeByName, parseCents, BREADS, ROLLS, SWEETS, PERSONAS, Core, opts, evenOpts, ALLERGY_TARGETS, hasAllergen, allergenText } from './basis';
 import { SHOP_PRODUCTS } from '../../daten/shopProducts';
 import { scAllergyBread, scVeganBread, scTaste, scSoldOut, scIngredients, scFlour, scPrice, scAllergenCheck, scSweets, scComplaint, scPreorder, scBrunch, scGrill, scPriceObjection, scKids, scOfficeOrder, scPocketMoney, scEnglish } from './szenarienVerkauf';
@@ -425,6 +426,7 @@ export function scFalscheWare(): Core | null {
 
 /** Kunde fragt nach Allergenen bei Saison- oder Weihnachtsgebäck */
 export function scSaisonAllergen(): Core | null {
+  if (!istWeihnachtszeit()) return null; // Version 306: Weihnachtsware nur vom 1.10. bis 24.12.
   const t = pick(ALLERGY_TARGETS);
   const saison = SHOP_PRODUCTS.filter((p) => (p.group === 'Weihnachtsgebäck' || p.group === 'Saisongebäck') && !p.allergenNote);
   if (!saison.length || !BREADS.length) return null;

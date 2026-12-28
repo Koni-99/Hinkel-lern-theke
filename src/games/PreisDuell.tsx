@@ -1,5 +1,6 @@
 // ═══ Spiel: Preis-Duell ═══
 // Vorher in components/KassenblitzView.tsx. Inhalt unverändert übernommen.
+import { jetztDran } from '../hilfen/weihnachten';
 import { useState, useEffect, useRef } from 'react';
 import { dc } from '../daten/data';
 import { focusShuffle, noteResult } from '../focus';
@@ -31,14 +32,14 @@ export function CountUpPrice({ cents }: { cents: number }) {
 
 // ═════════════════════════ Teurer oder billiger? ═════════════════════════
 
-export const PRICE_POOL = SHOP_PRODUCTS.filter(p => parseCents(p.price) > 0 && !['Sonstiges', 'Backmischung'].includes(p.group));
+export const preisPool = () => SHOP_PRODUCTS.filter(p => jetztDran(p) && parseCents(p.price) > 0 && !['Sonstiges', 'Backmischung'].includes(p.group));
 
 /** Nächstes Produkt: anderer Preis (mind. 10 Cent Unterschied), je länger die Serie, desto knapper die Preise */
 export function nextPriceProduct(current: ShopProduct, used: string[], streak: number, avoid: string[] = []): ShopProduct {
   const cur = parseCents(current.price);
-  let cands = PRICE_POOL.filter(p => p.name !== current.name && bqName(p.name) !== bqName(current.name) && !used.includes(p.name) && !avoid.includes(p.name) && Math.abs(parseCents(p.price) - cur) >= 10);
-  if (cands.length < 4 && avoid.length) cands = PRICE_POOL.filter(p => p.name !== current.name && bqName(p.name) !== bqName(current.name) && !used.includes(p.name) && Math.abs(parseCents(p.price) - cur) >= 10);
-  if (cands.length < 4) cands = PRICE_POOL.filter(p => p.name !== current.name && Math.abs(parseCents(p.price) - cur) >= 10);
+  let cands = preisPool().filter(p => p.name !== current.name && bqName(p.name) !== bqName(current.name) && !used.includes(p.name) && !avoid.includes(p.name) && Math.abs(parseCents(p.price) - cur) >= 10);
+  if (cands.length < 4 && avoid.length) cands = preisPool().filter(p => p.name !== current.name && bqName(p.name) !== bqName(current.name) && !used.includes(p.name) && Math.abs(parseCents(p.price) - cur) >= 10);
+  if (cands.length < 4) cands = preisPool().filter(p => p.name !== current.name && Math.abs(parseCents(p.price) - cur) >= 10);
   const sorted = [...cands].sort((a, b) => Math.abs(parseCents(a.price) - cur) - Math.abs(parseCents(b.price) - cur));
   const share = streak >= 8 ? 0.25 : streak >= 3 ? 0.5 : 1;
   return focusShuffle(sorted.slice(0, Math.max(3, Math.ceil(sorted.length * share))), p => p.name, 1)[0];
@@ -79,7 +80,7 @@ export function PreisDuellView({ images, best = 0, onSaveScore, onFinished, onLe
   useEffect(() => () => window.clearTimeout(timerRef.current), []);
 
   const start = () => {
-    const first = pick(PRICE_POOL);
+    const first = pick(preisPool());
     usedRef.current = [first.name];
     const second = nextPriceProduct(first, usedRef.current, 0, avoid);
     usedRef.current.push(second.name);
@@ -127,7 +128,7 @@ export function PreisDuellView({ images, best = 0, onSaveScore, onFinished, onLe
           onStart={start}
         />
       )}
-      {state === 'menu' && <OnlyNewToggle on={onlyNew} onToggle={toggleOnlyNew} label="Nur neue Preise" done={PRICE_POOL.filter(p => knownPrices.includes(p.name)).length} total={PRICE_POOL.length} unit="Preise" />}
+      {state === 'menu' && <OnlyNewToggle on={onlyNew} onToggle={toggleOnlyNew} label="Nur neue Preise" done={preisPool().filter(p => knownPrices.includes(p.name)).length} total={preisPool().length} unit="Preise" />}
       {state === 'menu' && onLearn && <LearnHint text="Liegst du richtig, wird die Preis-Frage zu diesem Produkt im Quiz abgehakt." />}
       {state === 'playing' && a && b && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>

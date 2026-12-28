@@ -1,6 +1,7 @@
 // ═══ Rechen-Trainer (Version 253): Aufgaben wie in der Prüfung, mit echten Hinkel-Preisen ═══
 // Summe, Rückgeld, Grundpreis pro Kilo, Rabatt, Mehrwertsteuer herausrechnen, Dreisatz.
 // Jede Aufgabe hat einen Rechenweg, der nach der Antwort gezeigt wird.
+import { jetztDran } from '../hilfen/weihnachten';
 import { SHOP_PRODUCTS } from '../daten/shopProducts';
 
 export type RechenArt = 'summe' | 'rueckgeld' | 'grundpreis' | 'rabatt' | 'mwst' | 'dreisatz';
@@ -17,7 +18,7 @@ const zufall = <T,>(a: T[], r: () => number): T => a[Math.floor(r() * a.length)]
 
 /** Artikel mit festem Preis (kein „ab“, keine Klammer) */
 function artikel() {
-  return SHOP_PRODUCTS.filter((p) => p.price && !/^ab|\(/.test(p.price)).map((p) => ({ name: p.name, cent: centVon(p.price), gramm: grammVon(p.weight), group: p.group }))
+  return SHOP_PRODUCTS.filter((p) => jetztDran(p) && p.price && !/^ab|\(/.test(p.price)).map((p) => ({ name: p.name, cent: centVon(p.price), gramm: grammVon(p.weight), group: p.group }))
     .filter((a) => a.cent > 0 && a.cent <= 2500);
 }
 

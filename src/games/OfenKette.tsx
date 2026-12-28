@@ -41,7 +41,7 @@ function ausschnitt(img: HTMLImageElement): [number, number, number, number] {
 export function OfenKetteView({ images, scores, userKey, onSaveScore }: { images: ProductImages; scores: any[]; userKey: string; onSaveScore: (points: number, category: string) => void }) {
   const heute = new Date();
   const gruppenTag = istGruppenTag(heute);
-  const namen = useMemo(() => tagesAuswahl(ofenSortiment(heute.getMonth()).filter((n) => images[productImageKey(n)]), heute), [images]); // eslint-disable-line react-hooks/exhaustive-deps
+  const namen = useMemo(() => tagesAuswahl(ofenSortiment(heute).filter((n) => images[productImageKey(n)]), heute), [images]); // eslint-disable-line react-hooks/exhaustive-deps
   const bilder = useMemo(() => namen.map((n) => ladeBild(kleinesFoto(images[productImageKey(n)]) || images[productImageKey(n)])), [namen, images]);
   const gruppen = useMemo(() => Array.from(new Set(namen.map(gruppeVon))), [namen]);
 

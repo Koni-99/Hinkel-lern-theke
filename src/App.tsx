@@ -8,7 +8,7 @@ import { CATS, questions as rawQuestions, examQuestions } from './daten/question
 import { SHOP_PRODUCTS } from './daten/shopProducts';
 import { merkeFalsch, gewaehlterText } from './hilfen/falscheAntworten';
 // Versionsnummer, unten in der App sichtbar. So sieht man sofort, ob alle Dateien neu eingefügt wurden.
-const APP_VERSION: number = 305;
+const APP_VERSION: number = 306;
 /** Version 271: Seiten, auf denen Teigi mitkommt (dort reagiert er auf Antworten oder spricht beim Vorlesen mit) */
 /** Version 302: Ruhe-Modus am Handy und Tablet: beim Spielen nur eine schmale Leiste statt Kopf und Menü */
 const RUHE_SEITEN = ['theke', 'telefon', 'ofen', 'rechnen', 'kassenblitz', 'tueten', 'ansturm', 'preisduell', 'bilderquiz', 'schneiden', 'allergene', 'alternativen', 'battle'];
@@ -66,6 +66,7 @@ const EinarbeitungSeite = lazy(() => import('./screens/EinarbeitungSeite').then(
 import { BilderQuizView, buildPhotoBattleQuestions, buildBilderPool } from './games/BilderQuiz';
 import { AdventView, AdventDone } from './games/Advent';
 import { rekordMerken, goldGutschreiben, aufgabeMerken, zielMerken, GOLD_SACHEN, wocheMerken, geschlageneMerken, meineGeschlagenen, geschlagenText } from './hilfen/abschalten';
+import { istWeihnachtszeit, istWeihnachtsFrage, weihnachtsNamen, adventSichtbar } from './hilfen/weihnachten';
 import { ADVENT_PUNKTE, ADVENT_FINALE, adventBelohnung, belohnungGutschreiben, finaleGutschreiben, type AdventBelohnung } from './hilfen/advent';
 import { LEARN_PATTERNS, LearnItem, LearnKind, KnownMap } from './games/spielBasis';
 import { productImageKey, TH, cardStyle, btnPrimary, btnSecondary, PageHead, ProductImages, ConfettiOverlay } from './ui/basis';
@@ -348,6 +349,9 @@ export default function App() {
     });
   };
 
+  // Nach Heiligabend ist der Adventskalender weg, auch wenn die Seite zuletzt offen war
+  useEffect(() => { if (activeTab === 'advent' && !adventSichtbar()) setActiveTab('home'); });
+
   useEffect(() => {
     if (!username) return;
     registerUserActivity(username);
@@ -375,11 +379,18 @@ export default function App() {
   const newProdKey = JSON.stringify(newProductList);
   const newProductQs = useMemo(() => registerNewProducts(newProductList), [newProdKey]);
   useMemo(() => applyProductFixes(pFixes), [pFixKey, newProdKey]);
-  const questions = useMemo(
+  // Version 306: „alleFragen“ = alles (Ausbilder-Bereich), „questions“ = heute dran (Weihnachtsware nur 1.10. bis 24.12.),
+  // „stammFragen“ = ohne Weihnachtsware, Grundlage für Prozent, Stufe und Abzeichen, damit im Oktober niemand zurückfällt
+  const weihnachtszeit = istWeihnachtszeit();
+  const alleFragen = useMemo(
     () => [...rawQuestions, ...newProductQs, ...(cloudData.customQuestions || [])].filter(q => !hiddenQ[String(q.id)]).map(q => applyEdit(patchProductQuestion(q))).filter(ohneSojaFrage).filter((q) => !frageZuAusProdukt(q)),
     [cloudData.customQuestions, hiddenKey, editsKey, pFixKey, newProductQs]
   );
-  const examQs = useMemo(() => examQuestions.filter(q => !hiddenQ[String(q.id)]).map(applyEdit).filter(ohneSojaFrage).filter((q) => !frageZuAusProdukt(q)), [hiddenKey, editsKey, pFixKey]);
+  const xmasNamen = useMemo(() => weihnachtsNamen(SHOP_PRODUCTS), [newProdKey, pFixKey]);
+  const stammFragen = useMemo(() => alleFragen.filter((q) => !istWeihnachtsFrage(q, xmasNamen)), [alleFragen, xmasNamen]);
+  const questions = weihnachtszeit ? alleFragen : stammFragen;
+  const alleExamQs = useMemo(() => examQuestions.filter(q => !hiddenQ[String(q.id)]).map(applyEdit).filter(ohneSojaFrage).filter((q) => !frageZuAusProdukt(q)), [hiddenKey, editsKey, pFixKey]);
+  const examQs = useMemo(() => (weihnachtszeit ? alleExamQs : alleExamQs.filter((q) => !istWeihnachtsFrage(q, xmasNamen))), [alleExamQs, weihnachtszeit, xmasNamen]);
   const azubiArea = username.toLowerCase() === 'admin' || ((cloudData.progress || {})[username.toLowerCase()] || {})._role === 'azubi';
   const examAllowed = true; // Prüfungen sind für alle freigeschaltet
   const allFlashcards = useMemo(() => (examAllowed ? [...questions, ...examQs] : questions), [questions, examQs, examAllowed]);
@@ -1809,13 +1820,13 @@ export default function App() {
 
   // Gemeisterte Fragen und Produkte (für „Das hast du dazugelernt“)
   // Nur Produkte zählen, zu denen es auch Fragen gibt, sonst bleibt der Zähler z. B. bei 136 von 139 hängen
-  const productsWithQ = new Set(questions.map((q: any) => q.product).filter(Boolean));
+  const productsWithQ = new Set(stammFragen.map((q: any) => q.product).filter(Boolean));
   const albumNames = new Set(SHOP_PRODUCTS.filter(p => !['Sonstiges', 'Backmischung'].includes(p.group) && productsWithQ.has(p.name)).map(p => p.name));
   const productTotal = albumNames.size;
   const masteredState = () => masteredStateOf((cloudData.progress || {})[(username || '').toLowerCase()] || {});
-  const bilderPoolSize = buildBilderPool(productImages).length;
+  const bilderPoolSize = buildBilderPool(productImages, true).length;
   const allProdOf = (pr: any) => productTotal > 0 && masteredStateOf(pr).products.size >= productTotal;
-  const allPhotoOf = (pr: any) => { if (bilderPoolSize < 4) return false; const ok = new Set(Array.isArray(pr._bilderOk) ? pr._bilderOk : []); return buildBilderPool(productImages).every(p => ok.has(productImageKey(p.name))); };
+  const allPhotoOf = (pr: any) => { if (bilderPoolSize < 4) return false; const ok = new Set(Array.isArray(pr._bilderOk) ? pr._bilderOk : []); return buildBilderPool(productImages, true).every(p => ok.has(productImageKey(p.name))); };
   function masteredStateOf(pr: any) {
     const valid = new Map(questions.map((q: any) => [q.id, q.product]));
     const ids = new Set<number>(); const products = new Set<string>();
@@ -1823,11 +1834,11 @@ export default function App() {
     return { ids, products };
   }
   const getUserMasteryPercent = (targetUserKey?: string) => {
-    const total = questions.length;
+    const total = stammFragen.length;
     if (total === 0) return 0;
     const uKey = (targetUserKey || username || '').toLowerCase();
     const userProgObj = (cloudData.progress || {})[uKey] || {};
-    const validIds = new Set(questions.map(q => q.id));
+    const validIds = new Set(stammFragen.map(q => q.id));
     const uniqueAnswered = new Set<number>();
     CATS.forEach(cat => {
       const easyArr = Array.isArray(userProgObj[`${cat}_easy`]) ? userProgObj[`${cat}_easy`] : [];
@@ -2355,7 +2366,7 @@ export default function App() {
   })();
   const nextMilestone = [3, 7, 14, 30, 60, 100].find(m => m > streak.current) || null;
   const isMeister = !isAdmin && overallPercent >= 100;
-  const meisterLeft = (() => { if (isAdmin || isMeister || overallPercent < 90) return 0; const tot = questions.length; return Math.max(1, Math.ceil(tot - (overallPercent / 100) * tot)); })();
+  const meisterLeft = (() => { if (isAdmin || isMeister || overallPercent < 90) return 0; const tot = stammFragen.length; return Math.max(1, Math.ceil(tot - (overallPercent / 100) * tot)); })();
   const streakToday = streak.learnedToday ? streak.current : streak.current + 1;
   const streakMult = isAdmin ? 1 : streakMultFor(streakToday);
 
@@ -2590,10 +2601,10 @@ export default function App() {
   const nowMonth = new Date().getMonth();
   const adventYear = String(new Date().getFullYear());
   const myAdvent: AdventDone = ((myProg._advent || {})[adventYear]) || {};
-  const adventToday = nowMonth === 11 ? Math.min(new Date().getDate(), 24) : 0;
-  const adventOpenNow = nowMonth === 11 ? Array.from({ length: adventToday }, (_, i) => i + 1).filter(d => !myAdvent[d]).length : 0;
-  // Adventskalender: sichtbar ab 20. November bis Ende Dezember (Kachel und Spielen-Karte)
-  const showAdventCard = (nowMonth === 10 && new Date().getDate() >= 20) || nowMonth === 11;
+  const adventToday = nowMonth === 11 && adventSichtbar() ? Math.min(new Date().getDate(), 24) : 0;
+  const adventOpenNow = adventToday > 0 ? Array.from({ length: adventToday }, (_, i) => i + 1).filter(d => !myAdvent[d]).length : 0;
+  // Adventskalender: sichtbar ab 20. November bis 24. Dezember (Kachel und Spielen-Karte)
+  const showAdventCard = adventSichtbar();
   const myReports: Record<string, any> = myProg._reports || {};
   // Version 274: Korrekturen des Ausbilders an Spieltexten (Theken-Simulator) für alle gültig
   setzeSpielKorrekturen((cloudData.progress || {}).admin);
@@ -2890,7 +2901,7 @@ export default function App() {
         {activeTab === 'ofen' && <OfenKetteView images={productImages} scores={cloudData.scores || []} userKey={userKeyLower} onSaveScore={saveScoreToLeaderboard} />}
         {activeTab === 'preisduell' && <PreisDuellView images={spielBilder} best={Number(myStats.priceBest) || 0} onSaveScore={saveScoreToLeaderboard} onFinished={(n) => recordStatBest('priceBest', n)} onLearn={learnFromGame} known={myKnown} onKnown={markKnown} />}
         {activeTab === 'schneiden' && <SchneideProfiView images={spielBilder} best={Number(myStats.sliceBest) || 0} onSaveScore={saveScoreToLeaderboard} onFinished={(r) => recordStatBest('sliceBest', r)} onLearn={learnFromGame} known={myKnown} onKnown={markKnown} />}
-        {activeTab === 'advent' && (
+        {activeTab === 'advent' && showAdventCard && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
             {isAdmin && (
               <button onClick={() => setAdventPreview(v => !v)} role="switch" aria-checked={adventPreview} style={{ ...btnSecondary, alignSelf: 'flex-start', minHeight: '48px', fontSize: '16px', backgroundColor: adventPreview ? TH.tintBlue : dc('#FFFFFF') }}>
@@ -2990,8 +3001,8 @@ export default function App() {
             cloudData={cloudData} cloudUrl={cloudUrl} setCloudUrl={setCloudUrl}
             cloudConnected={cloudConnected} setCloudConnected={setCloudConnected}
             isSyncing={isSyncing} fetchCloudData={fetchCloudData}
-            allKnownUserKeys={allKnownUserKeys} questions={questions}
-            examQuestions={examQs} allFlashcards={allFlashcards}
+            allKnownUserKeys={allKnownUserKeys} questions={alleFragen}
+            examQuestions={alleExamQs} allFlashcards={[...alleFragen, ...alleExamQs]}
             getUserMasteryPercent={getUserMasteryPercent}
             mutateCloudData={mutateCloudData}
             overwriteCloudDataDirectly={overwriteCloudDataDirectly}

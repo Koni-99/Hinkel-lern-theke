@@ -1,5 +1,6 @@
 // ═══ Spiel: Kassenblitz ═══
 // Vorher in components/KassenblitzView.tsx. Inhalt unverändert übernommen.
+import { jetztDran } from '../hilfen/weihnachten';
 import { useState, useEffect, useRef } from 'react';
 import { shuffleArray } from '../hilfen/allgemein';
 import { SHOP_PRODUCTS } from '../daten/shopProducts';
@@ -10,7 +11,7 @@ import { scrollToPlay } from '../ui/belohnungen';
 
 /** Artikel mit festem Stückpreis aus dem Shop (in Cent), ohne „ab …“-Preise und sehr teure Artikel */
 export const kassenArtikel = () => SHOP_PRODUCTS
-  .filter(p => p.price && !p.price.startsWith('ab') && !p.price.includes('('))
+  .filter(p => jetztDran(p) && p.price && !p.price.startsWith('ab') && !p.price.includes('('))
   .map(p => {
     const m = (p.price || '').match(/(\d+),(\d\d)/);
     return { name: p.name, cents: m ? parseInt(m[1], 10) * 100 + parseInt(m[2], 10) : 0, small: p.group === 'Brötchen' || p.group === 'Feingebäck' };

@@ -1,5 +1,6 @@
 // ═══ Spiel: Bilderquiz ═══
 // Vorher in components/KassenblitzView.tsx. Inhalt unverändert übernommen.
+import { jetztDran, WEIHNACHTS_GRUPPE } from '../hilfen/weihnachten';
 import { useState, useRef } from 'react';
 import { bilderText, bqName, firstSentence as ersterSatz } from '../hilfen/vorlesen';
 import { dc } from '../daten/data';
@@ -42,9 +43,11 @@ export const BQ_FILTERS: { id: 'alle' | BqCat; label: string }[] = [
 
 export const firstSentence = ersterSatz;
 
-export function buildBilderPool(images: ProductImages) {
+/** ohneWeihnacht: für das Abzeichen „alle Fotos“, das nicht von der Jahreszeit abhängen soll */
+export function buildBilderPool(images: ProductImages, ohneWeihnacht = false) {
   const seen = new Set<string>();
   return SHOP_PRODUCTS.filter(p => {
+    if (ohneWeihnacht ? p.group === WEIHNACHTS_GRUPPE : !jetztDran(p)) return false;
     if (BQ_EXCLUDE.has(p.name) || p.name.startsWith('Großes ') || !images[productImageKey(p.name)]) return false;
     const k = bqName(p.name);
     if (seen.has(k)) return false;

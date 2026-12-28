@@ -1,5 +1,6 @@
 // ═══ Spiel: Theken-Ansturm ═══
 // Vorher in components/KassenblitzView.tsx. Inhalt unverändert übernommen.
+import { jetztDran } from '../hilfen/weihnachten';
 import { ReportContext, meldeDialogOffen } from '../ui/melden';
 import { useState, useEffect, useRef } from 'react';
 import { kleinesFoto } from '../daten/fotos';
@@ -12,7 +13,7 @@ import { scrollToPlay } from '../ui/belohnungen';
 export const ANSTURM_FACES = ['👩', '👨', '👵', '👴', '🧑', '👩‍🦰', '👨‍🦳', '🧔', '👱‍♀️', '👷'];
 
 export function ThekenAnsturmView({ images, onSaveScore, onBest }: { images: ProductImages; onSaveScore: (points: number, category: string) => void; onBest?: (served: number) => void }) {
-  const allPool = SHOP_PRODUCTS.filter(p => !['Sonstiges', 'Backmischung'].includes(p.group) && !/stollen/i.test(p.name));
+  const allPool = SHOP_PRODUCTS.filter(p => jetztDran(p) && !['Sonstiges', 'Backmischung'].includes(p.group) && !/stollen/i.test(p.name));
   const withImg = allPool.filter(p => images[productImageKey(p.name)]);
   const pool = withImg.length >= 12 ? withImg : allPool;
   const [state, setState] = useState<'menu' | 'play' | 'result'>('menu');

@@ -1,3 +1,4 @@
+import { jetztDran } from '../hilfen/weihnachten';
 import { useState, useEffect, useRef } from 'react';
 import { dc } from '../daten/data';
 import { GameProgress, AnswerFx, AnswerFxState } from '../ui/antwortFx';
@@ -69,7 +70,8 @@ export function TuetenBlitzView({
   }, [gameState, timer]);
 
   const nextRandomItem = () => {
-    const random = ONLY_PRODUCTS[Math.floor(Math.random() * ONLY_PRODUCTS.length)];
+    const dran = ONLY_PRODUCTS.filter((p) => jetztDran(p));
+    const random = dran[Math.floor(Math.random() * dran.length)];
     setCurrentItem(random);
   };
 

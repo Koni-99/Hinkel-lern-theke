@@ -1,3 +1,4 @@
+import { jetztDran } from '../hilfen/weihnachten';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { altVorherText } from '../hilfen/vorlesen';
 import { dc, ALT_MAP } from '../daten/data';
@@ -171,7 +172,9 @@ const HAND_WISH: Record<string, string> = {};
 HAND_SCENARIOS.forEach(sc => { HAND_WISH[sc.missing] = sc.customerWish; });
 
 // Wird beim Öffnen neu gebaut, damit Korrekturen des Ausbilders (Admin → Produkt korrigieren) sofort gelten
-function buildScenarios(): Scenario[] {
+// alle = auch Weihnachtsware außerhalb ihrer Zeit (nur für die Tondateien)
+function buildScenarios(alle = false): Scenario[] {
+  const dran = (p?: ShopP) => alle || !p || jetztDran(p);
   const changed = fixedAltProducts();
   const HAND_KEEP = HAND_SCENARIOS.filter(sc => !HAND_OUTDATED.includes(sc.missing) && !changed.includes(sc.missing));
   const HAND_MISSING = new Set(HAND_KEEP.map(sc => sc.missing));
@@ -179,7 +182,7 @@ function buildScenarios(): Scenario[] {
   const allowed = ALT_MAP[missing].filter(n => shopByName.has(n));
   const me = shopByName.get(missing)!;
   const right = pickN(allowed, Math.min(2, allowed.length));
-  const notAllowed = (p: ShopP) => p.name !== missing && !allowed.includes(p.name);
+  const notAllowed = (p: ShopP) => dran(p) && p.name !== missing && !allowed.includes(p.name);
   let pool = SHOP_PRODUCTS.filter(p => notAllowed(p) && p.group === me.group && (!me.breadType || p.breadType !== me.breadType));
   if (pool.length < 3) pool = SHOP_PRODUCTS.filter(p => notAllowed(p) && p.group === me.group);
   if (pool.length < 3) pool = SHOP_PRODUCTS.filter(notAllowed);
@@ -195,13 +198,13 @@ function buildScenarios(): Scenario[] {
   };
 });
 
-  return [...HAND_KEEP, ...MAP_SCENARIOS];
+  return [...HAND_KEEP, ...MAP_SCENARIOS].filter((sc) => dran(shopByName.get(sc.missing)));
 }
 
 /** Alle Sätze, die im Alternativen-Jäger vorgelesen werden können (für tools/stimme/saetze.mjs) */
 export function alternativenTexte(): string[] {
   const t: string[] = [];
-  const sc = buildScenarios();
+  const sc = buildScenarios(true);
   sc.forEach((s) => { t.push(altVorherText(s.missing, s.customerWish, [])); s.options.forEach((o) => t.push(o.explanation)); });
   [1, 2, 3, 4].forEach((i) => t.push(`${i}.`));
   SHOP_PRODUCTS.forEach((p) => { t.push(`${p.name} empfehlen.`, `${p.name} ist nicht die beste Wahl.`, `Das ist ganz anders als ${p.name}.`); if (p.breadType) t.push(`${p.name} ist ein ${typeText(p)}.`); });

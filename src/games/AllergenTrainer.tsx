@@ -1,5 +1,6 @@
 // ═══ Spiel: Allergene-Training ═══
 // Vorher in components/KassenblitzView.tsx. Inhalt unverändert übernommen.
+import { jetztDran } from '../hilfen/weihnachten';
 import { useState } from 'react';
 import { allergenNachher, allergenVorher, allergenFrage } from '../hilfen/vorlesen';
 import { kleinesFoto } from '../daten/fotos';
@@ -24,7 +25,7 @@ export type AllergenRound = { test: AllergenTest; mode: 'safe' | 'contains'; opt
 export const ALLERGEN_KEYS: string[] = (() => {
   const keys = new Set<string>();
   ALLERGEN_TESTS.forEach(t => {
-    const { withIt, without } = splitByAllergen(t);
+    const alle = splitByAllergen(t), withIt = alle.withIt.filter((p) => jetztDran(p)), without = alle.without.filter((p) => jetztDran(p));
     if (without.length >= 3) withIt.forEach(p => keys.add(`${t.id}|${p.name}`));
     if (t.safeRounds && withIt.length >= 3) without.forEach(p => keys.add(`${t.id}|${p.name}`));
   });
@@ -36,7 +37,7 @@ export function buildAllergenRounds(count = 10, skip: string[] = []): AllergenRo
   let guard = 0;
   while (rounds.length < count && guard++ < Math.max(400, count * 40)) {
     const t = ALLERGEN_TESTS[Math.floor(Math.random() * ALLERGEN_TESTS.length)];
-    const { withIt, without } = splitByAllergen(t);
+    const alle = splitByAllergen(t), withIt = alle.withIt.filter((p) => jetztDran(p)), without = alle.without.filter((p) => jetztDran(p));
     const mode: 'safe' | 'contains' = t.safeRounds && Math.random() < 0.6 ? 'safe' : 'contains';
     const answerPool = mode === 'safe' ? without : withIt;
     const wrongPool = mode === 'safe' ? withIt : without;

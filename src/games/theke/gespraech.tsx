@@ -70,8 +70,10 @@ export function buildConversation(focus?: string, skip: string[] = [], lang = fa
     if (c && i < 35 && skip.includes(coreKeyOf(c))) continue;
     core = c;
   }
-  if (!core) core = scPrice() as Core;
+  // Thema gerade nicht in seiner Zeit (Saisonware, Berliner-Saison): irgendeine andere Situation nehmen, nie leer bleiben
+  for (let i = 0; i < 200 && !core; i++) core = pickScenario()() || scPrice();
   // Die meisten Kunden kennen wir nicht (von 1500 am Tag rund 1300): nur Stammkunden haben einen Namen
+  if (!core) throw new Error('Keine Situation gefunden');
   const roh = core.persona || pick(PERSONAS);
   const isRegular = /Stammkund/i.test(roh.who);
   const frau = /^(Frau|Ms\.)/.test(roh.name);

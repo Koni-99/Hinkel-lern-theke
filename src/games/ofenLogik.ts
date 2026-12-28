@@ -30,7 +30,7 @@ const OHNE_GRUPPE = new Set(['Backmischung', 'Sonstiges']);
 export const gruppeVon = (name: string) => (SHOP_PRODUCTS.find((p) => p.name === name) || { group: '' }).group;
 
 /** Alles, was diesen Monat im Ofen vorkommen darf (Saisonware nur in der Saison) */
-export function ofenSortiment(monat = new Date().getMonth()): string[] {
+export function ofenSortiment(monat: number | Date = new Date()): string[] {
   return sortiment(monat).filter((a) => !OHNE_GRUPPE.has(a.group)).map((a) => a.name);
 }
 

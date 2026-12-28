@@ -94,6 +94,12 @@ async function device({ user = '', admin = false, cloud = false, backup = null, 
   return { ctx, page, errors };
 }
 /** App-Dateien kurz übersetzen und laden (für Rechen-Prüfungen ohne Browser) */
+/** Führt fn (ohne await) so aus, als wäre heute d */
+function mitDatum(d, fn) {
+  const Echt = Date;
+  global.Date = class extends Echt { constructor(...a) { if (a.length) super(...a); else super(d.getTime()); } static now() { return d.getTime(); } };
+  try { return fn(); } finally { global.Date = Echt; }
+}
 function kompiliere(dateien) {
   const path = require('path'), os = require('os'), fs = require('fs');
   const root = path.resolve(__dirname, '..'), out = fs.mkdtempSync(path.join(root, 'node_modules', '.lt-tsc-')); // im Projekt, damit react gefunden wird
@@ -348,7 +354,7 @@ async function offlineTests() {
     const d = await device({ user: 'Anna' });
     await click(d.page.getByRole('button', { name: 'Menü' }).first());
     await click(d.page.getByRole('menuitem', { name: 'So funktioniert die Lern-Theke' }).first()); await settle(d.page);
-    const themen = ['Wo finde ich was?', 'Trinkgeld und Laden', 'Steckbriefe der Produkte', 'Lernpfad', 'Kundenfragen und Verkaufstipps', 'Lob, Umfragen und wichtige Nachrichten', 'Hör-Lernen und eigene Notizen', 'Ideen-Box, Kundenstimmen, Geburtstag', 'Persönliche Nachrichten', 'Englisch für die Theke', 'Mein Monat', 'Aussehen: hell oder dunkel', 'Extras im Quiz', 'Theken-Simulator', 'Ofen-Kette', 'Zum Abschalten', 'Adventskalender', 'Urlaub', 'Ausbildung (für Azubis)', 'Rechen-Trainer und Prüfung', 'Für den Ausbilder: Zu erledigen', 'Für den Ausbilder: Aufbau des Ausbilder-Bereichs', 'Für den Ausbilder: Fehler korrigieren', 'Für den Ausbilder: Start-Übersicht, Rückblick und Sortiment', 'Was die App speichert', 'Ohne Internet'];
+    const themen = ['Wo finde ich was?', 'Trinkgeld und Laden', 'Steckbriefe der Produkte', 'Lernpfad', 'Kundenfragen und Verkaufstipps', 'Lob, Umfragen und wichtige Nachrichten', 'Hör-Lernen und eigene Notizen', 'Ideen-Box, Kundenstimmen, Geburtstag', 'Persönliche Nachrichten', 'Englisch für die Theke', 'Mein Monat', 'Aussehen: hell oder dunkel', 'Extras im Quiz', 'Theken-Simulator', 'Ofen-Kette', 'Zum Abschalten', 'Weihnachtsgebäck', 'Adventskalender', 'Urlaub', 'Ausbildung (für Azubis)', 'Rechen-Trainer und Prüfung', 'Für den Ausbilder: Zu erledigen', 'Für den Ausbilder: Aufbau des Ausbilder-Bereichs', 'Für den Ausbilder: Fehler korrigieren', 'Für den Ausbilder: Start-Übersicht, Rückblick und Sortiment', 'Was die App speichert', 'Ohne Internet'];
     const fehlt = [];
     for (const t of themen) if (!(await d.page.getByText(t, { exact: true }).count())) fehlt.push(t);
     ok('Hilfe: neue Themen für Neue da', fehlt.length === 0, fehlt.join(', '));
@@ -481,7 +487,7 @@ async function offlineTests() {
   teile.push(['Theken-Simulator (Version 208): neue Situationen und Zuhören (Kunde spricht, Text verdeckt bis antippen)', async () => {
     const G = kompiliere(['src/games/theke/gespraech.tsx']).games_theke_gespraech;
     const neu = ['Vorbestellung abholen', 'Falsche Ware bekommen', 'Allergene bei Saisonware'];
-    const fehlt = neu.filter((t) => { for (let i = 0; i < 20; i++) { if (G.buildConversation(t).steps.some((s) => s.topic === t)) return false; } return true; });
+    const fehlt = mitDatum(new Date(2026, 10, 12), () => neu.filter((t) => { for (let i = 0; i < 20; i++) { if (G.buildConversation(t).steps.some((s) => s.topic === t)) return false; } return true; })); // Saisonware nur in ihrer Zeit
     ok('Theken-Simulator: neue Situationen (Abholung, falsche Ware, Saison-Allergene)', fehlt.length === 0, fehlt.join(', '));
     // Version 273: „Gibt es bei uns nicht“ und „Schwerhöriger Kunde“
     const neu273 = ['Gibt es bei uns nicht', 'Schwerhöriger Kunde'];
@@ -1294,6 +1300,44 @@ async function offlineTests() {
     ok('Ohne 3D läuft die gemalte Fassung', Object.values(zwei).every((v) => v === true), JSON.stringify(zwei));
     await seite.evaluate(() => waehle('lauf')); ok('Ausgeschaltet: Schalter bleibt zum Einschalten da', (await seite.locator('.schalter-3d[aria-pressed="false"]').count()) === 1);
     ok('Version 300: keine Fehler', !fehler.length, fehler[0]); await d.ctx.close();
+  }]);
+  // Version 306: Weihnachtsware nur vom 1.10. bis 24.12. abfragen, Adventskalender danach weg
+  teile.push(['Version 306: Weihnachtsware nur in ihrer Zeit', async () => {
+    const C = kompiliere(['src/hilfen/weihnachten.ts', 'src/daten/shopProducts.ts', 'src/daten/questions.ts', 'src/games/BilderQuiz.tsx', 'src/games/PreisDuell.tsx', 'src/games/Kassenblitz.tsx', 'src/games/telefonLogik.ts', 'src/games/ofenLogik.ts', 'src/games/rechenLogik.ts', 'src/games/produktDesTages.tsx', 'src/games/theke/gespraech.tsx', 'src/ui/basis.tsx']);
+    const W = C.hilfen_weihnachten, SP = C.daten_shopProducts.SHOP_PRODUCTS;
+    const tag = (m, t) => new Date(2026, m - 1, t, 12);
+    ok('Weihnachtszeit: 1.10. bis 24.12., davor und danach nicht', [[9, 30, false], [10, 1, true], [12, 24, true], [12, 25, false], [12, 31, false], [6, 1, false]].every(([m, t, r]) => W.istWeihnachtszeit(tag(m, t)) === r));
+    ok('Adventskalender: 20.11. bis 24.12. zu sehen, ab 25.12. weg', [[11, 19, false], [11, 20, true], [12, 24, true], [12, 25, false], [12, 31, false], [1, 1, false]].every(([m, t, r]) => W.adventSichtbar(tag(m, t)) === r));
+    const namen = W.weihnachtsNamen(SP), fr = [...C.daten_questions.questions, ...C.daten_questions.examQuestions];
+    const x = fr.filter((q) => W.istWeihnachtsFrage(q, namen));
+    ok(`Weihnachtsfragen erkannt (${x.length}), auch in der Prüfung, Weckmann und Spritzgebäck bleiben`, x.length >= 70 && [418, 449, 453].every((id) => x.some((q) => q.id === id)) && !x.some((q) => ['Weckmann', 'Spritzgebäck', 'Kokosmakronen'].includes(q.product)));
+    const bilder = Object.fromEntries(SP.map((p) => [C.ui_basis.productImageKey(p.name), 'x']));
+    const listen = () => ({
+      bilder: C.games_BilderQuiz.buildBilderPool(bilder).map((p) => p.name), preis: C.games_PreisDuell.preisPool().map((p) => p.name), kasse: C.games_Kassenblitz.kassenArtikel().map((p) => p.name),
+      telefon: C.games_telefonLogik.sortiment().map((p) => p.name), ofen: C.games_ofenLogik.ofenSortiment(),
+    });
+    const zahl = (d) => mitDatum(d, () => Object.fromEntries(Object.entries(listen()).map(([k, v]) => [k, v.filter((n) => namen.has(n)).length])));
+    const aus = [zahl(tag(9, 30)), zahl(tag(12, 25))], an = [zahl(tag(10, 1)), zahl(tag(12, 24))];
+    ok('Spiele: außerhalb der Zeit keine Weihnachtsware', aus.every((z) => Object.values(z).every((n) => n === 0)), JSON.stringify(aus));
+    ok('Spiele: in der Zeit ist sie dabei', an.every((z) => Object.values(z).every((n) => n > 0)), JSON.stringify(an));
+    const sim = mitDatum(tag(12, 28), () => ['Allergene bei Saisonware', 'Ausverkauft', undefined].flatMap((f) => Array.from({ length: 1500 }, () => JSON.stringify(C.games_theke_gespraech.buildConversation(f)))).filter((t) => [...namen].some((n) => t.includes(n))).length);
+    ok('Theken-Simulator: nach Weihnachten kein Kunde mit Weihnachtsware', sim === 0, String(sim));
+    // In der App: am 28.12. ist der Kalender weg, das Produkt steht noch in der Suche, Fragen dazu nicht. Am 10.12. ist alles da.
+    for (const [t, drin] of [[28, false], [10, true]]) {
+      const d = await device({ user: 'Anna', viewport: { width: 390, height: 844 }, vorher: async (ctx) => { await ctx.clock.install({ time: new Date(2026, 11, t, 10, 0) }); await ctx.addInitScript(() => { try { if (!sessionStorage.getItem('__adv')) { sessionStorage.setItem('__adv', '1'); sessionStorage.setItem('lt_seite', 'advent'); } } catch {} }); } });
+      await clearPopups(d.page);
+      const tueren = d.page.locator('button[aria-label^="Türchen"]');
+      if (drin) for (let w = 0; w < 50 && !(await tueren.count()); w++) await sleep(100);
+      ok(`${t}. Dezember: Adventskalender ${drin ? 'offen' : 'weg, Startseite kommt'}`, ((await tueren.count()) > 0) === drin && (await mainText(d.page)) > 100);
+      if (!drin) ok('28. Dezember: kein Adventskalender auf der Startseite', !/Adventskalender/.test(await d.page.locator('main').innerText()));
+      await click(d.page.locator('button[aria-label*="uche"]:visible').first());
+      const feld = d.page.locator('[role=dialog] input').first(); await feld.fill('Christstollen');
+      const dlg = d.page.locator('[role=dialog]').last();
+      for (let w = 0; w < 40 && !/Christstollen/.test(await dlg.innerText()); w++) await sleep(100);
+      const txt = await dlg.innerText();
+      ok(`${t}. Dezember: Christstollen zu finden, Quizfragen dazu ${drin ? 'ja' : 'nein'}`, (await dlg.locator('.lt-suche-produkt', { hasText: 'Christstollen' }).count()) > 0 && ((await dlg.locator('.lt-suche-frage', { hasText: 'Christstollen' }).count()) > 0) === drin, txt.slice(0, 300));
+      ok(`${t}. Dezember: keine Fehler`, d.errors.length === 0, d.errors[0]); await d.ctx.close();
+    }
   }]);
   // Version 304: Hinweise oben statt auf der Bahn, Tablet quer ohne schwarze Ränder, Brote liegen auf
   teile.push(['Version 304: Spiele am Tablet, freie Sicht', async () => {
