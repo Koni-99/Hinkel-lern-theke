@@ -85,6 +85,7 @@ Mehr zum Aufbau: `README.md`.
 - Geht der Google-Schlüssel nicht, nach neuen Fragen `node tools/stimme/fehlt-noch.mjs` laufen lassen (merkt fehlende Tondateien, Tests überspringen sie, die App nimmt die Gerätestimme).
 - Ruhe-Modus (302): im Quiz und in Spielen sind Kopf und Menü am Handy ausgeblendet (`RUHE_SEITEN` in App.tsx, Klasse `lt-ruhe`).
 - „Zum Abschalten“: Quellen in `tools/abschalten/`, bauen mit `python3 tools/abschalten/baue.py` → `public/abschalten/index.html` (nicht von Hand ändern). 3D: je Spiel `drei/<spiel>.js`, Three.js-Bündel mit `node tools/abschalten/drei/bau-engine.mjs` → `public/abschalten/drei.js`; Regeln und 2D-Fassung bleiben in `spiele/`, Unterschiede dort über `this.drei`. Medaillen in `spiele/*.js` und `hilfen/abschalten.ts` gleich halten.
+- Spiele seit 307 mit drei Spielarten (Feierabend, Normal, Meister). Vorteile aus Freigespieltem (Bäckerei-Stufe, Kostüme) gelten **nur im Feierabend**, sonst wird die Bestenliste unfair. Turm des Tages, Garage, Spielstube, Kostüme: siehe `VERSIONEN.md` 307 bis 313.
 - Teigi-Begleiter nur auf `TEIGI_SEITEN` (App.tsx) und im laufenden Quiz. `AnswerFx` = eine Plakette ohne Emoji.
 - Quiz-Tests: gleiche Fragetexte gibt es mehrfach mit anderen Antworten → passende Frage über die sichtbaren Antworten finden.
 - Sparsam arbeiten (Nutzer achtet aufs Nutzungslimit): keine Helfer-Agenten ohne Rückfrage, nicht nach jeder Version selbst den Online-Stand abfragen, Tests gezielt (`NUR=`), voller Lauf einmal vor dem Push.
