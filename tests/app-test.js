@@ -3271,7 +3271,9 @@ async function cloudTests() {
     await sleep(600);
     const lern = (p) => JSON.stringify([Object.entries(p || {}).filter(([k, v]) => Array.isArray(v) && /_(easy|hard)$/.test(k)).map(([k, v]) => `${k}:${v.length}`).sort(), Object.keys((p || {})._fehler || {}).length, (p || {})._days]);
     const handy = await A.page.evaluate(() => { const b = JSON.parse(localStorage.getItem('hinkel_cloud_backup')); return { p: b.progress.nele, n: b.scores.filter((x) => x.username === 'Nele').length, offen: JSON.parse(localStorage.getItem('hinkel_offen') || '[]').length }; });
-    ok('Offline gelernt: steht auf dem Gerät und wartet aufs Speichern', handy.offen > 3 && /:[1-9]/.test(lern(handy.p)), `${handy.offen} offen`);
+    // Die Antworten sind zufällig: richtige stehen im Lernstand, falsche im Fehler-Stapel. Beides zusammen zählt.
+    const [richtig, falsch] = JSON.parse(lern(handy.p)); const gelernt = falsch + richtig.reduce((x, r) => x + Number(r.split(':').pop()), 0);
+    ok('Offline gelernt: steht auf dem Gerät und wartet aufs Speichern', handy.offen > 3 && gelernt > 3, `${handy.offen} offen, ${gelernt} Fragen festgehalten`);
     await db('PATCH', '/progress/tom', { _tipSpent: 900, _tipCents: 5000 }); await db('PATCH', '/progress/nele/_kfragen/k1', { a: 'Nein' });
     await A.ctx.setOffline(false);
     let n = {}; for (let i = 0; i < 200; i++) { n = (await db('GET', '/progress/nele')) || {}; if (lern(n) === lern(handy.p)) break; await sleep(100); }
