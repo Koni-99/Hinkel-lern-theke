@@ -6,6 +6,7 @@ Mehr zum Aufbau: `README.md`.
 
 ## Mit dem Nutzer
 - **Hinkel verkauft KEINE Getränke, KEINE Torten, KEINE belegten Sachen.** Verkaufs-/Zusatzverkauf-Tipps nur mit eigenen Backwaren.
+- **Gluten-Satz** (vom Nutzer bestätigt 28.12.2026), überall so: „Buchweizenbrot: Rezeptur glutenfrei, Spuren möglich, bei Zöliakie nicht geeignet.“
 - **Immer Deutsch.** Kurz und einfach, keine Fachwörter ohne Erklärung. Er programmiert nicht selbst.
 - Vor größeren Änderungen 2–3 Vorschläge machen, eine Empfehlung nennen, dann fragen.
 - Nach jeder Version sagen: was neu ist, was geprüft wurde, was er selbst testen soll.

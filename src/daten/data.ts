@@ -21,8 +21,8 @@ export const BAKERY_DICTIONARY = [
     cat: "Brot & Getreide",
   },
   {
-    de: "Buchweizenbrot (Glutenfrei)",
-    en: "100% Buckwheat bread (Gluten-free)",
+    de: "Buchweizenbrot (glutenfreie Rezeptur, Spuren möglich)",
+    en: "100% buckwheat bread (gluten-free recipe, may contain traces, not suitable for coeliacs)",
     cat: "Spezialbrot",
   },
   {
@@ -218,7 +218,7 @@ export const BASE_BAKING_SCHEDULE: Record<
       {
         name: "Buchweizenbrot",
         type: "100% Buchweizen",
-        info: "Glutenfreie Rezeptur, Spuren von Roggen & Weizen möglich, mit Leinsamen & Apfelessig (gebacken Di, Do, erhältlich Di bis Sa)",
+        info: "Glutenfreie Rezeptur, Spuren von Roggen & Weizen möglich, bei Zöliakie nicht geeignet, mit Leinsamen & Apfelessig (gebacken Di, Do, erhältlich Di bis Sa)",
       },
       {
         name: "Klassische Schwarzbrote & Stangen",
@@ -290,7 +290,7 @@ export const BASE_BAKING_SCHEDULE: Record<
       {
         name: "Buchweizenbrot",
         type: "100% Buchweizen",
-        info: "Glutenfreie Rezeptur, Spuren von Roggen & Weizen möglich, mit Leinsamen & Apfelessig (gebacken Di, Do, erhältlich Di bis Sa)",
+        info: "Glutenfreie Rezeptur, Spuren von Roggen & Weizen möglich, bei Zöliakie nicht geeignet, mit Leinsamen & Apfelessig (gebacken Di, Do, erhältlich Di bis Sa)",
       },
       {
         name: "Klassische Schwarzbrote & Stangen",

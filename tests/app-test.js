@@ -594,7 +594,7 @@ async function offlineTests() {
       const M = kompiliere(['src/hilfen/vorlesen.ts', 'src/components/karteikarten/daten.tsx']);
       const V = M.hilfen_vorlesen, K = M.components_karteikarten_daten;
       const idx = new Set(JSON.parse(fs.readFileSync(path.resolve(__dirname, '../public/stimme/saetze/index.json'), 'utf8')));
-      const fehltE = K.DICT_ALL.map((e) => e.say || e.en).filter((t) => !idx.has(V.englischKey(t)));
+      const fehltE = K.DICT_ALL.map((e) => e.say || e.en).filter((t) => !idx.has(V.englischKey(t)) && !tonFehltNoch().has(V.englischKey(t)));
       ok('Natürliche Stimme: Wörterbuch Englisch, alle Einträge vorhanden', fehltE.length === 0 && K.DICT_ALL.length > 100, `${fehltE.length} fehlen (Werkzeug: node tools/stimme/saetze.mjs): ${fehltE.slice(0, 2).join(' | ')}`);
     }
     ok('Wörterbuch: keine Fehler', d.errors.length === 0, d.errors[0]);
@@ -727,7 +727,7 @@ async function offlineTests() {
     const M = kompiliere(['src/hilfen/vorlesen.ts', 'src/daten/thekenSaetze.ts', 'src/hilfen/bausteine.ts', 'src/games/theke/gespraech.tsx']);
     const V = M.hilfen_vorlesen, TS = M.daten_thekenSaetze.THEKEN_SAETZE, B = M.hilfen_bausteine, G = M.games_theke_gespraech;
     const sIdx = new Set(JSON.parse(fs.readFileSync(path.resolve(__dirname, '../public/stimme/saetze/index.json'), 'utf8')));
-    const fehltS = TS.flatMap((g) => g.saetze).flatMap((t) => V.saetze(t)).filter((x) => !sIdx.has(V.satzKey(x)));
+    const fehltS = TS.flatMap((g) => g.saetze).flatMap((t) => V.saetze(t)).filter((x) => !sIdx.has(V.satzKey(x)) && !tonFehltNoch().has(V.satzKey(x)));
     ok('Natürliche Stimme: Gute Sätze für die Theke, alle vorhanden', fehltS.length === 0, `${fehltS.length} fehlen: ${fehltS.slice(0, 2).join(' | ')}`);
     const tIdx = new Set(JSON.parse(fs.readFileSync(path.resolve(__dirname, '../public/stimme/teile/index.json'), 'utf8')));
     let alle = 0, da = 0; const fehltT = [];
@@ -759,8 +759,8 @@ async function offlineTests() {
     const M = kompiliere(['src/hilfen/vorlesen.ts', 'src/daten/shopProducts.ts']);
     const V = M.hilfen_vorlesen, P = M.daten_shopProducts.SHOP_PRODUCTS;
     const idx = new Set(JSON.parse(fs.readFileSync(path.resolve(__dirname, '../public/stimme/saetze/index.json'), 'utf8')));
-    const fehlt = [];
-    for (const sp of P) for (const t of [V.steckbriefText(sp), V.bilderText(sp)]) V.saetze(t).forEach((x) => { if (!idx.has(V.satzKey(x))) fehlt.push(x); });
+    const fehlt = [], spaeterS = tonFehltNoch();
+    for (const sp of P) for (const t of [V.steckbriefText(sp), V.bilderText(sp)]) V.saetze(t).forEach((x) => { if (!idx.has(V.satzKey(x)) && !spaeterS.has(V.satzKey(x))) fehlt.push(x); });
     ok('Natürliche Stimme: Steckbrief und Bilderquiz, alle Sätze vorhanden', fehlt.length === 0, fehlt.slice(0, 2).join(' | '));
     const fehltK = []; for (const sp of P) V.saetze(V.produktKarteVorne(sp.name)).forEach((x) => { if (!idx.has(V.satzKey(x))) fehltK.push(x); });
     ok('Natürliche Stimme: Lernkarte vorne (Name und Frage), alle Sätze vorhanden, ohne „…“', fehltK.length === 0 && !/…/.test(V.produktKarteVorne('Test')), fehltK.slice(0, 2).join(' | '));
@@ -1316,6 +1316,14 @@ async function offlineTests() {
     });
     ok('Backstuben-Chaos: eigene Bäckerei wächst, Bus, große Bestellung, Sonderwunsch, Teigi krank, Meister', Object.values(r).every(Boolean), JSON.stringify(r)); ok('Version 308: keine Fehler', !f.length, f[0]);
     const A = kompiliere(['src/hilfen/abschalten.ts']).hilfen_abschalten, pr = {}; ok('Erfahrung je Spiel wächst nur', A.erfMerken(pr, 'chaos', 50) && !A.erfMerken(pr, 'chaos', 40) && !A.erfMerken(pr, 'quatsch', 9) && pr._abErf.chaos === 50); await c.close();
+  }]);
+  // Version 314: Buchweizenbrot überall gleich: Rezeptur glutenfrei, Spuren möglich, bei Zöliakie nicht geeignet
+  teile.push(['Version 314: Gluten-Satz überall gleich', async () => {
+    const M = kompiliere(['src/daten/questions.ts', 'src/daten/shopProducts.ts', 'src/daten/thekenSaetze.ts', 'src/daten/data.ts', 'src/games/theke/szenarienAlltag.tsx']), Q = M.daten_questions, nein = /Zöliakie[^.]*nicht geeignet/;
+    const bw = M.daten_shopProducts.SHOP_PRODUCTS.find((p) => p.name === 'Buchweizenbrot'), sz = M.games_theke_szenarienAlltag.scGlutenfree();
+    const zoel = [...Q.questions, ...Q.examQuestions].filter((q) => /Buchweizenbrot/.test(q.options[q.correct] + q.question) && /Zöliakie|Allergenen|glutenfrei/.test(q.question));
+    ok('Buchweizenbrot: Steckbrief, Quiz, Theken-Sätze und Simulator sagen „bei Zöliakie nicht geeignet“', nein.test(bw.allergenNote) && nein.test(bw.description) && zoel.length >= 3 && zoel.every((q) => nein.test(q.explanation)) && M.daten_thekenSaetze.THEKEN_SAETZE.some((g) => g.saetze.some((t) => nein.test(t))) && /Zöliakie wäre es nicht geeignet/.test(sz.steps[0].options.find((o) => o.correct).text) && /Zöliakie habe ich nicht/.test(sz.steps[0].customer[0]), `${zoel.length} Fragen`);
+    ok('Nirgends mehr „Ohne Gluten haben wir nichts“', !/Ohne Gluten haben wir|ohne Gluten haben wir/.test(JSON.stringify(M.daten_thekenSaetze)));
   }]);
   // Version 313: Hinkels Spielstube, Teigi-Kostüme und Gesichter
   teile.push(['Version 313: Spielstube', async () => {

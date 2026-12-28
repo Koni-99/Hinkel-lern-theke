@@ -199,7 +199,7 @@ export function Leitfaeden({  }: LeitfaedenProps) {
               <br />• <strong>Düsselhappen</strong> (Dauergebäck aus
               Haselnüssen, Zucker, Vollei & Zartbitterkuvertüre komplett
               ohne Mehl)
-              <br />Achtung: Beim Buchweizenbrot können durch Mehlstaub in der Backstube Spuren von Roggen und Weizen enthalten sein. Bei Zöliakie immer darauf hinweisen.
+              <br />Achtung: Beim Buchweizenbrot sind durch Mehlstaub in der Backstube Spuren von Roggen und Weizen möglich. Bei Zöliakie ist es nicht geeignet, das immer dazusagen.
             </span>
           </div>
           <div

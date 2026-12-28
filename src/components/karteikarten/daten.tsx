@@ -280,7 +280,7 @@ export const FACH_SECTIONS: FachSection[] = [
       { term: "Vollkornmehl", text: "das ganze Korn inklusive Schale und Keimling, reich an Ballaststoffen, Vitaminen und Mineralstoffen" },
       { term: "Schrot", text: "grob zerkleinertes ganzes Korn ohne Keimling, hält länger frisch, hat aber weniger Vitamine und Ballaststoffe als Vollkornmehl" },
       { term: "Gluten", text: "Eiweißkleber, sorgt beim Backen für Elastizität und Volumen, steckt in Weizen-, Roggen- und Dinkelmehl" },
-      { term: "Glutenfrei?", text: "Buchweizenbrot ist von der Rezeptur her glutenfrei, kann aber durch Mehlstaub in der Backstube Spuren von Roggen und Weizen enthalten (gebacken Di. und Do.)" },
+      { term: "Glutenfrei?", text: "Buchweizenbrot: Rezeptur glutenfrei, durch Mehlstaub Spuren von Roggen und Weizen möglich, bei Zöliakie nicht geeignet (gebacken Di. und Do.)" },
     ],
   },
   {

@@ -75,12 +75,12 @@ export function scGlutenfree(): Core | null {
     basket: [{ name: bw.name, qty: 1, cents: parseCents(bw.price) }],
     steps: [{
       topic: 'Glutenfrei',
-      customer: [pick(['Ich habe Zöliakie. Haben Sie ein glutenfreies Brot?', 'Haben Sie etwas ohne Gluten? Ich vertrage das nicht.'])],
+      customer: [pick(['Haben Sie ein Brot ohne Gluten? Zöliakie habe ich nicht, ich vertrage es nur nicht so gut.', 'Haben Sie etwas ohne Gluten? Zöliakie habe ich nicht, ich möchte nur weniger davon essen.'])],
       options: opts([
-        { text: `Da haben wir ${bw.name}, das ist ohne Gluten gebacken. Ich muss aber ehrlich sagen: Bei uns fliegt viel Mehl rum, Spuren von Weizen und Roggen können drin sein.`, correct: true },
-        { text: 'Nehmen Sie unseren Dinkeltraum, Dinkel ist ein Urgetreide und enthält deshalb kein Gluten.', correct: false, why: 'Dinkel enthält Gluten! Glutenfreie Rezeptur hat nur das Buchweizenbrot, mit möglichen Spuren.' },
-        { text: 'Das Reine Roggen ist glutenfrei, weil es nur mit Natursauerteig gebacken wird.', correct: false, why: 'Roggen enthält Gluten. Glutenfreie Rezeptur: Buchweizenbrot, mit Hinweis auf mögliche Spuren.' },
-        { text: `${bw.name} ist garantiert zu 100 % glutenfrei, da müssen Sie sich keine Sorgen machen.`, correct: false, why: 'Nie „garantiert“ sagen: Die Rezeptur ist glutenfrei, aber durch die Backstube sind Spuren möglich.' },
+        { text: `Da haben wir ${bw.name}, die Rezeptur ist glutenfrei. Spuren von Weizen und Roggen sind aber möglich, bei Zöliakie wäre es nicht geeignet.`, correct: true },
+        { text: 'Nehmen Sie unseren Dinkeltraum, Dinkel ist ein Urgetreide und enthält deshalb kein Gluten.', correct: false, why: 'Dinkel enthält Gluten! Von unseren Broten hat nur das Buchweizenbrot eine glutenfreie Rezeptur. Spuren sind möglich, bei Zöliakie ist es nicht geeignet.' },
+        { text: 'Das Reine Roggen ist glutenfrei, weil es nur mit Natursauerteig gebacken wird.', correct: false, why: 'Roggen enthält Gluten. Glutenfreie Rezeptur: Buchweizenbrot. Spuren sind möglich, bei Zöliakie ist es nicht geeignet.' },
+        { text: `${bw.name} ist garantiert zu 100 % glutenfrei, da müssen Sie sich keine Sorgen machen.`, correct: false, why: 'Nie „garantiert“ sagen: Die Rezeptur ist glutenfrei, aber Spuren sind möglich. Bei Zöliakie ist es nicht geeignet.' },
       ]),
       afterWrong: `Hm, da bin ich vorsichtig … Ich nehme lieber ${bw.name} und lese die Zutaten nochmal nach.`,
     }],

@@ -18,7 +18,7 @@ export const THEKEN_SAETZE: { gruppe: string; tipp: string; saetze: string[] }[]
     'Einen Moment, ich schaue für Sie in der Zutatenliste nach.',
     'Da ist leider Sesam drin. Ich kann Ihnen stattdessen das hier empfehlen.',
     'Spuren von Nüssen kann ich bei uns leider nie ganz ausschließen, weil wir in der Backstube auch mit Nüssen arbeiten.',
-    'Ganz ohne Gluten haben wir leider nichts. Dinkel enthält auch Gluten.',
+    'Unser Buchweizenbrot hat eine glutenfreie Rezeptur, Spuren sind aber möglich. Bei Zöliakie ist es nicht geeignet.',
   ] },
   { gruppe: 'Zusatzverkauf', tipp: 'Passend und freundlich anbieten, nie aufdrängen.', saetze: [
     'Darf es dazu noch ein paar Brötchen für morgen früh sein?',

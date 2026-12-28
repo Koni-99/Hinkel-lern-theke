@@ -140,12 +140,12 @@ export const SHOP_PRODUCTS: ShopProduct[] = [
     pricePerKg: '10,00 € / kg',
     weight: '1250 g',
     description:
-      'Unser Buchweizenbrot wird aus Buchweizenvollkornmehl, Leinsamen und Apfelessig gebacken. Mild, nussig und mit dem typischen Buchweizen-Geschmack ist dieses Brot nicht nur für Menschen mit Glutenunverträglichkeit eine Bereicherung, sondern für alle, die charaktervollen Geschmack schätzen. Die Rezeptur ist von Natur aus glutenfrei, kann jedoch durch handwerkliche Verarbeitung Spuren von Gluten enthalten.',
+      'Unser Buchweizenbrot wird aus Buchweizenvollkornmehl, Leinsamen und Apfelessig gebacken. Mild, nussig und mit dem typischen Buchweizen-Geschmack ist dieses Brot eine Bereicherung für alle, die charaktervollen Geschmack schätzen. Die Rezeptur ist von Natur aus glutenfrei, kann jedoch durch handwerkliche Verarbeitung Spuren von Gluten enthalten. Bei Zöliakie ist es nicht geeignet.',
     shortIngredients: 'Buchweizenmehl, Wasser, Apfelessig, Apfelmark, Leinsamen, Salz, Hefe',
     fullIngredients:
       'Buchweizenmehl, Wasser, Apfelessig, Apfelmark (Apfel, Ascorbinsäure), Leinsaat, Salz, Hefe',
     allergens: [],
-    allergenNote: 'Die Rezeptur ist von Natur aus glutenfrei, durch Mehlstaub in der Backstube kann es aber Spuren von Gluten (Roggen, Weizen) enthalten.',
+    allergenNote: 'Die Rezeptur ist von Natur aus glutenfrei, durch Mehlstaub in der Backstube kann es aber Spuren von Gluten (Roggen, Weizen) enthalten. Bei Zöliakie nicht geeignet.',
     flour: '100 % Buchweizen',
     breadType: 'spezial',
     vegan: true
