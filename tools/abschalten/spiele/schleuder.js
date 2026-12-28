@@ -10,7 +10,10 @@ const schl_frei = () => { let m = 0; for (const o of [schl_sterneLesen(), schl_l
 const schl_kapitelVon = (n) => Math.floor((n - 1) / SCHL_PRO_KAPITEL);
 /** Name eines Kapitels, ab dem 7. sind es Extra-Runden an denselben Orten */
 const schl_kapitelName = (k) => (k < SCHL_KAPITEL.length ? `${k + 1}. ${SCHL_KAPITEL[k].n}` : `Extra ${k - SCHL_KAPITEL.length + 1}: ${SCHL_KAPITEL[k % SCHL_KAPITEL.length].n}`);
-const SCHL_NEU_TEIG = ['k', 'r', 'b', 'h', 'l', ''];
+const SCHL_NEU_TEIG = ['k', 'r', 'b', 'h', 'l', 's'];
+/** Weg auf der Kapitelkarte (Mitte der fünf Stationen) */
+const SCHL_WEG = [[66, 258], [122, 196], [180, 254], [238, 192], [292, 250]];
+const schl_wegPunkt = (u) => { u = klemm(u, 0, 4); const i = Math.min(3, Math.floor(u)), f = u - i, a = SCHL_WEG[i], b = SCHL_WEG[i + 1], q = f * f * (3 - 2 * f); return [lerp(a[0], b[0], f), lerp(a[1], b[1], q)]; };
 
 // ── Powerups: Karten nach jedem 3. Level (gelten die ganze Runde) und Blasen im Level zum Abschießen ──
 const SCHL_VERB = {
@@ -51,12 +54,13 @@ function schl_symbol(k){
 SPIELE.schleuder = {
   key: 'schleuder', name: 'Teig-Schleuder', kurz: 'Zielen', medaillen: [500, 1300, 2600],
   anleitung: 'Zieh den Teig nach hinten und lass los. Verjage alle Mäuse und fülle die Backformen. Tippe im Flug: Jeder besondere Teig kann etwas anderes.',
+  meisterText: 'Nur ein Versuch, kurze Ziellinie, keine Extra-Teige. Eigener Meister-Rekord.',
   schlange: [], extra: [],
   get kugeln(){ return this.schlange.length; },
   start(){
     this.gemuetlich = typeof GEMUETLICH !== 'undefined' && GEMUETLICH;
     this.level = (this.abLevel || 1) - 1; this.punkteN = 0; this.sterne = 0; this.zeit = 0; this.ball = null; this.ziehen = null; this.zustand = 'spiel'; this.endeGerufen = false;
-    this.versuche = this.maxVersuche = this.gemuetlich ? 5 : 2;
+    this.meister = !this.gemuetlich && !!MEISTER; this.versuche = this.maxVersuche = this.gemuetlich ? 5 : this.meister ? 1 : 2; this.gehe = null;
     this.gold = null; this.goldZeit = zufall(15, 40); this.hinweise = []; this.hinweisNeu = null; this.spurAlt = null; this.flucht = []; this.flieger = []; this.ringe = []; this.lupe = 0;
     this.verb = Object.fromEntries(Object.keys(SCHL_VERB).map((k) => [k, 0])); this.karten = null; this.power = null; this.naechsterSchuss = null; this.extra = [];
     this.teigi = { t: 9, art: '' };
@@ -65,7 +69,7 @@ SPIELE.schleuder = {
   aktuellePunkte(){ return this.punkteN || 0; },
   kugelnProLevel(){ return schl_bauplan(this.level || 1).t.length + (this.gemuetlich ? 3 : 0) + (this.verb ? Math.min(this.verb.kugel, this.kugelGrenze()) : 0); },
   /** So viele Extra-Teige aus Karten zählen: in den Profi-Leveln weniger, sonst endet eine Runde nie */
-  kugelGrenze(){ return this.level > 60 ? 0 : this.level > 30 ? 1 : 2; },
+  kugelGrenze(){ return this.meister || this.level > 60 ? 0 : this.level > 30 ? 1 : 2; },
   /** Fliegt noch irgendein Teig (auch die Teile eines geteilten)? */
   fliegt(){ return !!this.ball || !!(this.extra && this.extra.length); },
   /** Runde ab diesem Level spielen (0 oder 1 = ganze Runde ab Level 1) */
@@ -121,7 +125,7 @@ SPIELE.schleuder = {
     const s = this.schlange.shift(), pw = this.naechsterSchuss, ex = { rand: 8 * this.verb.trichter, windF: this.verb.wind ? .5 : 1, schwer: pw === 'schwer', magnet: pw === 'magnet' };
     this.ball = this.welt.schuss(z.dx, z.dy, s, ex); this.sorteJetzt = s; this.extra = [];
     if (pw === 'drei') for (const w of [-.1, .1]) this.extra.push(this.welt.schuss(z.dx, z.dy, s, { ...ex, w, teil: true }));
-    this.naechsterSchuss = null; this.geschossen++; this.schnapp = 1; this.schussTreffer = 0; this.schussOffen = this.welt.offen(); this.spur = [[this.ball.x, this.ball.y]]; this.spurZeit = 0; this.acc = 0;
+    this.naechsterSchuss = null; this.geschossen++; this.schnapp = 1; this.schussTreffer = 0; this.schussBruch = 0; this.schussOffen = this.welt.offen(); this.spur = [[this.ball.x, this.ball.y]]; this.spurZeit = 0; this.acc = 0;
     this.teigi = { t: 0, art: 'schuss' }; mehlWolke(SCHL_A.x, SCHL_A.y, 6); brumm(18);
   },
   /** Tippen im Flug: die Fähigkeit aller fliegenden Teige */
@@ -140,7 +144,7 @@ SPIELE.schleuder = {
   teigTauschen(i){ const [s] = this.schlange.splice(i, 1); this.schlange.unshift(s); this.laden = 0; brumm(15); this.nameZeigen = { s, z: 1.8 }; },
   // ── Ablauf ──
   tick(dt){
-    if (this.zustand === 'auswahl') { this.auswahlZeit = (this.auswahlZeit || 0) + dt; return; }
+    if (this.zustand === 'auswahl') { this.auswahlZeit = (this.auswahlZeit || 0) + dt; const G = this.gehe; if (G) { G.t += dt; if (G.t > G.d + .15) { this.gehe = null; this.levelWaehlen(G.n); } } return; }
     if (this.zustand === 'karten') {
       this.kartenT += dt; if (this.gewaehlt) this.gewaehltT += dt;
       if (this.gewaehlt && this.gewaehltT > .8) { this.karten = null; this.gewaehlt = null; this.neuesLevel(); this.bonusFrage(); }
@@ -217,17 +221,28 @@ SPIELE.schleuder = {
     if (e.t === 'prall') { e.b.quetsch = Math.max(e.b.quetsch || 0, e.st); e.b.qN = e.n; if (e.st > .28) { mehlWolke(e.x, e.y, viel ? 2 : 4); brumm(8); } if (e.st > .6) wackeln(e.b.stampf || e.b.turbo > 0 ? 6 : 2.5); }
     else if (e.t === 'stoss') { if (!viel) this.splitter(e.b, 3); }
     else if (e.t === 'bruch') {
-      const M = SCHL_MAT[e.b.mat]; this.punkteN += M.p; this.splitter(e.b, viel ? 5 : 13); wackeln(e.b.mat === 'sack' ? 6 : 2);
+      const M = SCHL_MAT[e.b.mat]; this.punkteN += M.p; this.ketteZaehlen(e); this.truemmer(e.b, viel ? 2 : e.b.mat === 'glas' ? 6 : 4); this.splitter(e.b, viel ? 5 : 13); wackeln(e.b.mat === 'sack' ? 6 : 2);
       if (e.b.mat === 'kiste') for (let i = 0; i < 4; i++) this.flieger.push({ typ: 'broetchen', x: e.x + zufall(-8, 8), y: e.y, vx: zufall(-90, 90), vy: zufall(-210, -80), rot: zufall(0, 6), vr: zufall(-9, 9), t: 0 });
       if (e.b.mat === 'sack') { mehlWolke(e.x, e.y, viel ? 8 : 20); teilchen(e.x, e.y, { n: viel ? 8 : 18, farben: ['#FFFFFF', '#FFF6E2', '#F1E2C2'], tempo: 210, groesse: [4, 11], schwer: 40, leben: [.4, .9] }); this.ringe.push({ x: e.x, y: e.y, r: 62 * this.welt.mehl, t: 0, f: '255,250,238' }); brumm(35); }
       
     }
+    else if (e.t === 'klebt') { teilchen(e.x, e.y, { n: 10, farben: ['#F6E3BC', '#D9B57A'], tempo: 80, groesse: [2, 4], leben: [.3, .5] }); e.b.quetsch = .8; brumm(15); }
     else if (e.t === 'maus') this.mausWeg(e);
     else if (e.t === 'au') { teilchen(e.x, e.y - 12, { n: 8, form: 'stern', tempo: 130 }); if (e.b.sorte === 'topf') { this.flieger.push({ typ: 'topf', x: e.x, y: e.y - 14, vx: zufall(40, 110), vy: -230, rot: 0, vr: 9, t: 0 }); e.b.ohneTopf = true; schwebText('Topf weg!', klemm(e.x, 50, 310), e.y - 30, F.braun, 15); } else { schwebText('Autsch!', e.x, e.y - 48, '#C8372A', 17); wackeln(3); } brumm(20); this.schussTreffer = this.schussTreffer || 0; }
     else if (e.t === 'form') this.treffer(e.f, e.bande);
     else if (e.t === 'seil') { teilchen(e.x, e.y, { n: 6, farben: ['#C9A06A', '#8A5A2C'], form: 'krume', tempo: 90 }); }
     else if (e.t === 'kann') { const s = e.b.sorte; this.ringe.push({ x: e.x, y: e.y, r: s === 'h' ? 74 : 30, t: 0, f: s === 'r' ? '150,95,45' : s === 'b' ? '255,190,70' : '255,248,226' }); teilchen(e.x, e.y, { n: s === 'h' ? 16 : 9, farben: ['#FFF6E2', '#F1D9A6', '#FFFFFF'], tempo: s === 'h' ? 200 : 110, groesse: [2, s === 'h' ? 8 : 4], schwer: 60, leben: [.3, .6] }); if (s === 'h') wackeln(5); }
     else if (e.t === 'ballweg') mehlWolke(klemm(e.x, 10, W - 10), Math.min(e.y, 432), 6);
+  },
+  /** Kettenreaktion: ein Schuss lässt vieles zerbrechen (Bonus ab 5 und ab 10 Teilen, dazu kurze Zeitlupe) */
+  ketteZaehlen(e){
+    const n = this.schussBruch = (this.schussBruch || 0) + 1; if (n !== 5 && n !== 10) return; const b = n === 5 ? 5 : 15; this.punkteN += b; this.lupe = Math.max(this.lupe, n === 5 ? .3 : .6);
+    if (this.kettenText) FX.texte = FX.texte.filter((q) => q !== this.kettenText); schwebText(`${n === 5 ? 'Kettenreaktion!' : 'Riesen-Kette!'} +${b}`, 180, 198, '#C8372A', n === 5 ? 17 : 20); this.kettenText = FX.texte[FX.texte.length - 1]; statPlus('ketten'); brumm(40); void e;
+  },
+  /** Sichtbare Bruchstücke: Holzsplitter und Glasscherben fliegen und bleiben kurz liegen */
+  truemmer(b, n){
+    const f = { holz: ['#D39B5C', '#A56E38'], glas: ['#CDEEFB', '#8CC9E4'], ziegel: ['#C4694A', '#93452A'], kiste: ['#C08A50', '#8A5428'] }[b.mat]; if (!f || ohneBewegung) return; const lang = b.w > b.h;
+    for (let i = 0; i < n; i++) { const u = (i + .5) / n - .5; this.flieger.push({ typ: 'span', mat: b.mat, f: f[i % 2], w: b.mat === 'ziegel' ? 9 : b.mat === 'glas' ? 8 : zufall(10, 17), h: b.mat === 'ziegel' ? 6 : b.mat === 'glas' ? 8 : 3.6, x: b.x + (lang ? u * b.w : 0), y: b.y + (lang ? 0 : u * b.h), vx: (b.vx || 0) * .3 + zufall(-120, 120), vy: zufall(-230, -60), rot: zufall(0, 6), vr: zufall(-12, 12), t: zufall(0, .5) }); }
   },
   splitter(b, n){
     const P = { holz: ['#DCA566', '#A86D38', '#F0C486'], glas: ['#FFFFFF', '#BDE4F4', '#8CC9E4'], ziegel: ['#C4694A', '#93452A', '#E3B494'], kiste: ['#E8B473', '#B47A41', '#7A4418'], sack: ['#F0E3C8', '#C6B189'], blech: ['#E6EBEF'] }[b.mat];
@@ -250,7 +265,7 @@ SPIELE.schleuder = {
     for (const m of this.flucht) { m.t += dt; if (!m.boden) { m.vy += 760 * dt; m.x += m.vx * dt; m.y += m.vy * dt; m.rot += dt * 7 * (m.vx < 0 ? -1 : 1); if (m.y >= SCHL_BODEN - 11 * m.s) { m.y = SCHL_BODEN - 11 * m.s; m.boden = true; m.rot = 0; m.vx = 0; } } else { m.vx = Math.min(330, m.vx + 900 * dt); m.x += m.vx * dt; if (Math.random() < dt * 14) teilchen(m.x - 8, SCHL_BODEN - 2, { n: 1, farben: ['rgba(255,248,232,.8)'], tempo: 26, groesse: [2, 4], schwer: -20, leben: [.2, .4] }); } }
     this.flucht = this.flucht.filter((m) => m.x < 400 && m.t < 5);
     for (const f of this.flieger) { f.t += dt; f.vy += 760 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.rot += f.vr * dt; if (f.y > SCHL_BODEN - 5) { f.y = SCHL_BODEN - 5; f.vy *= -.35; f.vx *= .6; f.vr *= .5; } }
-    this.flieger = this.flieger.filter((f) => f.t < 2.2).slice(-24);
+    this.flieger = this.flieger.filter((f) => f.t < 2.2).slice(-46);
     for (const r of this.ringe) r.t += dt; this.ringe = this.ringe.filter((r) => r.t < .45);
     if (this.kam) this.kam.t += dt;
   },
@@ -282,17 +297,19 @@ SPIELE.schleuder = {
   auswahlSeiten(){ return Math.max(SCHL_KAPITEL.length, Math.ceil(this.auswahlFrei() / SCHL_PRO_KAPITEL)); },
   auswahlKacheln(){
     const st = schl_sterneLesen(), frei = this.auswahlFrei(), s = klemm(this.auswahlSeite || 0, 0, this.auswahlSeiten() - 1);
-    return Array.from({ length: SCHL_PRO_KAPITEL }, (_, i) => { const n = s * SCHL_PRO_KAPITEL + i + 1; return { n, x: 33 + i * 59.5, y: 232, w: 56, h: 68, offen: n <= frei, st: st[n] || 0, chef: !!schl_bauplan(n).chef }; });
+    return Array.from({ length: SCHL_PRO_KAPITEL }, (_, i) => { const n = s * SCHL_PRO_KAPITEL + i + 1; return { n, x: SCHL_WEG[i][0] - 27, y: SCHL_WEG[i][1] - 26, w: 54, h: 58, offen: n <= frei, st: st[n] || 0, chef: !!schl_bauplan(n).chef }; });
   },
   auswahlOeffnen(){ this.vorAuswahl = this.zustand; this.zustand = 'auswahl'; this.auswahlZeit = 0; this.ziehen = null; this.auswahlSeite = schl_kapitelVon(Math.max(1, this.level)); },
   auswahlTipp(p){
-    const in_ = (r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h, seiten = this.auswahlSeiten(), sei = klemm(this.auswahlSeite || 0, 0, seiten - 1);
+    if (this.gehe) return; const in_ = (r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h, seiten = this.auswahlSeiten(), sei = klemm(this.auswahlSeite || 0, 0, seiten - 1);
     if (in_({ x: 20, y: 82, w: 50, h: 46 })) { if (sei > 0) { this.auswahlSeite = sei - 1; brumm(15); } return; }
     if (in_({ x: 290, y: 82, w: 50, h: 46 })) { if (sei < seiten - 1) { this.auswahlSeite = sei + 1; brumm(15); } return; }
-    for (const k of this.auswahlKacheln()) if (in_(k)) { if (k.offen) { brumm(20); this.levelWaehlen(k.n); } else { wackeln(3); brumm(40); } return; }
+    for (const k of this.auswahlKacheln()) if (in_(k)) { if (k.offen) { brumm(20); const von = this.gehStand(), ziel = (k.n - 1) % SCHL_PRO_KAPITEL; this.gehe = { n: k.n, von, ziel, t: 0, d: Math.min(1.1, .25 + Math.abs(ziel - von) * .28) }; } else { wackeln(3); brumm(40); } return; }
     if (in_({ x: 30, y: 414, w: 146, h: 44 })) { this.levelWaehlen(0); return; }
     if (in_({ x: 184, y: 414, w: 146, h: 44 }) || p.y < 76 || p.y > 470) this.zustand = this.vorAuswahl || 'spiel';
   },
+  /** Wo Teigi auf der Karte steht: aktuelles Level, sonst am Rand des Kapitels */
+  gehStand(){ const s = klemm(this.auswahlSeite || 0, 0, this.auswahlSeiten() - 1), k = schl_kapitelVon(Math.max(1, this.level)); return s === k ? (Math.max(1, this.level) - 1) % SCHL_PRO_KAPITEL : s > k ? 0 : 4; },
   malKnopf(){
     const r = this.knopfRect;
     x.fillStyle = 'rgba(255,251,242,.94)'; rr(r.x, r.y, r.w, r.h, 17); x.fill(); x.strokeStyle = 'rgba(75,42,20,.25)'; x.lineWidth = 1; x.stroke();
@@ -317,25 +334,22 @@ SPIELE.schleuder = {
       x.fillStyle = an ? linear(0, 88, 0, 122, [[0, '#FFD95A'], [1, '#F2B400']]) : '#EFE5D3'; x.beginPath(); x.arc(bx, 105, 17, 0, 7); x.fill(); x.strokeStyle = an ? '#B98200' : '#DCCDB4'; x.lineWidth = 1.5; x.stroke();
       x.strokeStyle = an ? F.braun : '#B9A98F'; x.lineWidth = 2.6; x.lineCap = 'round'; x.lineJoin = 'round'; x.beginPath(); x.moveTo(bx - r2 * 3, 98); x.lineTo(bx + r2 * 4, 105); x.lineTo(bx - r2 * 3, 112); x.stroke();
     }
-    // Bild des Kapitels
-    x.save(); rr(33, 132, 294, 88, 14); x.clip(); x.drawImage(schl_hg(k6), 0, 170, 720, 215.5, 33, 132, 294, 88); x.fillStyle = linear(0, 170, 0, 220, [[0, 'rgba(43,23,10,0)'], [1, 'rgba(43,23,10,.5)']]); x.fillRect(33, 132, 294, 88);
-    schl_mausMalen(76, 205, { s: 1.5, zeit }); schl_mausMalen(268, 199, { s: 1.9, zeit: zeit + 1, sorte: 'chef' }); for (let i = 0; i <= Math.min(5, k6 + 1); i++) schl_teigMalen('nkrbhl'[i], 122 + i * 21, 206, { r: 9 }); x.restore(); x.strokeStyle = '#C79A5A'; x.lineWidth = 2; rr(33, 132, 294, 88, 14); x.stroke();
-    for (const k of this.auswahlKacheln()) {
-      const aktiv = k.n === this.level, cx = k.x + k.w / 2;
-      if (k.offen) {
-        x.fillStyle = aktiv ? '#FFF1C2' : '#FFFFFF'; rr(k.x, k.y, k.w, k.h, 13); x.fill(); x.strokeStyle = aktiv ? '#E0A526' : '#EADBC0'; x.lineWidth = aktiv ? 3 : 2; x.stroke();
-        if (k.chef) schl_mausMalen(cx + 12, k.y + 25, { s: 1.05, sorte: 'chef', brotDa: false, zeit });
-        text(String(k.n), k.chef ? cx - 13 : cx, k.y + 26, { gr: 20, farbe: F.braun, schrift: 'Fraunces', schat: false });
-        for (let i = 0; i < 3; i++) this.malStern(cx + (i - 1) * 15, k.y + 53 - (i === 1 ? 2 : 0), 6.4, i < k.st);
-      } else {
-        x.fillStyle = '#EDE3D2'; rr(k.x, k.y, k.w, k.h, 13); x.fill(); x.strokeStyle = '#DCCDB4'; x.lineWidth = 2; x.stroke();
-        const cy = k.y + 36; x.strokeStyle = '#9C8A70'; x.lineWidth = 3; x.beginPath(); x.arc(cx, cy - 6, 7, Math.PI, 0); x.stroke(); x.fillStyle = '#B5A387'; rr(cx - 10, cy - 6, 20, 16, 4); x.fill(); x.fillStyle = '#7D6C55'; x.beginPath(); x.arc(cx, cy + 1, 2.4, 0, 7); x.fill();
-      }
+    // Karte des Kapitels: Weg mit fünf Stationen, Teigi läuft hin
+    x.save(); rr(30, 130, 300, 174, 14); x.clip(); x.drawImage(schl_hg(k6), 0, 40, 720, 418, 30, 130, 300, 174); x.fillStyle = linear(0, 130, 0, 304, [[0, 'rgba(255,248,230,.3)'], [1, 'rgba(255,244,215,.62)']]); x.fillRect(30, 130, 300, 174);
+    x.lineCap = 'round'; x.lineJoin = 'round'; const weg = (von, bis) => { x.beginPath(); for (let u = von; u <= bis + .001; u += .05) x.lineTo(...schl_wegPunkt(u)); x.stroke(); }; const kach = this.auswahlKacheln(), offenBis = Math.max(0, kach.filter((k) => k.offen).length - 1);
+    x.strokeStyle = 'rgba(90,50,20,.55)'; x.lineWidth = 17; weg(0, 4); x.strokeStyle = '#E8D0A2'; x.lineWidth = 13; weg(0, 4); if (offenBis) { x.strokeStyle = '#FFC72C'; x.lineWidth = 5; x.setLineDash([1, 10]); weg(0, offenBis); x.setLineDash([]); }
+    for (const k of kach) {
+      const cx = k.x + k.w / 2, cy = k.y + 24, aktiv = k.n === this.level, pu = aktiv ? 1 + Math.sin(zeit * 4) * .03 : 1; bodenSchatten(cx, cy + 20, 22, 6, .35);
+      x.save(); x.translate(cx, cy); x.scale(pu, pu); x.fillStyle = k.offen ? radial(-5, -7, 2, 26, [[0, k.chef ? '#FFB08A' : '#FFF6D6'], [1, k.chef ? '#D0502E' : k.st ? '#F2B400' : '#F0C878']]) : '#CDBFA6'; x.beginPath(); x.arc(0, 0, 21, 0, 7); x.fill(); x.strokeStyle = aktiv ? '#FFFFFF' : k.offen ? '#8A5A1E' : '#A5957A'; x.lineWidth = aktiv ? 4 : 2.5; x.stroke();
+      if (k.offen) text(String(k.n), 0, 1, { gr: 18, farbe: k.chef ? '#FFFFFF' : F.braun, schrift: 'Fraunces', schat: false }); else { x.strokeStyle = '#7D6C55'; x.lineWidth = 3; x.beginPath(); x.arc(0, -4, 6, Math.PI, 0); x.stroke(); x.fillStyle = '#7D6C55'; rr(-8.5, -4, 17, 13, 3); x.fill(); }
+      x.restore(); if (k.offen) for (let i = 0; i < 3; i++) this.malStern(cx + (i - 1) * 14, cy + 25 + (i === 1 ? 2 : 0), 6.4, i < k.st);
     }
+    { const G = this.gehe, u = G ? lerp(G.von, G.ziel, klemm(G.t / G.d, 0, 1)) : this.gehStand(), [gx, gy] = schl_wegPunkt(u); if (G || schl_kapitelVon(Math.max(1, this.level)) === sei) teigi(gx, gy - 21 - (G ? Math.abs(Math.sin(G.t * 14)) * 9 : Math.abs(Math.sin(zeit * 2.4)) * 2), 34, { rot: G ? Math.sin(G.t * 14) * .12 : 0 }); }
+    x.restore(); x.strokeStyle = '#C79A5A'; x.lineWidth = 2; rr(30, 130, 300, 174, 14); x.stroke();
     // Was es hier Neues gibt
     const neu = sei < SCHL_KAPITEL.length ? SCHL_NEU_TEIG[k6] : ''; x.fillStyle = 'rgba(255,255,255,.8)'; rr(33, 311, 294, 48, 13); x.fill(); x.strokeStyle = '#EADBC0'; x.lineWidth = 1.5; x.stroke();
     if (neu) { schl_teigMalen(neu, 60, 335, { r: 13 }); text(SCHL_TEIG[neu].n, 86, 326, { gr: 13.5, farbe: F.braun, ausr: 'left', schat: false }); text(SCHL_TEIG[neu].z, 86, 344, { gr: 11.5, farbe: '#6B5640', art: '700', ausr: 'left', schat: false }); }
-    else { for (let i = 0; i < 5; i++) schl_teigMalen('krbhl'[i], 58 + i * 21, 335, { r: 9 }); text(sei < SCHL_KAPITEL.length ? 'Alle Teige gemischt' : 'Immer neue Türme', 172, 335.5, { gr: 12.5, farbe: F.braun, ausr: 'left', schat: false }); }
+    else { for (let i = 0; i < 6; i++) schl_teigMalen('krbhls'[i], 54 + i * 20, 335, { r: 8.6 }); text(sei < SCHL_KAPITEL.length ? 'Alle Teige gemischt' : 'Immer neue Türme', 176, 335.5, { gr: 12.5, farbe: F.braun, ausr: 'left', schat: false }); }
     const st = schl_sterneLesen(); let summe = 0; for (const k in st) summe += st[k];
     { const t3 = `${summe} ${summe === 1 ? 'Stern' : 'Sterne'} gesammelt`; x.font = '800 12.5px "Plus Jakarta Sans", system-ui, sans-serif'; const w3 = x.measureText(t3).width; this.malStern(180 - w3 / 2 - 5, 377, 7, true); text(t3, 188, 377.5, { gr: 12.5, farbe: F.goldDunkel, schat: false }); }
     text(this.punkteN > 0 ? 'Ein neues Level beginnt eine neue Runde.' : 'Ab dem gewählten Level geht es immer weiter.', 180, 397, { gr: 11, farbe: '#8A6A3A', art: '700', schat: false });
@@ -735,7 +749,7 @@ SPIELE.schleuder = {
     for (const l of this.lv.luefter) this.wind(l, zeit);
     x.restore();
     if (flach) for (const m of this.flucht) schl_mausMalen(m.x, m.y, { s: m.s, sorte: m.sorte === 'topf' ? 'maus' : m.sorte, zeit, angst: 1, lauf: m.boden ? m.t : 0, rot: m.rot, brotDa: false });
-    if (flach) for (const f of this.flieger) { x.globalAlpha = klemm((2.2 - f.t) / .5, 0, 1); if (f.typ === 'topf') { x.save(); x.translate(f.x, f.y); x.rotate(f.rot); x.fillStyle = linear(-10, 0, 10, 0, [[0, '#F0F4F7'], [1, '#69747F']]); x.beginPath(); x.moveTo(-9, 5); x.lineTo(-7.6, -5); x.lineTo(7.6, -5); x.lineTo(9, 5); x.closePath(); x.fill(); x.strokeStyle = '#46505A'; x.lineWidth = 1; x.stroke(); x.restore(); } else brot('broetchen', f.x, f.y, 13, 9, { schatten: false, rot: f.rot }); x.globalAlpha = 1; }
+    if (flach) for (const f of this.flieger) { x.globalAlpha = klemm((2.2 - f.t) / .5, 0, 1); if (f.typ === 'span') { x.save(); x.translate(f.x, f.y); x.rotate(f.rot); x.fillStyle = f.f; x.beginPath(); if (f.mat === 'glas') { x.moveTo(-f.w / 2, f.h / 2); x.lineTo(f.w / 2, f.h * .3); x.lineTo(-f.w * .1, -f.h / 2); } else x.rect(-f.w / 2, -f.h / 2, f.w, f.h); x.fill(); x.strokeStyle = 'rgba(40,20,5,.35)'; x.lineWidth = .8; x.stroke(); x.restore(); } else if (f.typ === 'topf') { x.save(); x.translate(f.x, f.y); x.rotate(f.rot); x.fillStyle = linear(-10, 0, 10, 0, [[0, '#F0F4F7'], [1, '#69747F']]); x.beginPath(); x.moveTo(-9, 5); x.lineTo(-7.6, -5); x.lineTo(7.6, -5); x.lineTo(9, 5); x.closePath(); x.fill(); x.strokeStyle = '#46505A'; x.lineWidth = 1; x.stroke(); x.restore(); } else brot('broetchen', f.x, f.y, 13, 9, { schatten: false, rot: f.rot }); x.globalAlpha = 1; }
     for (const r of this.ringe) { const t = r.t / .45; x.strokeStyle = `rgba(${r.f},${(1 - t) * .9})`; x.lineWidth = 7 * (1 - t) + 1; x.beginPath(); x.arc(r.x, r.y, r.r * ease.aus(t), 0, 7); x.stroke(); }
     if (this.gold) this.goldForm(this.gold, zeit);
     this.powerMalen(zeit); if (flach) this.malTeigi(zeit);
@@ -745,7 +759,7 @@ SPIELE.schleuder = {
     if (z) {
       const k = { x: SCHL_A.x + z.dx, y: SCHL_A.y + z.dy }, st = Math.hypot(z.dx, z.dy) / SCHL_MAX, zit = st > .9 && !ohneBewegung ? Math.sin(zeit * 60) * .7 : 0;
       if (st > .22) {
-        const b = { x: k.x, y: k.y, vx: -z.dx * SCHL_K, vy: -z.dy * SCHL_K }, nP = (this.gemuetlich ? 34 : 15) + this.verb.ziel * 9;
+        const b = { x: k.x, y: k.y, vx: -z.dx * SCHL_K, vy: -z.dy * SCHL_K }, nP = (this.gemuetlich ? 34 : this.meister ? 7 : 15) + this.verb.ziel * 9;
         for (let i = 1; i <= nP; i++) { for (let s = 0; s < 4; s++) { b.vy += SCHL_G / 120; b.x += b.vx / 120; b.y += b.vy / 120; } if (i < 2 || b.y > SCHL_BODEN) continue; const al = 1 - i / (nP + 1), r = Math.max(1.6, 4.4 - i * (2.6 / nP)); x.fillStyle = `rgba(75,42,20,${.6 * al})`; x.beginPath(); x.arc(b.x, b.y, r + 1.3, 0, 7); x.fill(); x.fillStyle = `rgba(255,251,242,${.95 * al + .05})`; x.beginPath(); x.arc(b.x, b.y, r, 0, 7); x.fill(); }
       }
       if (flach) schl_teigMalen(s0, k.x + zit, k.y, { r: SCHL_TEIG[s0].r, sx: 1 + st * .14, sy: 1 - st * .1, rot: Math.atan2(-z.dy, -z.dx), wach: 1 - st * .45, schwer: this.naechsterSchuss === 'schwer' });

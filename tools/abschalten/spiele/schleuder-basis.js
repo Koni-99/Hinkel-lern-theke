@@ -25,11 +25,14 @@ const SCHL_TEIG = {
   r: { n: 'Roggenteig', z: 'Tippen: saust schwer nach unten', r: 12, m: 1.4, wucht: 1.25, kann: 1 },
   b: { n: 'Baguette', z: 'Tippen: Turbo, bricht durch Holz', r: 9, m: .95, wucht: 1.1, kann: 1 },
   h: { n: 'Hefeteig', z: 'Tippen: geht riesig auf', r: 10, m: .9, wucht: 1, kann: 1 },
+  s: { n: 'Sauerteig', z: 'Klebt fest und geht dann riesig auf', r: 10.5, m: 1, wucht: 1, kann: 1 },
   l: { n: 'Brezel', z: 'Tippen: dreht um und kommt zurück', r: 11, m: .9, wucht: 1.1, kann: 1 },
 };
 
 // ═══ Physik: Kästen und Kreise mit Drehung, Stapeln, Reibung und Schlafen (Impuls-Verfahren mit Warmstart) ═══
 let schl_id = 1;
+/** Wie stark etwas zurückprallt: Teig springt von Blech kräftig ab (Version 310) */
+const schl_prall = (A, B) => Math.max(A.e, B.e, (A.art === 'ball' && B.mat === 'blech') || (B.art === 'ball' && A.mat === 'blech') ? .62 : 0);
 function schl_kasten(cx, cy, w, h, opt = {}){
   const m = opt.fest ? 0 : opt.m ?? w * h * (SCHL_MAT[opt.mat] || SCHL_MAT.holz).dichte / 1000;
   const I = m * (w * w + h * h) / 12;
@@ -131,7 +134,7 @@ class schl_Welt {
     for (const m of lv.maeuse) { const chef = m.art === 'chef'; this.koerper.push({ ...schl_kreis(m.x, m.y, chef ? 22 : 11, chef ? 2.6 : .5, { starr: true, mu: .8, art: 'maus' }), sorte: m.art, hp: chef ? lv.chefHp || 9 : m.art === 'topf' ? 2 : 1, hpMax: chef ? lv.chefHp || 9 : m.art === 'topf' ? 2 : 1, dir: -1 }); }
     for (const b of this.koerper) schl_huelle(b);
     // wer liegt an wem? (damit beim ersten Treffer der ganze Turm aufwacht)
-    const K = this.koerper; for (let i = 0; i < K.length; i++) for (let j = i + 1; j < K.length; j++) { const A = K[i], B = K[j]; if (A.fest && B.fest) continue; if (Math.abs(A.x - B.x) < A.ex + B.ex + 1 && Math.abs(A.y - B.y) < A.ey + B.ey + 1) this.arb.set(A.id * 1e7 + B.id, { a: A, b: B, p: [], mu: Math.sqrt(A.mu * B.mu), e: Math.max(A.e, B.e) }); }
+    const K = this.koerper; for (let i = 0; i < K.length; i++) for (let j = i + 1; j < K.length; j++) { const A = K[i], B = K[j]; if (A.fest && B.fest) continue; if (Math.abs(A.x - B.x) < A.ex + B.ex + 1 && Math.abs(A.y - B.y) < A.ey + B.ey + 1) this.arb.set(A.id * 1e7 + B.id, { a: A, b: B, p: [], mu: Math.sqrt(A.mu * B.mu), e: schl_prall(A, B) }); }
   }
   formTeile(){
     this.koerper = this.koerper.filter((b) => b.art !== 'form' && b.art !== 'wippe'); for (const [k, a] of this.arb) if (/form|wippe/.test(a.a.art + a.b.art)) this.arb.delete(k);
@@ -154,7 +157,7 @@ class schl_Welt {
     const w = new schl_Welt(null); const neu = new Map();
     w.lv = { ...this.lv, formen: this.lv.formen.map((f) => ({ ...f })), plattformen: this.lv.plattformen.map((p) => ({ ...p })), luefter: this.lv.luefter.map((l) => ({ ...l })) };
     w.zeit = this.zeit; w.wucht = this.wucht; w.angst = this.angst; w.mehl = this.mehl;
-    w.koerper = this.koerper.map((b) => { const k = { ...b }; neu.set(b, k); return k; });
+    w.koerper = this.koerper.map((b) => { const k = { ...b }; neu.set(b, k); return k; }); for (const k of w.koerper) if (k.klebt) k.klebt = { ...k.klebt, o: neu.get(k.klebt.o) || k };
     for (const [k, a] of this.arb) { const n = { ...a, a: neu.get(a.a), b: neu.get(a.b), p: a.p.map((q) => ({ ...q })) }; if (n.a && n.b) w.arb.set(k, n); }
     return w;
   }
@@ -182,12 +185,12 @@ class schl_Welt {
   }
   /** Fähigkeit auslösen (Tippen im Flug). Rückgabe: true, wenn etwas passiert */
   faehigkeit(b){
-    if (!b || b.weg || !b.kann || (b.getroffen && b.sorte !== 'h' && b.sorte !== 'r')) return false;
+    if (!b || b.weg || !b.kann || (b.getroffen && !'hrs'.includes(b.sorte))) return false;
     b.kann = false; const v = Math.hypot(b.vx, b.vy) || 1;
     if (b.sorte === 'k') { for (const w of [-.17, .17]) { const c = Math.cos(w), s = Math.sin(w), n = schl_kreis(b.x, b.y, 8, .7, { art: 'ball', mu: .5, e: .32 }); Object.assign(n, { sorte: 'k', t: b.t, still: 0, kann: false, wucht: .95 * (b.schwer ? 1.9 : 1), windF: b.windF, rand: b.rand, magnet: b.magnet, schwer: b.schwer, teil: true, klein: true, vx: b.vx * c - b.vy * s, vy: b.vx * s + b.vy * c, wach: true, quetsch: 0, spur: 0 }); schl_huelle(n); this.koerper.push(n); } b.r = b.hw = b.hh = 8; b.klein = true; schl_huelle(b); }
     if (b.sorte === 'b') { const n = Math.max(980, v * 1.75); b.vx *= n / v; b.vy *= n / v; b.turbo = .8; b.wucht *= 1.5; }
     if (b.sorte === 'r') { b.vx *= .12; b.vy = 820; b.wucht *= 1.9; b.m *= 2.4; b.im = 1 / b.m; b.ii /= 2.4; b.stampf = true; }
-    if (b.sorte === 'h') { b.auf = .001; }
+    if (b.sorte === 'h' || b.sorte === 's') { b.auf = .001; b.klebt = null; }
     if (b.sorte === 'l') { b.kurve = 1.05; b.kdir = b.vx >= 0 ? -1 : 1; }
     this.ereig.push({ t: 'kann', b, x: b.x, y: b.y }); return true;
   }
@@ -231,10 +234,10 @@ class schl_Welt {
       for (let j = i + 1; j < K.length; j++) {
         const B = K[j]; if (!(A.wach || B.wach)) continue; if (A.fest && B.fest) continue;
         if (Math.abs(A.x - B.x) > A.ex + B.ex || Math.abs(A.y - B.y) > A.ey + B.ey) continue;
-        if (A.art === 'ball' && B.art === 'ball') continue;
+        if ((A.art === 'ball' && B.art === 'ball') || A.klebt || B.klebt) continue;
         const pk = schl_beruehrung(A, B); if (!pk) continue;
         const key = A.id * 1e7 + B.id; da.add(key);
-        let arb = this.arb.get(key); if (!arb) { arb = { a: A, b: B, p: [], mu: Math.sqrt(A.mu * B.mu), e: Math.max(A.e, B.e) }; this.arb.set(key, arb); }
+        let arb = this.arb.get(key); if (!arb) { arb = { a: A, b: B, p: [], mu: Math.sqrt(A.mu * B.mu), e: schl_prall(A, B) }; this.arb.set(key, arb); }
         for (const q of pk) { const alt = arb.p.find((o) => o.key === q.key); q.pn = alt ? alt.pn : 0; q.pt = alt ? alt.pt : 0; }
         arb.p = pk;
         // Aufprall messen
@@ -246,7 +249,7 @@ class schl_Welt {
     for (const [k, a] of this.arb) if ((a.a.wach || a.b.wach) && !da.has(k)) this.arb.delete(k);
     for (const [A, B, vn, q] of treff) if (!A.weg && !B.weg) this.aufprall(A, B, vn, q);
     // Kräfte
-    for (const b of K) if (b.wach && b.im) b.vy += SCHL_G * dt * (b.art === 'ball' ? (b.kurve > 0 ? .3 : b.turbo > 0 ? .25 : 1) : 1);
+    for (const b of K) if (b.wach && b.im && !b.klebt) b.vy += SCHL_G * dt * (b.art === 'ball' ? (b.kurve > 0 ? .3 : b.turbo > 0 ? .25 : 1) : 1);
     // Vorbereitung und Warmstart
     const aktiv = []; for (const a of this.arb.values()) if (a.a.wach || a.b.wach) aktiv.push(a);
     for (const { a, b, p, e } of aktiv) for (const q of p) {
@@ -276,7 +279,8 @@ class schl_Welt {
   aufprall(A, B, vn, q){
     const ball = A.art === 'ball' ? A : B.art === 'ball' ? B : null;
     if (ball) { const v0 = [ball.vx, ball.vy]; if (vn > 110) { ball.getroffen = true; const o = ball === A ? B : A; if (o.fest && o.art !== 'boden' || o.art === 'block') ball.abprall = (ball.abprall || 0) + 1; this.ereig.push({ t: 'prall', b: ball, x: q.px, y: q.py, st: Math.min(1, vn / 600), n: [q.nx, q.ny] }); }
-      const o = ball === A ? B : A; if (o.fest) return;
+      const o = ball === A ? B : A; if (ball.sorte === 's' && !ball.klebt && !ball.auf && ball.kann && vn > 60 && o.mat !== 'blech' && (o.fest || o.art === 'block')) { ball.klebeAn = o; }
+      if (o.fest) return;
       const hp = o.hp, d = vn / 100 * ball.wucht * this.wucht; if (this.schaden(o, d, ball) && o.art === 'block') { const M = SCHL_MAT[o.mat], br = M.bremse * Math.min(1, hp / d) * (ball.turbo > 0 ? .4 : ball.stampf ? .5 : 1); ball.vx = v0[0] * (1 - br); ball.vy = v0[1] * (1 - br); }
       return; }
     const f = (o) => o.fest ? .75 : schl_k(Math.sqrt(o.m / .9), .4, 2.2);
@@ -286,12 +290,15 @@ class schl_Welt {
   }
   ballSchritt(b, dt){
     b.t += dt;
+    // Sauerteig: klebt an dem, was er trifft, und geht nach kurzer Zeit auf
+    if (b.klebeAn) { const o = b.klebeAn; b.klebeAn = null; if (!o.weg) { const c = Math.cos(-o.a), s = Math.sin(-o.a), dx = b.x - o.x, dy = b.y - o.y; b.klebt = { o, x: c * dx - s * dy, y: s * dx + c * dy, t: 0 }; this.ereig.push({ t: 'klebt', b, x: b.x, y: b.y }); } }
+    if (b.klebt) { const k = b.klebt, o = k.o; if (o.weg) b.klebt = null; else { const c = Math.cos(o.a), s = Math.sin(o.a); b.x = o.x + c * k.x - s * k.y; b.y = o.y + s * k.x + c * k.y; b.vx = b.vy = b.va = 0; k.t += dt; b.r = b.hw = b.hh = 10.5 + k.t * 3.5; schl_huelle(b); if (k.t > .9) { b.klebt = null; b.kann = false; b.auf = .001; this.ereig.push({ t: 'kann', b, x: b.x, y: b.y }); } return; } }
     for (const l of this.lv.luefter) if (l.s > .01) { const z = schl_wind(l); if (b.x > z.x && b.x < z.x + z.w && b.y > z.y && b.y < z.y + z.h) { const nah = z.ax < 0 ? (b.x - z.x) / z.w : z.ax > 0 ? 1 - (b.x - z.x) / z.w : (b.y - z.y) / z.h, k = l.s * (.45 + .55 * nah) * b.windF * Math.min(1, .9 / b.m) * dt; b.vx += z.ax * k; b.vy += z.ay * k; } }
     if (b.kurve > 0) { b.kurve -= dt; b.vx += b.kdir * 1500 * dt; b.va = b.kdir * 16; }
     if (b.turbo > 0) b.turbo -= dt;
     if (b.auf) { // Hefeteig geht auf
       const alt = b.auf; b.auf += dt; b.r = b.hw = b.hh = 10 + 20 * Math.min(1, b.auf / .14); schl_huelle(b); b.vx *= .97; b.vy *= .97;
-      if (alt < .05 && b.auf >= .05) this.druck(b.x, b.y, 62, 330, 2.6, b);
+      if (alt < .05 && b.auf >= .05) this.druck(b.x, b.y, b.sorte === 's' ? 76 : 62, b.sorte === 's' ? 370 : 330, b.sorte === 's' ? 3 : 2.6, b);
       if (b.auf > .9) { this.ereig.push({ t: 'ballweg', b, x: b.x, y: b.y }); this.entferne(b); return; }
     }
     if (b.magnet && b.vy > 0 && !b.getroffen) { let z = null, zd = 95; for (const q of [...this.maeuse(), ...this.lv.formen.filter((f) => !f.voll).map((f) => ({ x: f.x, y: f.y - 14 }))]) { const d = Math.hypot(q.x - b.x, q.y - b.y); if (d < zd) { zd = d; z = q; } } if (z) b.vx += (z.x - b.x) * 9 * dt; }

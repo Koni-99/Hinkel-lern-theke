@@ -5198,11 +5198,14 @@ const SCHL_TEIG = {
   r: { n: 'Roggenteig', z: 'Tippen: saust schwer nach unten', r: 12, m: 1.4, wucht: 1.25, kann: 1 },
   b: { n: 'Baguette', z: 'Tippen: Turbo, bricht durch Holz', r: 9, m: .95, wucht: 1.1, kann: 1 },
   h: { n: 'Hefeteig', z: 'Tippen: geht riesig auf', r: 10, m: .9, wucht: 1, kann: 1 },
+  s: { n: 'Sauerteig', z: 'Klebt fest und geht dann riesig auf', r: 10.5, m: 1, wucht: 1, kann: 1 },
   l: { n: 'Brezel', z: 'Tippen: dreht um und kommt zurück', r: 11, m: .9, wucht: 1.1, kann: 1 },
 };
 
 // ═══ Physik: Kästen und Kreise mit Drehung, Stapeln, Reibung und Schlafen (Impuls-Verfahren mit Warmstart) ═══
 let schl_id = 1;
+/** Wie stark etwas zurückprallt: Teig springt von Blech kräftig ab (Version 310) */
+const schl_prall = (A, B) => Math.max(A.e, B.e, (A.art === 'ball' && B.mat === 'blech') || (B.art === 'ball' && A.mat === 'blech') ? .62 : 0);
 function schl_kasten(cx, cy, w, h, opt = {}){
   const m = opt.fest ? 0 : opt.m ?? w * h * (SCHL_MAT[opt.mat] || SCHL_MAT.holz).dichte / 1000;
   const I = m * (w * w + h * h) / 12;
@@ -5304,7 +5307,7 @@ class schl_Welt {
     for (const m of lv.maeuse) { const chef = m.art === 'chef'; this.koerper.push({ ...schl_kreis(m.x, m.y, chef ? 22 : 11, chef ? 2.6 : .5, { starr: true, mu: .8, art: 'maus' }), sorte: m.art, hp: chef ? lv.chefHp || 9 : m.art === 'topf' ? 2 : 1, hpMax: chef ? lv.chefHp || 9 : m.art === 'topf' ? 2 : 1, dir: -1 }); }
     for (const b of this.koerper) schl_huelle(b);
     // wer liegt an wem? (damit beim ersten Treffer der ganze Turm aufwacht)
-    const K = this.koerper; for (let i = 0; i < K.length; i++) for (let j = i + 1; j < K.length; j++) { const A = K[i], B = K[j]; if (A.fest && B.fest) continue; if (Math.abs(A.x - B.x) < A.ex + B.ex + 1 && Math.abs(A.y - B.y) < A.ey + B.ey + 1) this.arb.set(A.id * 1e7 + B.id, { a: A, b: B, p: [], mu: Math.sqrt(A.mu * B.mu), e: Math.max(A.e, B.e) }); }
+    const K = this.koerper; for (let i = 0; i < K.length; i++) for (let j = i + 1; j < K.length; j++) { const A = K[i], B = K[j]; if (A.fest && B.fest) continue; if (Math.abs(A.x - B.x) < A.ex + B.ex + 1 && Math.abs(A.y - B.y) < A.ey + B.ey + 1) this.arb.set(A.id * 1e7 + B.id, { a: A, b: B, p: [], mu: Math.sqrt(A.mu * B.mu), e: schl_prall(A, B) }); }
   }
   formTeile(){
     this.koerper = this.koerper.filter((b) => b.art !== 'form' && b.art !== 'wippe'); for (const [k, a] of this.arb) if (/form|wippe/.test(a.a.art + a.b.art)) this.arb.delete(k);
@@ -5327,7 +5330,7 @@ class schl_Welt {
     const w = new schl_Welt(null); const neu = new Map();
     w.lv = { ...this.lv, formen: this.lv.formen.map((f) => ({ ...f })), plattformen: this.lv.plattformen.map((p) => ({ ...p })), luefter: this.lv.luefter.map((l) => ({ ...l })) };
     w.zeit = this.zeit; w.wucht = this.wucht; w.angst = this.angst; w.mehl = this.mehl;
-    w.koerper = this.koerper.map((b) => { const k = { ...b }; neu.set(b, k); return k; });
+    w.koerper = this.koerper.map((b) => { const k = { ...b }; neu.set(b, k); return k; }); for (const k of w.koerper) if (k.klebt) k.klebt = { ...k.klebt, o: neu.get(k.klebt.o) || k };
     for (const [k, a] of this.arb) { const n = { ...a, a: neu.get(a.a), b: neu.get(a.b), p: a.p.map((q) => ({ ...q })) }; if (n.a && n.b) w.arb.set(k, n); }
     return w;
   }
@@ -5355,12 +5358,12 @@ class schl_Welt {
   }
   /** Fähigkeit auslösen (Tippen im Flug). Rückgabe: true, wenn etwas passiert */
   faehigkeit(b){
-    if (!b || b.weg || !b.kann || (b.getroffen && b.sorte !== 'h' && b.sorte !== 'r')) return false;
+    if (!b || b.weg || !b.kann || (b.getroffen && !'hrs'.includes(b.sorte))) return false;
     b.kann = false; const v = Math.hypot(b.vx, b.vy) || 1;
     if (b.sorte === 'k') { for (const w of [-.17, .17]) { const c = Math.cos(w), s = Math.sin(w), n = schl_kreis(b.x, b.y, 8, .7, { art: 'ball', mu: .5, e: .32 }); Object.assign(n, { sorte: 'k', t: b.t, still: 0, kann: false, wucht: .95 * (b.schwer ? 1.9 : 1), windF: b.windF, rand: b.rand, magnet: b.magnet, schwer: b.schwer, teil: true, klein: true, vx: b.vx * c - b.vy * s, vy: b.vx * s + b.vy * c, wach: true, quetsch: 0, spur: 0 }); schl_huelle(n); this.koerper.push(n); } b.r = b.hw = b.hh = 8; b.klein = true; schl_huelle(b); }
     if (b.sorte === 'b') { const n = Math.max(980, v * 1.75); b.vx *= n / v; b.vy *= n / v; b.turbo = .8; b.wucht *= 1.5; }
     if (b.sorte === 'r') { b.vx *= .12; b.vy = 820; b.wucht *= 1.9; b.m *= 2.4; b.im = 1 / b.m; b.ii /= 2.4; b.stampf = true; }
-    if (b.sorte === 'h') { b.auf = .001; }
+    if (b.sorte === 'h' || b.sorte === 's') { b.auf = .001; b.klebt = null; }
     if (b.sorte === 'l') { b.kurve = 1.05; b.kdir = b.vx >= 0 ? -1 : 1; }
     this.ereig.push({ t: 'kann', b, x: b.x, y: b.y }); return true;
   }
@@ -5404,10 +5407,10 @@ class schl_Welt {
       for (let j = i + 1; j < K.length; j++) {
         const B = K[j]; if (!(A.wach || B.wach)) continue; if (A.fest && B.fest) continue;
         if (Math.abs(A.x - B.x) > A.ex + B.ex || Math.abs(A.y - B.y) > A.ey + B.ey) continue;
-        if (A.art === 'ball' && B.art === 'ball') continue;
+        if ((A.art === 'ball' && B.art === 'ball') || A.klebt || B.klebt) continue;
         const pk = schl_beruehrung(A, B); if (!pk) continue;
         const key = A.id * 1e7 + B.id; da.add(key);
-        let arb = this.arb.get(key); if (!arb) { arb = { a: A, b: B, p: [], mu: Math.sqrt(A.mu * B.mu), e: Math.max(A.e, B.e) }; this.arb.set(key, arb); }
+        let arb = this.arb.get(key); if (!arb) { arb = { a: A, b: B, p: [], mu: Math.sqrt(A.mu * B.mu), e: schl_prall(A, B) }; this.arb.set(key, arb); }
         for (const q of pk) { const alt = arb.p.find((o) => o.key === q.key); q.pn = alt ? alt.pn : 0; q.pt = alt ? alt.pt : 0; }
         arb.p = pk;
         // Aufprall messen
@@ -5419,7 +5422,7 @@ class schl_Welt {
     for (const [k, a] of this.arb) if ((a.a.wach || a.b.wach) && !da.has(k)) this.arb.delete(k);
     for (const [A, B, vn, q] of treff) if (!A.weg && !B.weg) this.aufprall(A, B, vn, q);
     // Kräfte
-    for (const b of K) if (b.wach && b.im) b.vy += SCHL_G * dt * (b.art === 'ball' ? (b.kurve > 0 ? .3 : b.turbo > 0 ? .25 : 1) : 1);
+    for (const b of K) if (b.wach && b.im && !b.klebt) b.vy += SCHL_G * dt * (b.art === 'ball' ? (b.kurve > 0 ? .3 : b.turbo > 0 ? .25 : 1) : 1);
     // Vorbereitung und Warmstart
     const aktiv = []; for (const a of this.arb.values()) if (a.a.wach || a.b.wach) aktiv.push(a);
     for (const { a, b, p, e } of aktiv) for (const q of p) {
@@ -5449,7 +5452,8 @@ class schl_Welt {
   aufprall(A, B, vn, q){
     const ball = A.art === 'ball' ? A : B.art === 'ball' ? B : null;
     if (ball) { const v0 = [ball.vx, ball.vy]; if (vn > 110) { ball.getroffen = true; const o = ball === A ? B : A; if (o.fest && o.art !== 'boden' || o.art === 'block') ball.abprall = (ball.abprall || 0) + 1; this.ereig.push({ t: 'prall', b: ball, x: q.px, y: q.py, st: Math.min(1, vn / 600), n: [q.nx, q.ny] }); }
-      const o = ball === A ? B : A; if (o.fest) return;
+      const o = ball === A ? B : A; if (ball.sorte === 's' && !ball.klebt && !ball.auf && ball.kann && vn > 60 && o.mat !== 'blech' && (o.fest || o.art === 'block')) { ball.klebeAn = o; }
+      if (o.fest) return;
       const hp = o.hp, d = vn / 100 * ball.wucht * this.wucht; if (this.schaden(o, d, ball) && o.art === 'block') { const M = SCHL_MAT[o.mat], br = M.bremse * Math.min(1, hp / d) * (ball.turbo > 0 ? .4 : ball.stampf ? .5 : 1); ball.vx = v0[0] * (1 - br); ball.vy = v0[1] * (1 - br); }
       return; }
     const f = (o) => o.fest ? .75 : schl_k(Math.sqrt(o.m / .9), .4, 2.2);
@@ -5459,12 +5463,15 @@ class schl_Welt {
   }
   ballSchritt(b, dt){
     b.t += dt;
+    // Sauerteig: klebt an dem, was er trifft, und geht nach kurzer Zeit auf
+    if (b.klebeAn) { const o = b.klebeAn; b.klebeAn = null; if (!o.weg) { const c = Math.cos(-o.a), s = Math.sin(-o.a), dx = b.x - o.x, dy = b.y - o.y; b.klebt = { o, x: c * dx - s * dy, y: s * dx + c * dy, t: 0 }; this.ereig.push({ t: 'klebt', b, x: b.x, y: b.y }); } }
+    if (b.klebt) { const k = b.klebt, o = k.o; if (o.weg) b.klebt = null; else { const c = Math.cos(o.a), s = Math.sin(o.a); b.x = o.x + c * k.x - s * k.y; b.y = o.y + s * k.x + c * k.y; b.vx = b.vy = b.va = 0; k.t += dt; b.r = b.hw = b.hh = 10.5 + k.t * 3.5; schl_huelle(b); if (k.t > .9) { b.klebt = null; b.kann = false; b.auf = .001; this.ereig.push({ t: 'kann', b, x: b.x, y: b.y }); } return; } }
     for (const l of this.lv.luefter) if (l.s > .01) { const z = schl_wind(l); if (b.x > z.x && b.x < z.x + z.w && b.y > z.y && b.y < z.y + z.h) { const nah = z.ax < 0 ? (b.x - z.x) / z.w : z.ax > 0 ? 1 - (b.x - z.x) / z.w : (b.y - z.y) / z.h, k = l.s * (.45 + .55 * nah) * b.windF * Math.min(1, .9 / b.m) * dt; b.vx += z.ax * k; b.vy += z.ay * k; } }
     if (b.kurve > 0) { b.kurve -= dt; b.vx += b.kdir * 1500 * dt; b.va = b.kdir * 16; }
     if (b.turbo > 0) b.turbo -= dt;
     if (b.auf) { // Hefeteig geht auf
       const alt = b.auf; b.auf += dt; b.r = b.hw = b.hh = 10 + 20 * Math.min(1, b.auf / .14); schl_huelle(b); b.vx *= .97; b.vy *= .97;
-      if (alt < .05 && b.auf >= .05) this.druck(b.x, b.y, 62, 330, 2.6, b);
+      if (alt < .05 && b.auf >= .05) this.druck(b.x, b.y, b.sorte === 's' ? 76 : 62, b.sorte === 's' ? 370 : 330, b.sorte === 's' ? 3 : 2.6, b);
       if (b.auf > .9) { this.ereig.push({ t: 'ballweg', b, x: b.x, y: b.y }); this.entferne(b); return; }
     }
     if (b.magnet && b.vy > 0 && !b.getroffen) { let z = null, zd = 95; for (const q of [...this.maeuse(), ...this.lv.formen.filter((f) => !f.voll).map((f) => ({ x: f.x, y: f.y - 14 }))]) { const d = Math.hypot(q.x - b.x, q.y - b.y); if (d < zd) { zd = d; z = q; } } if (z) b.vx += (z.x - b.x) * 9 * dt; }
@@ -5760,6 +5767,7 @@ function schl_teigBild(s){
   else if (s === 'r') { kugel(['#C28A58', '#8A5429', '#4A260E', '#331806']); g.strokeStyle = 'rgba(255,244,222,.75)'; g.lineWidth = 1.5; g.lineCap = 'round'; g.beginPath(); g.moveTo(-7, -6); g.quadraticCurveTo(0, -9.4, 7, -6); g.moveTo(-4, -8.4); g.lineTo(-2, -4.8); g.moveTo(4, -8.4); g.lineTo(2, -4.8); g.stroke(); for (let i = 0; i < 16; i++) schl_kreisF(g, (schl_zf(i) - .5) * 15, -8 + schl_zf(i + 5) * 6, .5, .5, 'rgba(255,248,232,.8)'); }
   else if (s === 'k') { kugel(['#FFEFC9', '#E9C683', '#B98A42', '#7A5320']); for (let i = 0; i < 15; i++) { const a = i * 2.4, d = 3 + Math.sqrt(i / 15) * 6; if (Math.sin(a) * d > -1 && Math.abs(Math.cos(a) * d) < 6) continue; g.save(); g.translate(Math.cos(a) * d, Math.sin(a) * d); g.rotate(a); g.fillStyle = ['#5A3A18', '#F7EFD8', '#C98A1E'][i % 3]; g.beginPath(); g.ellipse(0, 0, 1.7, .9, 0, 0, 7); g.fill(); g.restore(); } }
   else if (s === 'h') { kugel(['#FFFFFF', '#FFF0D0', '#E3C088', '#A97F40']); for (const [px, py, r] of [[-5, -5, 2.2], [4.6, -6, 1.5], [6.6, 1, 1.8], [-7, 2, 1.4], [0, -7.6, 1.3], [3, 7, 1.7], [-3.6, 6.8, 1.3]]) { g.strokeStyle = 'rgba(190,145,75,.75)'; g.lineWidth = .7; g.fillStyle = 'rgba(255,255,255,.8)'; g.beginPath(); g.arc(px, py, r, 0, 7); g.fill(); g.stroke(); } }
+  else if (s === 's') { kugel(['#F6E3BC', '#D9B57A', '#9C7440', '#5E421E']); for (const [px, py, r] of [[-6, -4, 1.8], [5, -6.4, 2.2], [7, 3, 1.6], [-4, 6.6, 2], [1, -8.4, 1.2], [4.4, 6.6, 1.3], [-8, 2, 1.1]]) { g.fillStyle = 'rgba(94,62,26,.55)'; g.beginPath(); g.arc(px, py, r, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,240,205,.7)'; g.lineWidth = .6; g.stroke(); } }
   else if (s !== 'l') kugel(['#FFFBEF', '#F8E3B4', '#D3A862', '#96692C']);
   if (s !== 'l' && s !== 'b') { g.fillStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.ellipse(-4, -5.6, 2.8, 1.5, -.6, 0, 7); g.fill(); }
   return (schl_teigBilder[s] = cv);
@@ -5865,12 +5873,12 @@ const SCHL_LEVEL = [
   { t: 'lbn', b: 'T:170,0,40 zo:212,0,16,140 k:245,0 k:245,26 m:245,52 gv:285,0,80 gv:335,0,80 gq:310,80,66 m:310,0 M:310,89 f:300,190' },
   { t: 'nlrbk', b: 'm:150,0 L^:200 hv:250,0,84 hv:294,0,84 hq:272,84,66 M:272,93 s:272,0 k:330,0 k:330,26 k:330,52 m:330,78 F+:265,205,28,4' },
   { t: 'lhnrk', chef: 12, b: 'L<*:345,235 k:180,0 k:180,26 k:180,52 m:180,78 zo:222,0,16,84 bo:334,0,12,84 bq:277,84,132 C:290,0 m:252,0 hv:250,93,46 hv:304,93,46 hq:277,139,74 m:277,93 M:277,148 f:200,195' },
-  // ── Kapitel 6: Dachboden (alles gemischt) ──
-  { t: 'nkbr', b: 'hv:172,0,70 hv:206,0,70 hq:189,70,54 hv:174,79,50 hv:204,79,50 hq:189,129,50 m:189,0 M:189,79 k:189,138 gv:250,0,70 gv:290,0,70 gq:270,70,62 m:270,79 s:270,0 zo:328,0,20,90 m:328,90 F:285,200' },
-  { t: 'hlbnr', b: 'H:198,200,58 m:198,200 zv:185,0,60 zv:235,0,60 zq:210,60,70 m:210,0 M:210,69 hv:290,0,110 hv:328,0,110 hq:309,110,60 M:309,119 s:309,0 s:309,30 m:309,60 f+:292,200,14,4' },
+  // ── Kapitel 6: Dachboden (alles gemischt, dazu Sauerteig) ──
+  { t: 'nskbr', h: 's', b: 'hv:172,0,70 hv:206,0,70 hq:189,70,54 hv:174,79,50 hv:204,79,50 hq:189,129,50 m:189,0 M:189,79 k:189,138 gv:250,0,70 gv:290,0,70 gq:270,70,62 m:270,79 s:270,0 zo:328,0,20,90 m:328,90 F:285,200' },
+  { t: 'hlbsr', b: 'H:198,200,58 m:198,200 zv:185,0,60 zv:235,0,60 zq:210,60,70 m:210,0 M:210,69 hv:290,0,110 hv:328,0,110 hq:309,110,60 M:309,119 s:309,0 s:309,30 m:309,60 f+:292,200,14,4' },
   { t: 'brlkh', b: 'T:180,0,40 K:232,150 gv:215,0,56 gv:250,0,56 bq:232,56,60 m:232,0 m:232,65 zo:270,0,14,110 k:322,0 s:322,26 m:322,56 fw:292,190,.22' },
-  { t: 'rhk', b: 't:290,52,110 m:278,110 m:304,110 hv:180,0,50 hv:230,0,50 hq:205,50,70 hv:185,59,50 hv:225,59,50 hq:205,109,60 m:205,59 M:205,118 s:205,0 zo:252,0,12,90 L<:345,185 F:215,215' },
-  { t: 'hrblkn', chef: 12, b: 's:178,0 s:178,30 m:178,60 zo:214,0,16,70 zo:334,0,16,70 zq:274,70,140 C:274,0 M:240,0 hv:236,79,56 hv:312,79,56 bq:274,135,96 M:274,79 gv:250,144,40 gv:298,144,40 gq:274,184,66 m:274,144 k:274,193 f:200,170' },
+  { t: 'rshk', b: 't:290,52,110 m:278,110 m:304,110 hv:180,0,50 hv:230,0,50 hq:205,50,70 hv:185,59,50 hv:225,59,50 hq:205,109,60 m:205,59 M:205,118 s:205,0 zo:252,0,12,90 L<:345,185 F:215,215' },
+  { t: 'hrblks', chef: 12, b: 's:178,0 s:178,30 m:178,60 zo:214,0,16,70 zo:334,0,16,70 zq:274,70,140 C:274,0 M:240,0 hv:236,79,56 hv:312,79,56 bq:274,135,96 M:274,79 gv:250,144,40 gv:298,144,40 gq:274,184,66 m:274,144 k:274,193 f:200,170' },
 ];
 
 const SCHL_MATK = { h: 'holz', g: 'glas', b: 'blech', z: 'ziegel' };
@@ -5935,12 +5943,13 @@ function schl_erzeuge(samen, chef){
   return { t: Array.from({ length: 6 }, () => aus(['n', 'n', 'k', 'r', 'b', 'h', 'l'])).join(''), b: b.join(' '), chef: chef ? 12 : undefined };
 }
 /** [Startwert, Anzahl Teige] für Level 31 bis 90, mit einem Prüfprogramm gefunden: bis Level 50 bleibt ein Teig mehr als nötig, danach passt es genau. Nach Level 90 wieder von vorn */
-const SCHL_SAMEN = [[1,4],[2,4],[3,4],[7,4],[4,5],[9,4],[10,5],[11,6],[13,4],[8,4],[14,4],[15,4],[17,4],[18,4],[12,4],[21,4],[23,4],[27,5],[29,4],[16,4],[31,4],[33,5],[34,4],[35,4],[20,4],[37,4],[38,4],[39,4],[42,4],[24,5],[43,4],[45,4],[46,4],[47,4],[28,4],[49,4],[50,4],[52,4],[53,5],[32,5],[54,4],[55,4],[57,5],[59,5],[36,5],[60,4],[63,5],[64,5],[66,4],[40,5],[67,4],[69,4],[70,5],[71,4],[44,6],[72,4],[73,4],[74,4],[75,5],[48,5]];
+const SCHL_SAMEN = [[1,4],[2,4],[3,4],[7,4],[4,5],[9,4],[10,5],[11,6],[13,4],[8,5],[14,4],[15,4],[17,4],[18,4],[12,4],[21,4],[23,4],[27,5],[29,4],[16,5],[31,4],[33,5],[34,4],[35,4],[20,4],[37,4],[38,4],[39,4],[42,4],[24,5],[43,4],[45,4],[46,4],[47,4],[28,4],[49,4],[50,4],[52,4],[53,5],[32,5],[54,4],[55,4],[57,5],[59,5],[36,5],[60,4],[63,5],[64,5],[66,4],[40,5],[67,4],[69,4],[70,5],[71,4],[44,6],[72,4],[73,4],[74,4],[75,5],[48,5]];
 const schl_bauplaene = new Map();
 /** Bauplan für ein Level */
 function schl_bauplan(n){
   if (n <= SCHL_LEVEL.length) return SCHL_LEVEL[n - 1];
-  const i = (n - SCHL_LEVEL.length - 1) % SCHL_SAMEN.length; if (!schl_bauplaene.has(i)) { const [s, t] = SCHL_SAMEN[i], d = schl_erzeuge(s, i % 5 === 4); d.t = d.t.slice(0, i < 20 ? t - 1 : t - 2); schl_bauplaene.set(i, d); }
+  const i = (n - SCHL_LEVEL.length - 1) % SCHL_SAMEN.length; if (!schl_bauplaene.has(i)) { const [s, t] = SCHL_SAMEN[i], d = schl_erzeuge(s, i % 5 === 4); d.t = d.t.slice(0, i < 20 ? t - 1 : t - 2); if (i % 2 && i % 5 !== 4) d.t = d.t.replace('n', 's'); // nicht bei der Chef-Maus, da wird es sonst zu knapp
+    schl_bauplaene.set(i, d); }
   return schl_bauplaene.get(i);
 }
 
@@ -5956,7 +5965,10 @@ const schl_frei = () => { let m = 0; for (const o of [schl_sterneLesen(), schl_l
 const schl_kapitelVon = (n) => Math.floor((n - 1) / SCHL_PRO_KAPITEL);
 /** Name eines Kapitels, ab dem 7. sind es Extra-Runden an denselben Orten */
 const schl_kapitelName = (k) => (k < SCHL_KAPITEL.length ? `${k + 1}. ${SCHL_KAPITEL[k].n}` : `Extra ${k - SCHL_KAPITEL.length + 1}: ${SCHL_KAPITEL[k % SCHL_KAPITEL.length].n}`);
-const SCHL_NEU_TEIG = ['k', 'r', 'b', 'h', 'l', ''];
+const SCHL_NEU_TEIG = ['k', 'r', 'b', 'h', 'l', 's'];
+/** Weg auf der Kapitelkarte (Mitte der fünf Stationen) */
+const SCHL_WEG = [[66, 258], [122, 196], [180, 254], [238, 192], [292, 250]];
+const schl_wegPunkt = (u) => { u = klemm(u, 0, 4); const i = Math.min(3, Math.floor(u)), f = u - i, a = SCHL_WEG[i], b = SCHL_WEG[i + 1], q = f * f * (3 - 2 * f); return [lerp(a[0], b[0], f), lerp(a[1], b[1], q)]; };
 
 // ── Powerups: Karten nach jedem 3. Level (gelten die ganze Runde) und Blasen im Level zum Abschießen ──
 const SCHL_VERB = {
@@ -5997,12 +6009,13 @@ function schl_symbol(k){
 SPIELE.schleuder = {
   key: 'schleuder', name: 'Teig-Schleuder', kurz: 'Zielen', medaillen: [500, 1300, 2600],
   anleitung: 'Zieh den Teig nach hinten und lass los. Verjage alle Mäuse und fülle die Backformen. Tippe im Flug: Jeder besondere Teig kann etwas anderes.',
+  meisterText: 'Nur ein Versuch, kurze Ziellinie, keine Extra-Teige. Eigener Meister-Rekord.',
   schlange: [], extra: [],
   get kugeln(){ return this.schlange.length; },
   start(){
     this.gemuetlich = typeof GEMUETLICH !== 'undefined' && GEMUETLICH;
     this.level = (this.abLevel || 1) - 1; this.punkteN = 0; this.sterne = 0; this.zeit = 0; this.ball = null; this.ziehen = null; this.zustand = 'spiel'; this.endeGerufen = false;
-    this.versuche = this.maxVersuche = this.gemuetlich ? 5 : 2;
+    this.meister = !this.gemuetlich && !!MEISTER; this.versuche = this.maxVersuche = this.gemuetlich ? 5 : this.meister ? 1 : 2; this.gehe = null;
     this.gold = null; this.goldZeit = zufall(15, 40); this.hinweise = []; this.hinweisNeu = null; this.spurAlt = null; this.flucht = []; this.flieger = []; this.ringe = []; this.lupe = 0;
     this.verb = Object.fromEntries(Object.keys(SCHL_VERB).map((k) => [k, 0])); this.karten = null; this.power = null; this.naechsterSchuss = null; this.extra = [];
     this.teigi = { t: 9, art: '' };
@@ -6011,7 +6024,7 @@ SPIELE.schleuder = {
   aktuellePunkte(){ return this.punkteN || 0; },
   kugelnProLevel(){ return schl_bauplan(this.level || 1).t.length + (this.gemuetlich ? 3 : 0) + (this.verb ? Math.min(this.verb.kugel, this.kugelGrenze()) : 0); },
   /** So viele Extra-Teige aus Karten zählen: in den Profi-Leveln weniger, sonst endet eine Runde nie */
-  kugelGrenze(){ return this.level > 60 ? 0 : this.level > 30 ? 1 : 2; },
+  kugelGrenze(){ return this.meister || this.level > 60 ? 0 : this.level > 30 ? 1 : 2; },
   /** Fliegt noch irgendein Teig (auch die Teile eines geteilten)? */
   fliegt(){ return !!this.ball || !!(this.extra && this.extra.length); },
   /** Runde ab diesem Level spielen (0 oder 1 = ganze Runde ab Level 1) */
@@ -6067,7 +6080,7 @@ SPIELE.schleuder = {
     const s = this.schlange.shift(), pw = this.naechsterSchuss, ex = { rand: 8 * this.verb.trichter, windF: this.verb.wind ? .5 : 1, schwer: pw === 'schwer', magnet: pw === 'magnet' };
     this.ball = this.welt.schuss(z.dx, z.dy, s, ex); this.sorteJetzt = s; this.extra = [];
     if (pw === 'drei') for (const w of [-.1, .1]) this.extra.push(this.welt.schuss(z.dx, z.dy, s, { ...ex, w, teil: true }));
-    this.naechsterSchuss = null; this.geschossen++; this.schnapp = 1; this.schussTreffer = 0; this.schussOffen = this.welt.offen(); this.spur = [[this.ball.x, this.ball.y]]; this.spurZeit = 0; this.acc = 0;
+    this.naechsterSchuss = null; this.geschossen++; this.schnapp = 1; this.schussTreffer = 0; this.schussBruch = 0; this.schussOffen = this.welt.offen(); this.spur = [[this.ball.x, this.ball.y]]; this.spurZeit = 0; this.acc = 0;
     this.teigi = { t: 0, art: 'schuss' }; mehlWolke(SCHL_A.x, SCHL_A.y, 6); brumm(18);
   },
   /** Tippen im Flug: die Fähigkeit aller fliegenden Teige */
@@ -6086,7 +6099,7 @@ SPIELE.schleuder = {
   teigTauschen(i){ const [s] = this.schlange.splice(i, 1); this.schlange.unshift(s); this.laden = 0; brumm(15); this.nameZeigen = { s, z: 1.8 }; },
   // ── Ablauf ──
   tick(dt){
-    if (this.zustand === 'auswahl') { this.auswahlZeit = (this.auswahlZeit || 0) + dt; return; }
+    if (this.zustand === 'auswahl') { this.auswahlZeit = (this.auswahlZeit || 0) + dt; const G = this.gehe; if (G) { G.t += dt; if (G.t > G.d + .15) { this.gehe = null; this.levelWaehlen(G.n); } } return; }
     if (this.zustand === 'karten') {
       this.kartenT += dt; if (this.gewaehlt) this.gewaehltT += dt;
       if (this.gewaehlt && this.gewaehltT > .8) { this.karten = null; this.gewaehlt = null; this.neuesLevel(); this.bonusFrage(); }
@@ -6163,17 +6176,28 @@ SPIELE.schleuder = {
     if (e.t === 'prall') { e.b.quetsch = Math.max(e.b.quetsch || 0, e.st); e.b.qN = e.n; if (e.st > .28) { mehlWolke(e.x, e.y, viel ? 2 : 4); brumm(8); } if (e.st > .6) wackeln(e.b.stampf || e.b.turbo > 0 ? 6 : 2.5); }
     else if (e.t === 'stoss') { if (!viel) this.splitter(e.b, 3); }
     else if (e.t === 'bruch') {
-      const M = SCHL_MAT[e.b.mat]; this.punkteN += M.p; this.splitter(e.b, viel ? 5 : 13); wackeln(e.b.mat === 'sack' ? 6 : 2);
+      const M = SCHL_MAT[e.b.mat]; this.punkteN += M.p; this.ketteZaehlen(e); this.truemmer(e.b, viel ? 2 : e.b.mat === 'glas' ? 6 : 4); this.splitter(e.b, viel ? 5 : 13); wackeln(e.b.mat === 'sack' ? 6 : 2);
       if (e.b.mat === 'kiste') for (let i = 0; i < 4; i++) this.flieger.push({ typ: 'broetchen', x: e.x + zufall(-8, 8), y: e.y, vx: zufall(-90, 90), vy: zufall(-210, -80), rot: zufall(0, 6), vr: zufall(-9, 9), t: 0 });
       if (e.b.mat === 'sack') { mehlWolke(e.x, e.y, viel ? 8 : 20); teilchen(e.x, e.y, { n: viel ? 8 : 18, farben: ['#FFFFFF', '#FFF6E2', '#F1E2C2'], tempo: 210, groesse: [4, 11], schwer: 40, leben: [.4, .9] }); this.ringe.push({ x: e.x, y: e.y, r: 62 * this.welt.mehl, t: 0, f: '255,250,238' }); brumm(35); }
       
     }
+    else if (e.t === 'klebt') { teilchen(e.x, e.y, { n: 10, farben: ['#F6E3BC', '#D9B57A'], tempo: 80, groesse: [2, 4], leben: [.3, .5] }); e.b.quetsch = .8; brumm(15); }
     else if (e.t === 'maus') this.mausWeg(e);
     else if (e.t === 'au') { teilchen(e.x, e.y - 12, { n: 8, form: 'stern', tempo: 130 }); if (e.b.sorte === 'topf') { this.flieger.push({ typ: 'topf', x: e.x, y: e.y - 14, vx: zufall(40, 110), vy: -230, rot: 0, vr: 9, t: 0 }); e.b.ohneTopf = true; schwebText('Topf weg!', klemm(e.x, 50, 310), e.y - 30, F.braun, 15); } else { schwebText('Autsch!', e.x, e.y - 48, '#C8372A', 17); wackeln(3); } brumm(20); this.schussTreffer = this.schussTreffer || 0; }
     else if (e.t === 'form') this.treffer(e.f, e.bande);
     else if (e.t === 'seil') { teilchen(e.x, e.y, { n: 6, farben: ['#C9A06A', '#8A5A2C'], form: 'krume', tempo: 90 }); }
     else if (e.t === 'kann') { const s = e.b.sorte; this.ringe.push({ x: e.x, y: e.y, r: s === 'h' ? 74 : 30, t: 0, f: s === 'r' ? '150,95,45' : s === 'b' ? '255,190,70' : '255,248,226' }); teilchen(e.x, e.y, { n: s === 'h' ? 16 : 9, farben: ['#FFF6E2', '#F1D9A6', '#FFFFFF'], tempo: s === 'h' ? 200 : 110, groesse: [2, s === 'h' ? 8 : 4], schwer: 60, leben: [.3, .6] }); if (s === 'h') wackeln(5); }
     else if (e.t === 'ballweg') mehlWolke(klemm(e.x, 10, W - 10), Math.min(e.y, 432), 6);
+  },
+  /** Kettenreaktion: ein Schuss lässt vieles zerbrechen (Bonus ab 5 und ab 10 Teilen, dazu kurze Zeitlupe) */
+  ketteZaehlen(e){
+    const n = this.schussBruch = (this.schussBruch || 0) + 1; if (n !== 5 && n !== 10) return; const b = n === 5 ? 5 : 15; this.punkteN += b; this.lupe = Math.max(this.lupe, n === 5 ? .3 : .6);
+    if (this.kettenText) FX.texte = FX.texte.filter((q) => q !== this.kettenText); schwebText(`${n === 5 ? 'Kettenreaktion!' : 'Riesen-Kette!'} +${b}`, 180, 198, '#C8372A', n === 5 ? 17 : 20); this.kettenText = FX.texte[FX.texte.length - 1]; statPlus('ketten'); brumm(40); void e;
+  },
+  /** Sichtbare Bruchstücke: Holzsplitter und Glasscherben fliegen und bleiben kurz liegen */
+  truemmer(b, n){
+    const f = { holz: ['#D39B5C', '#A56E38'], glas: ['#CDEEFB', '#8CC9E4'], ziegel: ['#C4694A', '#93452A'], kiste: ['#C08A50', '#8A5428'] }[b.mat]; if (!f || ohneBewegung) return; const lang = b.w > b.h;
+    for (let i = 0; i < n; i++) { const u = (i + .5) / n - .5; this.flieger.push({ typ: 'span', mat: b.mat, f: f[i % 2], w: b.mat === 'ziegel' ? 9 : b.mat === 'glas' ? 8 : zufall(10, 17), h: b.mat === 'ziegel' ? 6 : b.mat === 'glas' ? 8 : 3.6, x: b.x + (lang ? u * b.w : 0), y: b.y + (lang ? 0 : u * b.h), vx: (b.vx || 0) * .3 + zufall(-120, 120), vy: zufall(-230, -60), rot: zufall(0, 6), vr: zufall(-12, 12), t: zufall(0, .5) }); }
   },
   splitter(b, n){
     const P = { holz: ['#DCA566', '#A86D38', '#F0C486'], glas: ['#FFFFFF', '#BDE4F4', '#8CC9E4'], ziegel: ['#C4694A', '#93452A', '#E3B494'], kiste: ['#E8B473', '#B47A41', '#7A4418'], sack: ['#F0E3C8', '#C6B189'], blech: ['#E6EBEF'] }[b.mat];
@@ -6196,7 +6220,7 @@ SPIELE.schleuder = {
     for (const m of this.flucht) { m.t += dt; if (!m.boden) { m.vy += 760 * dt; m.x += m.vx * dt; m.y += m.vy * dt; m.rot += dt * 7 * (m.vx < 0 ? -1 : 1); if (m.y >= SCHL_BODEN - 11 * m.s) { m.y = SCHL_BODEN - 11 * m.s; m.boden = true; m.rot = 0; m.vx = 0; } } else { m.vx = Math.min(330, m.vx + 900 * dt); m.x += m.vx * dt; if (Math.random() < dt * 14) teilchen(m.x - 8, SCHL_BODEN - 2, { n: 1, farben: ['rgba(255,248,232,.8)'], tempo: 26, groesse: [2, 4], schwer: -20, leben: [.2, .4] }); } }
     this.flucht = this.flucht.filter((m) => m.x < 400 && m.t < 5);
     for (const f of this.flieger) { f.t += dt; f.vy += 760 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.rot += f.vr * dt; if (f.y > SCHL_BODEN - 5) { f.y = SCHL_BODEN - 5; f.vy *= -.35; f.vx *= .6; f.vr *= .5; } }
-    this.flieger = this.flieger.filter((f) => f.t < 2.2).slice(-24);
+    this.flieger = this.flieger.filter((f) => f.t < 2.2).slice(-46);
     for (const r of this.ringe) r.t += dt; this.ringe = this.ringe.filter((r) => r.t < .45);
     if (this.kam) this.kam.t += dt;
   },
@@ -6228,17 +6252,19 @@ SPIELE.schleuder = {
   auswahlSeiten(){ return Math.max(SCHL_KAPITEL.length, Math.ceil(this.auswahlFrei() / SCHL_PRO_KAPITEL)); },
   auswahlKacheln(){
     const st = schl_sterneLesen(), frei = this.auswahlFrei(), s = klemm(this.auswahlSeite || 0, 0, this.auswahlSeiten() - 1);
-    return Array.from({ length: SCHL_PRO_KAPITEL }, (_, i) => { const n = s * SCHL_PRO_KAPITEL + i + 1; return { n, x: 33 + i * 59.5, y: 232, w: 56, h: 68, offen: n <= frei, st: st[n] || 0, chef: !!schl_bauplan(n).chef }; });
+    return Array.from({ length: SCHL_PRO_KAPITEL }, (_, i) => { const n = s * SCHL_PRO_KAPITEL + i + 1; return { n, x: SCHL_WEG[i][0] - 27, y: SCHL_WEG[i][1] - 26, w: 54, h: 58, offen: n <= frei, st: st[n] || 0, chef: !!schl_bauplan(n).chef }; });
   },
   auswahlOeffnen(){ this.vorAuswahl = this.zustand; this.zustand = 'auswahl'; this.auswahlZeit = 0; this.ziehen = null; this.auswahlSeite = schl_kapitelVon(Math.max(1, this.level)); },
   auswahlTipp(p){
-    const in_ = (r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h, seiten = this.auswahlSeiten(), sei = klemm(this.auswahlSeite || 0, 0, seiten - 1);
+    if (this.gehe) return; const in_ = (r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h, seiten = this.auswahlSeiten(), sei = klemm(this.auswahlSeite || 0, 0, seiten - 1);
     if (in_({ x: 20, y: 82, w: 50, h: 46 })) { if (sei > 0) { this.auswahlSeite = sei - 1; brumm(15); } return; }
     if (in_({ x: 290, y: 82, w: 50, h: 46 })) { if (sei < seiten - 1) { this.auswahlSeite = sei + 1; brumm(15); } return; }
-    for (const k of this.auswahlKacheln()) if (in_(k)) { if (k.offen) { brumm(20); this.levelWaehlen(k.n); } else { wackeln(3); brumm(40); } return; }
+    for (const k of this.auswahlKacheln()) if (in_(k)) { if (k.offen) { brumm(20); const von = this.gehStand(), ziel = (k.n - 1) % SCHL_PRO_KAPITEL; this.gehe = { n: k.n, von, ziel, t: 0, d: Math.min(1.1, .25 + Math.abs(ziel - von) * .28) }; } else { wackeln(3); brumm(40); } return; }
     if (in_({ x: 30, y: 414, w: 146, h: 44 })) { this.levelWaehlen(0); return; }
     if (in_({ x: 184, y: 414, w: 146, h: 44 }) || p.y < 76 || p.y > 470) this.zustand = this.vorAuswahl || 'spiel';
   },
+  /** Wo Teigi auf der Karte steht: aktuelles Level, sonst am Rand des Kapitels */
+  gehStand(){ const s = klemm(this.auswahlSeite || 0, 0, this.auswahlSeiten() - 1), k = schl_kapitelVon(Math.max(1, this.level)); return s === k ? (Math.max(1, this.level) - 1) % SCHL_PRO_KAPITEL : s > k ? 0 : 4; },
   malKnopf(){
     const r = this.knopfRect;
     x.fillStyle = 'rgba(255,251,242,.94)'; rr(r.x, r.y, r.w, r.h, 17); x.fill(); x.strokeStyle = 'rgba(75,42,20,.25)'; x.lineWidth = 1; x.stroke();
@@ -6263,25 +6289,22 @@ SPIELE.schleuder = {
       x.fillStyle = an ? linear(0, 88, 0, 122, [[0, '#FFD95A'], [1, '#F2B400']]) : '#EFE5D3'; x.beginPath(); x.arc(bx, 105, 17, 0, 7); x.fill(); x.strokeStyle = an ? '#B98200' : '#DCCDB4'; x.lineWidth = 1.5; x.stroke();
       x.strokeStyle = an ? F.braun : '#B9A98F'; x.lineWidth = 2.6; x.lineCap = 'round'; x.lineJoin = 'round'; x.beginPath(); x.moveTo(bx - r2 * 3, 98); x.lineTo(bx + r2 * 4, 105); x.lineTo(bx - r2 * 3, 112); x.stroke();
     }
-    // Bild des Kapitels
-    x.save(); rr(33, 132, 294, 88, 14); x.clip(); x.drawImage(schl_hg(k6), 0, 170, 720, 215.5, 33, 132, 294, 88); x.fillStyle = linear(0, 170, 0, 220, [[0, 'rgba(43,23,10,0)'], [1, 'rgba(43,23,10,.5)']]); x.fillRect(33, 132, 294, 88);
-    schl_mausMalen(76, 205, { s: 1.5, zeit }); schl_mausMalen(268, 199, { s: 1.9, zeit: zeit + 1, sorte: 'chef' }); for (let i = 0; i <= Math.min(5, k6 + 1); i++) schl_teigMalen('nkrbhl'[i], 122 + i * 21, 206, { r: 9 }); x.restore(); x.strokeStyle = '#C79A5A'; x.lineWidth = 2; rr(33, 132, 294, 88, 14); x.stroke();
-    for (const k of this.auswahlKacheln()) {
-      const aktiv = k.n === this.level, cx = k.x + k.w / 2;
-      if (k.offen) {
-        x.fillStyle = aktiv ? '#FFF1C2' : '#FFFFFF'; rr(k.x, k.y, k.w, k.h, 13); x.fill(); x.strokeStyle = aktiv ? '#E0A526' : '#EADBC0'; x.lineWidth = aktiv ? 3 : 2; x.stroke();
-        if (k.chef) schl_mausMalen(cx + 12, k.y + 25, { s: 1.05, sorte: 'chef', brotDa: false, zeit });
-        text(String(k.n), k.chef ? cx - 13 : cx, k.y + 26, { gr: 20, farbe: F.braun, schrift: 'Fraunces', schat: false });
-        for (let i = 0; i < 3; i++) this.malStern(cx + (i - 1) * 15, k.y + 53 - (i === 1 ? 2 : 0), 6.4, i < k.st);
-      } else {
-        x.fillStyle = '#EDE3D2'; rr(k.x, k.y, k.w, k.h, 13); x.fill(); x.strokeStyle = '#DCCDB4'; x.lineWidth = 2; x.stroke();
-        const cy = k.y + 36; x.strokeStyle = '#9C8A70'; x.lineWidth = 3; x.beginPath(); x.arc(cx, cy - 6, 7, Math.PI, 0); x.stroke(); x.fillStyle = '#B5A387'; rr(cx - 10, cy - 6, 20, 16, 4); x.fill(); x.fillStyle = '#7D6C55'; x.beginPath(); x.arc(cx, cy + 1, 2.4, 0, 7); x.fill();
-      }
+    // Karte des Kapitels: Weg mit fünf Stationen, Teigi läuft hin
+    x.save(); rr(30, 130, 300, 174, 14); x.clip(); x.drawImage(schl_hg(k6), 0, 40, 720, 418, 30, 130, 300, 174); x.fillStyle = linear(0, 130, 0, 304, [[0, 'rgba(255,248,230,.3)'], [1, 'rgba(255,244,215,.62)']]); x.fillRect(30, 130, 300, 174);
+    x.lineCap = 'round'; x.lineJoin = 'round'; const weg = (von, bis) => { x.beginPath(); for (let u = von; u <= bis + .001; u += .05) x.lineTo(...schl_wegPunkt(u)); x.stroke(); }; const kach = this.auswahlKacheln(), offenBis = Math.max(0, kach.filter((k) => k.offen).length - 1);
+    x.strokeStyle = 'rgba(90,50,20,.55)'; x.lineWidth = 17; weg(0, 4); x.strokeStyle = '#E8D0A2'; x.lineWidth = 13; weg(0, 4); if (offenBis) { x.strokeStyle = '#FFC72C'; x.lineWidth = 5; x.setLineDash([1, 10]); weg(0, offenBis); x.setLineDash([]); }
+    for (const k of kach) {
+      const cx = k.x + k.w / 2, cy = k.y + 24, aktiv = k.n === this.level, pu = aktiv ? 1 + Math.sin(zeit * 4) * .03 : 1; bodenSchatten(cx, cy + 20, 22, 6, .35);
+      x.save(); x.translate(cx, cy); x.scale(pu, pu); x.fillStyle = k.offen ? radial(-5, -7, 2, 26, [[0, k.chef ? '#FFB08A' : '#FFF6D6'], [1, k.chef ? '#D0502E' : k.st ? '#F2B400' : '#F0C878']]) : '#CDBFA6'; x.beginPath(); x.arc(0, 0, 21, 0, 7); x.fill(); x.strokeStyle = aktiv ? '#FFFFFF' : k.offen ? '#8A5A1E' : '#A5957A'; x.lineWidth = aktiv ? 4 : 2.5; x.stroke();
+      if (k.offen) text(String(k.n), 0, 1, { gr: 18, farbe: k.chef ? '#FFFFFF' : F.braun, schrift: 'Fraunces', schat: false }); else { x.strokeStyle = '#7D6C55'; x.lineWidth = 3; x.beginPath(); x.arc(0, -4, 6, Math.PI, 0); x.stroke(); x.fillStyle = '#7D6C55'; rr(-8.5, -4, 17, 13, 3); x.fill(); }
+      x.restore(); if (k.offen) for (let i = 0; i < 3; i++) this.malStern(cx + (i - 1) * 14, cy + 25 + (i === 1 ? 2 : 0), 6.4, i < k.st);
     }
+    { const G = this.gehe, u = G ? lerp(G.von, G.ziel, klemm(G.t / G.d, 0, 1)) : this.gehStand(), [gx, gy] = schl_wegPunkt(u); if (G || schl_kapitelVon(Math.max(1, this.level)) === sei) teigi(gx, gy - 21 - (G ? Math.abs(Math.sin(G.t * 14)) * 9 : Math.abs(Math.sin(zeit * 2.4)) * 2), 34, { rot: G ? Math.sin(G.t * 14) * .12 : 0 }); }
+    x.restore(); x.strokeStyle = '#C79A5A'; x.lineWidth = 2; rr(30, 130, 300, 174, 14); x.stroke();
     // Was es hier Neues gibt
     const neu = sei < SCHL_KAPITEL.length ? SCHL_NEU_TEIG[k6] : ''; x.fillStyle = 'rgba(255,255,255,.8)'; rr(33, 311, 294, 48, 13); x.fill(); x.strokeStyle = '#EADBC0'; x.lineWidth = 1.5; x.stroke();
     if (neu) { schl_teigMalen(neu, 60, 335, { r: 13 }); text(SCHL_TEIG[neu].n, 86, 326, { gr: 13.5, farbe: F.braun, ausr: 'left', schat: false }); text(SCHL_TEIG[neu].z, 86, 344, { gr: 11.5, farbe: '#6B5640', art: '700', ausr: 'left', schat: false }); }
-    else { for (let i = 0; i < 5; i++) schl_teigMalen('krbhl'[i], 58 + i * 21, 335, { r: 9 }); text(sei < SCHL_KAPITEL.length ? 'Alle Teige gemischt' : 'Immer neue Türme', 172, 335.5, { gr: 12.5, farbe: F.braun, ausr: 'left', schat: false }); }
+    else { for (let i = 0; i < 6; i++) schl_teigMalen('krbhls'[i], 54 + i * 20, 335, { r: 8.6 }); text(sei < SCHL_KAPITEL.length ? 'Alle Teige gemischt' : 'Immer neue Türme', 176, 335.5, { gr: 12.5, farbe: F.braun, ausr: 'left', schat: false }); }
     const st = schl_sterneLesen(); let summe = 0; for (const k in st) summe += st[k];
     { const t3 = `${summe} ${summe === 1 ? 'Stern' : 'Sterne'} gesammelt`; x.font = '800 12.5px "Plus Jakarta Sans", system-ui, sans-serif'; const w3 = x.measureText(t3).width; this.malStern(180 - w3 / 2 - 5, 377, 7, true); text(t3, 188, 377.5, { gr: 12.5, farbe: F.goldDunkel, schat: false }); }
     text(this.punkteN > 0 ? 'Ein neues Level beginnt eine neue Runde.' : 'Ab dem gewählten Level geht es immer weiter.', 180, 397, { gr: 11, farbe: '#8A6A3A', art: '700', schat: false });
@@ -6681,7 +6704,7 @@ SPIELE.schleuder = {
     for (const l of this.lv.luefter) this.wind(l, zeit);
     x.restore();
     if (flach) for (const m of this.flucht) schl_mausMalen(m.x, m.y, { s: m.s, sorte: m.sorte === 'topf' ? 'maus' : m.sorte, zeit, angst: 1, lauf: m.boden ? m.t : 0, rot: m.rot, brotDa: false });
-    if (flach) for (const f of this.flieger) { x.globalAlpha = klemm((2.2 - f.t) / .5, 0, 1); if (f.typ === 'topf') { x.save(); x.translate(f.x, f.y); x.rotate(f.rot); x.fillStyle = linear(-10, 0, 10, 0, [[0, '#F0F4F7'], [1, '#69747F']]); x.beginPath(); x.moveTo(-9, 5); x.lineTo(-7.6, -5); x.lineTo(7.6, -5); x.lineTo(9, 5); x.closePath(); x.fill(); x.strokeStyle = '#46505A'; x.lineWidth = 1; x.stroke(); x.restore(); } else brot('broetchen', f.x, f.y, 13, 9, { schatten: false, rot: f.rot }); x.globalAlpha = 1; }
+    if (flach) for (const f of this.flieger) { x.globalAlpha = klemm((2.2 - f.t) / .5, 0, 1); if (f.typ === 'span') { x.save(); x.translate(f.x, f.y); x.rotate(f.rot); x.fillStyle = f.f; x.beginPath(); if (f.mat === 'glas') { x.moveTo(-f.w / 2, f.h / 2); x.lineTo(f.w / 2, f.h * .3); x.lineTo(-f.w * .1, -f.h / 2); } else x.rect(-f.w / 2, -f.h / 2, f.w, f.h); x.fill(); x.strokeStyle = 'rgba(40,20,5,.35)'; x.lineWidth = .8; x.stroke(); x.restore(); } else if (f.typ === 'topf') { x.save(); x.translate(f.x, f.y); x.rotate(f.rot); x.fillStyle = linear(-10, 0, 10, 0, [[0, '#F0F4F7'], [1, '#69747F']]); x.beginPath(); x.moveTo(-9, 5); x.lineTo(-7.6, -5); x.lineTo(7.6, -5); x.lineTo(9, 5); x.closePath(); x.fill(); x.strokeStyle = '#46505A'; x.lineWidth = 1; x.stroke(); x.restore(); } else brot('broetchen', f.x, f.y, 13, 9, { schatten: false, rot: f.rot }); x.globalAlpha = 1; }
     for (const r of this.ringe) { const t = r.t / .45; x.strokeStyle = `rgba(${r.f},${(1 - t) * .9})`; x.lineWidth = 7 * (1 - t) + 1; x.beginPath(); x.arc(r.x, r.y, r.r * ease.aus(t), 0, 7); x.stroke(); }
     if (this.gold) this.goldForm(this.gold, zeit);
     this.powerMalen(zeit); if (flach) this.malTeigi(zeit);
@@ -6691,7 +6714,7 @@ SPIELE.schleuder = {
     if (z) {
       const k = { x: SCHL_A.x + z.dx, y: SCHL_A.y + z.dy }, st = Math.hypot(z.dx, z.dy) / SCHL_MAX, zit = st > .9 && !ohneBewegung ? Math.sin(zeit * 60) * .7 : 0;
       if (st > .22) {
-        const b = { x: k.x, y: k.y, vx: -z.dx * SCHL_K, vy: -z.dy * SCHL_K }, nP = (this.gemuetlich ? 34 : 15) + this.verb.ziel * 9;
+        const b = { x: k.x, y: k.y, vx: -z.dx * SCHL_K, vy: -z.dy * SCHL_K }, nP = (this.gemuetlich ? 34 : this.meister ? 7 : 15) + this.verb.ziel * 9;
         for (let i = 1; i <= nP; i++) { for (let s = 0; s < 4; s++) { b.vy += SCHL_G / 120; b.x += b.vx / 120; b.y += b.vy / 120; } if (i < 2 || b.y > SCHL_BODEN) continue; const al = 1 - i / (nP + 1), r = Math.max(1.6, 4.4 - i * (2.6 / nP)); x.fillStyle = `rgba(75,42,20,${.6 * al})`; x.beginPath(); x.arc(b.x, b.y, r + 1.3, 0, 7); x.fill(); x.fillStyle = `rgba(255,251,242,${.95 * al + .05})`; x.beginPath(); x.arc(b.x, b.y, r, 0, 7); x.fill(); }
       }
       if (flach) schl_teigMalen(s0, k.x + zit, k.y, { r: SCHL_TEIG[s0].r, sx: 1 + st * .14, sy: 1 - st * .1, rot: Math.atan2(-z.dy, -z.dx), wach: 1 - st * .45, schwer: this.naechsterSchuss === 'schwer' });
@@ -8239,7 +8262,7 @@ function s3_block(mat, w, h, riss, art){
 function s3_teig(s){
   const g = new THREE.Group(), B = new Bau(); let fz = 10.3, fx = 0, fk = 1;
   if (s === 'b') { const b = m3_brot('baguette', { w: 31, h: 14, d: 15 }); b.position.y = -7; g.add(b); fz = 8.4; fx = 7; fk = .74; } else if (s === 'l') { const b = m3_brot('brezel', { w: 27, h: 22, d: 6 }); g.add(b); fz = 5; fk = .74; }
-  else { B.kugel(0, 0, 0, 10, s === 'r' ? (v) => v.y > 6.4 ? '#F3E3C8' : '#8A5429' : s === 'k' ? '#E9C683' : s === 'h' ? '#FFF6E2' : '#FAE7BE', { n: 30, m: 22, art: s === 'r' ? 'matt' : 'glanz' }); if (s === 'k') for (let i = 0; i < 46; i++) { const a = i * 2.4, u = 1 - i / 23, r = Math.sqrt(1 - u * u); if (Math.sin(a) * r > .72 && Math.abs(u) < .6) continue; B.kugel(Math.cos(a) * r * 9.9, u * 9.9, Math.sin(a) * r * 9.9, 1.5, ['#5A3A18', '#F7EFD8', '#C98A1E'][i % 3], { n: 7, m: 5, sx: 1.4 }); } if (s === 'h') [[-6, 6, 5, 2.4], [5, 7.6, 3, 1.8], [7.4, -4, 5, 2], [-7, -5, 5, 2.2], [1, 8.6, 5, 1.5]].forEach(([a, b, d, r]) => B.kugel(a, b, d, r, '#FFFFFF', { n: 10, m: 8, art: 'glanz' })); g.add(B.fertig()); }
+  else { B.kugel(0, 0, 0, 10, s === 'r' ? (v) => v.y > 6.4 ? '#F3E3C8' : '#8A5429' : s === 's' ? '#D9B57A' : s === 'k' ? '#E9C683' : s === 'h' ? '#FFF6E2' : '#FAE7BE', { n: 30, m: 22, art: s === 'r' ? 'matt' : 'glanz' }); if (s === 'k') for (let i = 0; i < 46; i++) { const a = i * 2.4, u = 1 - i / 23, r = Math.sqrt(1 - u * u); if (Math.sin(a) * r > .72 && Math.abs(u) < .6) continue; B.kugel(Math.cos(a) * r * 9.9, u * 9.9, Math.sin(a) * r * 9.9, 1.5, ['#5A3A18', '#F7EFD8', '#C98A1E'][i % 3], { n: 7, m: 5, sx: 1.4 }); } if (s === 's') [[-6, 6, 5, 2], [5, 7.4, 4, 2.4], [8, -2, 5, 1.8], [-7.6, -4, 4.4, 2], [0, 9, 3, 1.4], [3, -8, 5, 1.8]].forEach(([a, b, d, r]) => B.kugel(a, b, d, r, '#8A6232', { n: 10, m: 8 })); if (s === 'h') [[-6, 6, 5, 2.4], [5, 7.6, 3, 1.8], [7.4, -4, 5, 2], [-7, -5, 5, 2.2], [1, 8.6, 5, 1.5]].forEach(([a, b, d, r]) => B.kugel(a, b, d, r, '#FFFFFF', { n: 10, m: 8, art: 'glanz' })); g.add(B.fertig()); }
   const dunkel = s === 'r', t = d3_abmalen(18, 14, () => schl_gesicht(-.4, -1, 1, 1, 0, dunkel), 8), m = new THREE.Mesh(new THREE.PlaneGeometry(18 * fk, 14 * fk), d3_bildMat(t, { durch: true, hell: true })); m.position.set(fx, -1 * fk + (s === 'l' ? 1 : 0), fz); m.renderOrder = 2; g.add(m); return g;
 }
 function s3_form(art, gold){ const w = art === 'korb' ? 64 : gold ? 54 : 60, h = art === 'korb' ? 28 : gold ? 22 : 26, B = new Bau();
@@ -8280,7 +8303,7 @@ DREI.schleuder = {
     const maus = (px, py, sorte, topf, rz, ry, V, gr = 1) => { const chef = sorte === 'chef', o = setz('s3m_' + (chef ? 'c' : topf ? 't' : 'm'), () => m3_maus(chef ? 21 : 10.6, chef ? { koch: true, fell: '#8F827B' } : { topf, fell: '#B3A397' }), px, py + (chef ? 1 : .5), 0, rz, V); o.rotation.y = ry; o.scale.setScalar(gr); return o; };
     for (const b of welt.koerper) if (b.art === 'maus') { const px = L(b, 'x'), py = L(b, 'y'), at = Math.sin(t * (b.angst ? 22 : 3) + b.x) * (b.angst ? .05 : .025), lacht = s.zustand === 'aus', o = maus(px, py, b.sorte, b.sorte === 'topf' && !b.ohneTopf, 0, -.55 + Math.sin(t * .9 + b.x) * .2, v); o.scale.set(1 - at * .5 + (b.au || 0) * .2, 1 + at - (b.au || 0) * .25, 1); if (lacht) o.position.y += Math.abs(Math.sin(t * 9 + b.x)) * 6; if (b.angst) o.rotation.z = Math.sin(t * 26) * .06; }
     for (const m of s.flucht || []) maus(m.x, m.y + (m.boden ? -Math.abs(Math.sin(m.t * 16)) * 5 : 0), m.sorte, false, m.rot || 0, m.boden ? 1.3 : -.4, v2, 1).position.z = 26;
-    for (const f of s.flieger || []) { const o = f.typ === 'topf' ? setz('s3topf', () => new Bau().zyl(0, -5, 0, 8.4, 7.6, 10, '#B4C4CE', { art: 'metall', n: 22 }).ring(0, 5, 0, 8.6, 1, '#E6EEF2', { rx: Math.PI / 2, art: 'metall' }).fertig(), f.x, f.y, 20, f.rot, v2) : setz('s3fb', () => { const m = m3_brotNormal('broetchen'); m.scale.setScalar(.5); const g = new THREE.Group(); g.add(m); return g; }, f.x, f.y, 20, f.rot, v2); o.rotation.x = f.rot * .7; o.scale.setScalar(klemm((2.2 - f.t) / .5, .01, 1)); }
+    for (const f of s.flieger || []) { if (f.typ === 'span') { const o = setz(`s3sp_${f.mat}_${f.f}`, () => { const B = new Bau(); if (f.mat === 'glas') B.platte([[-4, -4], [4, -2], [-1, 4]], 1.6, f.f, { art: 'glanz' }); else B.kasten(0, 0, 0, f.mat === 'ziegel' ? 9 : 14, f.mat === 'ziegel' ? 6 : 3.6, f.mat === 'ziegel' ? 7 : 4, f.f, { mitte: true, r: .8 }); return B.fertig(); }, f.x, f.y, ((f.f.charCodeAt(2) + Math.round(f.w)) % 5) * 7 - 10, f.rot, v2); o.rotation.x = f.rot * .6; o.scale.setScalar(klemm((2.2 - f.t) / .5, .01, 1)); continue; } const o = f.typ === 'topf' ? setz('s3topf', () => new Bau().zyl(0, -5, 0, 8.4, 7.6, 10, '#B4C4CE', { art: 'metall', n: 22 }).ring(0, 5, 0, 8.6, 1, '#E6EEF2', { rx: Math.PI / 2, art: 'metall' }).fertig(), f.x, f.y, 20, f.rot, v2) : setz('s3fb', () => { const m = m3_brotNormal('broetchen'); m.scale.setScalar(.5); const g = new THREE.Group(); g.add(m); return g; }, f.x, f.y, 20, f.rot, v2); o.rotation.x = f.rot * .7; o.scale.setScalar(klemm((2.2 - f.t) / .5, .01, 1)); }
     // Teige
     const teig = (sorte, px, py, r, o = {}) => { const m = setz('s3t_' + (o.schwer && !'lb'.includes(sorte) ? 'r' : sorte), () => s3_teig(o.schwer && !'lb'.includes(sorte) ? 'r' : sorte), px, py, o.z || 0, o.rot || 0, v2), q = r / (sorte === 'b' ? 9 : 10); m.scale.set(q * (o.sx || 1), q * (o.sy || 1), q); return m; }; let turbo = null;
     for (const b of welt.baelle()) { const vv = Math.hypot(b.vx, b.vy), st = b.getroffen ? 0 : Math.min(.24, vv / 2800); let sx = 1 + st, sy = 1 - st * .8, rot = b.getroffen ? b.a : Math.atan2(b.vy, b.vx); if (!b.getroffen && Math.abs(rot) > Math.PI / 2 && b.sorte !== 'b') rot += Math.PI; if (b.kurve > 0) rot = t * -16; if (b.quetsch > 0 && b.qN) { const q = b.quetsch * .3; sx = 1 - q; sy = 1 + q * .7; } teig(b.sorte, L(b, 'x'), L(b, 'y'), b.r, { rot, sx, sy, schwer: b.schwer }); if (b.turbo > 0) turbo = b; }

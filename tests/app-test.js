@@ -1317,6 +1317,23 @@ async function offlineTests() {
     ok('Backstuben-Chaos: eigene Bäckerei wächst, Bus, große Bestellung, Sonderwunsch, Teigi krank, Meister', Object.values(r).every(Boolean), JSON.stringify(r)); ok('Version 308: keine Fehler', !f.length, f[0]);
     const A = kompiliere(['src/hilfen/abschalten.ts']).hilfen_abschalten, pr = {}; ok('Erfahrung je Spiel wächst nur', A.erfMerken(pr, 'chaos', 50) && !A.erfMerken(pr, 'chaos', 40) && !A.erfMerken(pr, 'quatsch', 9) && pr._abErf.chaos === 50); await c.close();
   }]);
+  // Version 310: Teig-Schleuder mit Sauerteig, Bruchstücken, Kettenreaktion, Kapitelkarte und Meister
+  teile.push(['Version 310: Teig-Schleuder', async () => {
+    const c = await browser.newContext({ viewport: { width: 390, height: 700 } }); const p = await c.newPage(); const f = []; p.on('pageerror', (e) => f.push(String(e)));
+    await p.goto(APP + 'abschalten/index.html#schleuder'); await p.locator('.modus button').first().waitFor();
+    const r = await p.evaluate(() => {
+      const aus = {}, start = (m) => { modusSetzen(m); starten(); laeuft = false; return spiel; }, lauf = (s, n, bis) => { for (let i = 0; i < n && !(bis && bis()); i++) s.tick(1 / 60); };
+      let s = start('normal'); const level = (n) => { s.level = n - 1; s.neuesLevel(); s.powerZeit = s.goldZeit = Infinity; s.power = null; s.einflug = 1; s.laden = 1; };
+      const schuss = (dx, dy) => { s.einflug = 1; s.laden = 1; s.runter({ x: SCHL_A.x, y: SCHL_A.y }); s.zieh({ x: SCHL_A.x + dx, y: SCHL_A.y + dy }); s.hoch({ x: SCHL_A.x + dx, y: SCHL_A.y + dy }); };
+      level(26); aus.neu = s.schlange.includes('s'); s.schlange[0] = 's'; schuss(-66, 20); lauf(s, 240, () => s.ball && s.ball.klebt); aus.klebt = !!(s.ball && s.ball.klebt);
+      const k = s.welt.klon(); aus.klon = k.baelle()[0].klebt.o !== s.ball.klebt.o && k.koerper.includes(k.baelle()[0].klebt.o); lauf(s, 300, () => !s.ball || s.ball.auf); aus.gehtAuf = !s.ball || !!s.ball.auf; aus.stuecke = s.flieger.some((q) => q.typ === 'span');
+      level(26); s.schussBruch = 4; const p0 = s.punkteN; s.ketteZaehlen({}); aus.kette = s.punkteN === p0 + 5;
+      const kug = schl_kreis(0, 0, 10, 1, { art: 'ball', e: .32 }), ka = (mat) => schl_kasten(0, 0, 9, 9, { mat }); aus.blech = schl_prall(kug, ka('blech')) > .5 && schl_prall(kug, ka('holz')) < .4;
+      s.auswahlOeffnen(); s.auswahlSeite = 0; const kach = s.auswahlKacheln()[1]; s.malen(1); s.runter({ x: kach.x + 20, y: kach.y + 20 }); aus.geht = !!s.gehe; lauf(s, 120, () => !s.gehe); aus.karte = s.level === 2 && s.zustand === 'spiel';
+      s = start('meister'); aus.meister = s.versuche === 1 && s.kugelGrenze() === 0; return aus;
+    });
+    ok('Teig-Schleuder: Sauerteig klebt und geht auf, Bruchstücke, Kettenreaktion, Blech, Karte, Meister', Object.values(r).every(Boolean), JSON.stringify(r)); ok('Version 310: keine Fehler', !f.length, f[0]); await c.close();
+  }]);
   // Version 309: Teigi-Lauf mit neuen Welten, Wetter, Krümeldieb, Goldweg und Meister
   teile.push(['Version 309: Teigi-Lauf Welten', async () => {
     const c = await browser.newContext({ viewport: { width: 390, height: 700 } }); const p = await c.newPage(); const f = []; p.on('pageerror', (e) => f.push(String(e)));
