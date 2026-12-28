@@ -1215,7 +1215,7 @@ async function offlineTests() {
     let ue = '';
     for (let w = 0; w < 60 && !/Brot-Stapler/.test(ue); w++) { ue = await rahmen.locator('.ueber').innerText().catch(() => ''); if (!/Brot-Stapler/.test(ue)) await sleep(100); }
     ok('Zurückschlagen öffnet den Brot-Stapler, Karte ist weg', /Brot-Stapler/.test(ue) && (await d.page.locator('.lt-geschlagen').count()) === 0);
-    ok('Bestenliste mit Umschalter „Diese Woche / Für immer“', (await d.page.locator('.lt-abschalten-umschalter button').count()) === 2);
+    ok('Bestenliste mit Umschalter „Diese Woche / Für immer“', (await d.page.locator('.lt-abschalten-liste .lt-abschalten-umschalter button').count()) === 2);
     await click(d.page.locator('.lt-sammlung summary'));
     const samm = await d.page.locator('.lt-sammlung').innerText().catch(() => '');
     ok('Meine Sammlung: Goldkorn gefunden, 6 Spiele', /1 von 6 Goldstücken/.test(samm) && /Goldkorn gefunden: Stirnband/.test(samm) && (await d.page.locator('.lt-sammlung-feld').count()) === 6, samm.slice(0, 160));
