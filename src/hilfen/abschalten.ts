@@ -124,6 +124,16 @@ export function erfMerken(pr: any, key: string, wert: number): boolean {
   const w = Math.floor(Number(wert) || 0); if (!abschaltenSpiel(key) || w <= (Number(pr._abErf?.[key]) || 0) || w > 1e7) return false;
   pr._abErf = { ...(pr._abErf || {}), [key]: w }; return true;
 }
+/** Version 312: Turm des Tages im Brot-Stapler, _abTurm { t: '2026-12-28', p: 640 } im eigenen Fortschritt */
+export function turmMerken(pr: any, tag: string, punkte: number, d = new Date()): boolean {
+  const p = Math.floor(Number(punkte) || 0); if (tag !== heuteKey(d) || p <= 0 || p > 1_000_000 || (pr._abTurm?.t === tag && Number(pr._abTurm.p) >= p)) return false;
+  pr._abTurm = { t: tag, p }; return true;
+}
+export function turmListe(progress: Record<string, any> | undefined, ich: string, d = new Date()): { name: string; punkte: number; ich: boolean }[] {
+  const t = heuteKey(d);
+  return Object.entries(progress || {}).filter(([k, pr]) => k !== 'admin' && pr?._abTurm?.t === t && Number(pr._abTurm.p) > 0)
+    .map(([k, pr]) => ({ name: String(pr?._displayName || k), punkte: Math.floor(Number(pr._abTurm.p)), ich: k === ich })).sort((a, b) => b.punkte - a.punkte).slice(0, 6);
+}
 export const zieleAnzahl = (pr: any, key?: string) => Object.entries(zieleDa(pr)).reduce((n, [k, z]) => n + (!key || k === key ? Object.keys(z).length : 0), 0);
 export const heuteKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 

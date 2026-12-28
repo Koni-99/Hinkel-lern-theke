@@ -66,31 +66,40 @@ const STAP_HINWEIS = {
   schweb: ['Hier oben schwebt das Brot', 'fast schwerelos.'],
   wind: ['Wind! Achte auf den Schatten:', 'Genau dort landet das Brot.'],
   wackel: ['Der Turm wackelt.', 'Perfekt setzen beruhigt ihn.'],
+  schief: ['Schief! Das oberste Brot liegt schräg:', 'Das nächste rutscht zur Seite.'],
+  rett: ['Rettungs-Baguette! Triff ungefähr die', 'Mitte, dann ist der Turm wieder breit.'],
   serie: ['Goldene Serie! Jedes perfekte Brot', 'bringt jetzt noch mehr Punkte.'],
 };
 
 SPIELE.stapler = {
   key: 'stapler', name: 'Brot-Stapler', kurz: 'Stapeln',
   anleitung: 'Tippe, damit das Brot fällt. Was übersteht, bricht ab. Genau mittig ist „Perfekt“ und macht den Turm wieder breiter. Von der Backstube bis zu den Sternen!',
+  startKnopf: ['Turm des Tages', () => stap_tagZeigen()],
+  meisterText: 'Schmaler Turm, schnelle Brote, ohne Karten und Netze. Eigener Meister-Rekord.',
+  dauerText(){ return 'Ohne Verlieren: Daneben ist nicht schlimm. Mit „Fertig“ hörst du auf. Zählt nicht für den Rekord.'; },
+  /** Turm des Tages: der Zufall ist für alle gleich */
+  mitTag(k, fn){ if (!this.tages) return fn(); const r = Math.random; Math.random = schl_gen(stap_tagSamen() + k * 7919); try { return fn(); } finally { Math.random = r; } },
   start(){
     this.stapel = [{ art: 'brett', typ: 'stuten', l: 112, r: 248, fx: 180, fw: 136, h: 0, y: STAP_BRETT, glanz: 0 }];
     this.oben = this.obenW = STAP_BRETT; this.kamera = 0; this.zeit = 0;
     this.perfekt = 0; this.bonus = 0; this.anzahl = 0; this.stuecke = []; this.tot = -1; this.fertig = false; this.frageIn = -1;
     this.rekordH = stap_rekordHoehe(); this.rekordGezeigt = false;
     this.gem = typeof rundeGemuetlich !== 'undefined' ? rundeGemuetlich : (typeof GEMUETLICH !== 'undefined' && GEMUETLICH);
+    this.meister = !this.gem && !!MEISTER; this.tages = !!this.tagWunsch && !this.gem && !this.meister; this.schief = null; this.schiefIn = 24; this.rettAb = 8;
+    if (this.meister) Object.assign(this.stapel[0], { l: 126, r: 234 });
     this.zielZeile = null; this.zielSchaetzen();
     // Geister-Lauf: Zeitpunkte (Zehntelsekunden), zu denen im besten Versuch ein Brot lag
     this.landeZeiten = [];
-    const gd = !this.gem && typeof geistLesen === 'function' ? geistLesen('stapler') : null;
+    const gd = !this.gem && !this.tages && !this.meister && typeof geistLesen === 'function' ? geistLesen('stapler') : null;
     this.geist = gd && Array.isArray(gd.t) && gd.t.length > 1 ? { t: gd.t, e: gd.e || gd.t[gd.t.length - 1] + 20, aus: false } : null;
     this.goldZeit = zufall(15, 40);
     this.folge = []; this.naechste = null; this.verb = {}; this.netzRest = 0; this.langsamN = 0; this.kartenIn = 0;
     // Version 298
     this.unruh = 0; this.swPh = 0; this.stoss = 0; this.stossT = 9; this.druckT = 9; this.lupe = 0; this.wellen = []; this.plan = [];
-    this.wind = null; this.windIn = ganz(13, 16); this.bew = 'schiene'; this.bewRest = 0; this.bewSchon = { schiene: 1 };
+    this.wind = null; this.windIn = this.meister ? 6 : this.mitTag(1, () => ganz(13, 16)); this.bew = 'schiene'; this.bewRest = 0; this.bewSchon = { schiene: 1 };
     this.wahl = null; this.wahlIn = 0; this.eilN = 0; this.dreiN = 0; this.kuerN = 0; this.auftrag = null; this.auftragIn = 2; this.auftragN = 0; this.auftragAlt = '';
     this.fest = null; this.hinweis = null; this.fahrt = null; this.vorbei = []; this.vorbeiIn = 2; this.katze = 60; this.katzeV = 0; this.jubel = 0;
-    this.neuesBrot(STAP_MAX);
+    this.neuesBrot(this.meister ? 108 : STAP_MAX);
   },
   /** Faire Reihenfolge: erst nur Laib und Stuten, nie zwei schwierige direkt hintereinander am Anfang */
   sorteWaehlen(i){
@@ -110,28 +119,34 @@ SPIELE.stapler = {
     if (!this.bewSchon[this.bew]) { this.bewSchon[this.bew] = 1; this.zeigeHinweis(this.bew); }
     return this.bew;
   },
-  neuesBrot(w){
+  neuesBrot(w){ this.mitTag(10 + this.anzahl, () => this.neuesBrotBauen(w)); },
+  neuesBrotBauen(w){
     const n = this.anzahl;
-    const typ = this.dreiN ? 'laib' : this.naechste || this.sorteWaehlen(n);
+    const rett = w < 46 && n >= this.rettAb && !this.gem && !this.meister && !this.dreiN && !this.kuerN; if (rett) { this.rettAb = n + 15; this.zeigeHinweis('rett'); }
+    const typ = rett ? 'baguette' : this.dreiN ? 'laib' : this.naechste || this.sorteWaehlen(n);
     this.folge.push(typ); this.naechste = this.sorteWaehlen(n + 1); this.vorschauT = 0;
     if (this.auftrag && this.auftrag.id === 'sorte' && !this.auftrag.kam) { this.naechste = this.auftrag.typ; this.auftrag.kam = true; }
     const T = STAP_TYP[typ], art = typ === 'laib' ? (Math.random() < .5 ? 'laib' : 'krusti') : typ;
-    const bw = typ === 'baguette' ? Math.min(STAP_MAX + 24, w * T.breite + 6) : w;
+    const bw = rett ? 104 : typ === 'baguette' ? Math.min(STAP_MAX + 24, w * T.breite + 6) : w;
     // Wind: ab etwa 14 Broten, immer ein paar Brote lang
     if (this.wind && --this.wind.rest <= 0) { this.wind = null; this.windIn = n + ganz(4, 7); }
     else if (!this.wind && !this.gem && n >= this.windIn) { this.wind = { st: (Math.random() < .5 ? -1 : 1) * zufall(.7, 1.3), rest: ganz(3, 5), t: 0 }; this.zeigeHinweis('wind'); }
-    const bew = this.dreiN ? 'schiene' : this.bewegungWaehlen(n);
+    // Schiefer Untergrund: weiter oben liegt das oberste Brot ab und zu schräg
+    if (this.schief && --this.schief.rest <= 0) { this.schief = null; this.schiefIn = n + ganz(5, 9); }
+    else if (!this.schief && !this.gem && !this.wind && n >= this.schiefIn) { this.schief = { st: Math.random() < .5 ? -1 : 1, rest: ganz(2, 3), t: 0 }; this.zeigeHinweis('schief'); }
+    const bew = rett || this.dreiN ? 'schiene' : this.bewegungWaehlen(n);
     const links = n % 2 === 0;
-    let omega = (this.gem ? 1.3 : (Math.min(4.35, 1.85 + n * .1) + Math.max(0, n - 34) * .02)) * (this.gem ? 1 : T.schwung) * (1 - .12 * ((this.verb && this.verb.ruhig) || 0)) * (this.langsamN > 0 ? .6 : 1) * ({ kran: 1.5, fall: 1.1, schweb: .95 }[bew] || 1);
+    let omega = (this.meister ? 1.35 : 1) * (this.gem ? 1.3 : (Math.min(4.35, 1.85 + n * .1) + Math.max(0, n - 34) * .02)) * (this.gem ? 1 : T.schwung) * (1 - .12 * ((this.verb && this.verb.ruhig) || 0)) * (this.langsamN > 0 ? .6 : 1) * ({ kran: 1.5, fall: 1.1, schweb: .95 }[bew] || 1);
     if (this.langsamN > 0) this.langsamN--;
     this.akt = { typ, art, w: bw, h: T.h, bew, ph: links ? -Math.PI / 2 : Math.PI / 2, omega, zustand: 'haengt', sperre: .32, ein: 0, y: 0, vy: 0, dy: 0, mohn: art === 'krusti' && Math.random() < .3 };
     const a = this.akt;
+    if (rett) { a.rett = true; a.omega *= .85; }
     if (this.dreiN) { this.dreiN = 0; Object.assign(a, { teile: 3, h: 66, omega: omega * 1.2 }); }
     if (this.kuerN) { this.kuerN = 0; a.kuer = true; }
     if (this.eilN > 0) { this.eilN--; a.eil = true; a.omega *= 1.3; }
     a.x = this.pendelX(a);
     // besonderes Brot (Powerup), nicht am Anfang
-    if (n >= 5 && !a.teile && !a.kuer && Math.random() < .1 * (1 + .6 * ((this.verb && this.verb.glueck) || 0))) { const arten = Object.keys(STAP_POWER); a.pw = arten[ganz(0, arten.length - 1)]; }
+    if (n >= 5 && !a.teile && !a.kuer && !a.rett && !this.meister && Math.random() < .1 * (1 + .6 * ((this.verb && this.verb.glueck) || 0))) { const arten = Object.keys(STAP_POWER); a.pw = arten[ganz(0, arten.length - 1)]; }
   },
   pendelX(a){
     const amp = Math.max(40, W / 2 - a.w / 2 - 14), s = Math.sin(a.ph);
@@ -169,11 +184,15 @@ SPIELE.stapler = {
     return amp * Math.sin(this.swPh + vor * 1.7) + this.stoss * Math.exp(-st * 5) * Math.sin(st * 16);
   },
   windPx(){ return this.wind ? this.wind.st * 17 * (1 - .4 * (this.verb.fest || 0)) : 0; },
+  /** Wind und schiefer Untergrund zusammen: so weit neben dem Seil landet das Brot */
+  schiefPx(){ return this.schief ? this.schief.st * 13 * (1 - .3 * (this.verb.fest || 0)) : 0; },
+  versatz(){ return this.windPx() + this.schiefPx(); },
   /** Abstand der Landestelle zur Turmmitte, wenn in „vor“ Sekunden getippt wird */
-  zielAbstand(vor = 0){ const a = this.akt, t = this.top(), b = { ...a, ph: a.ph + a.omega * vor }; return this.pendelX(b) + this.windPx() - (t.l + t.r) / 2 - this.schwank(vor + .2); },
+  zielAbstand(vor = 0){ const a = this.akt, t = this.top(), b = { ...a, ph: a.ph + a.omega * vor }; return this.pendelX(b) + this.versatz() - (t.l + t.r) / 2 - this.schwank(vor + .2); },
 
   runter(p){
     if (this.wahl) { this.wahlTippen(p); return; }
+    if (this.gem && this.anzahl >= 1 && this.tot < 0 && p.x > 268 && p.y > 446 && p.y < 492) { this.tot = 0; this.wind = null; this.hinweis = null; brumm(20); return; }
     if (this.tot >= 0) { if (this.fahrt && this.tot > 1.2) this.fahrt.t = Math.max(this.fahrt.t, this.fahrt.t < this.fahrt.d ? this.fahrt.d : 99); return; }
     const a = this.akt;
     if (!a || a.zustand !== 'haengt' || a.sperre > 0) return; // gerade erst erschienen: Doppeltippen zählt nicht
@@ -183,7 +202,8 @@ SPIELE.stapler = {
   taste(k){ if (this.wahl) { if (k === 'ArrowLeft') this.wahlTippen({ x: 90, y: 250 }); if (k === 'ArrowRight') this.wahlTippen({ x: 270, y: 250 }); return; } if (k === ' ' || k === 'ArrowDown' || k === 'Enter') this.runter({ x: W / 2, y: H / 2 }); },
 
   // ── Sicher oder riskant ──
-  wahlOeffnen(){ const z = (l) => l[ganz(0, l.length - 1)]; this.wahl = { l: [z(STAP_WAHL.sicher), z(STAP_WAHL.riskant)], t: 0, gew: -1, gt: 0 }; brumm(20); },
+  wahlOeffnen(){ this.mitTag(5000 + this.anzahl, () => this.wahlBauen()); },
+  wahlBauen(){ const z = (l) => l[ganz(0, l.length - 1)]; this.wahl = { l: [z(STAP_WAHL.sicher), z(STAP_WAHL.riskant)], t: 0, gew: -1, gt: 0 }; brumm(20); },
   wahlTippen(p){
     const w = this.wahl; if (!w || w.gew >= 0 || w.t < .45 || !p || p.y < 130 || p.y > 350) return;
     w.gew = p.x < W / 2 ? 0 : 1; brumm(25); teilchen(w.gew ? 268 : 92, 200, { n: 22, form: 'stern', tempo: 190, farben: w.gew ? ['#FF9A4A', '#FFE08A'] : ['#8FD08A', '#FFF1B8'] });
@@ -207,7 +227,8 @@ SPIELE.stapler = {
   },
 
   // ── Aufträge ──
-  auftragNeu(){
+  auftragNeu(){ this.mitTag(9000 + this.anzahl, () => this.auftragBauen()); },
+  auftragBauen(){
     const n = this.anzahl, m = n < 5 ? ['p1'] : ['p2', 'p3', 'genau', 'sorte', 'p1'].concat(this.gem ? [] : ['flott']).filter((k) => k !== this.auftragAlt), id = m[ganz(0, m.length - 1)], D = STAP_AUFTRAG[id];
     this.auftrag = { id, t: D.t, ziel: D.ziel, rest: D.rest || 0, zeit: D.zeit || 0, lohn: D.lohn, stand: 0, da: 0, fertig: 0 }; this.auftragAlt = id;
     if (id === 'sorte') { const typ = ['stuten', 'brezel', 'baguette', 'kasten'][ganz(0, 3)]; this.auftrag.typ = typ; this.auftrag.t = `${STAP_TYP[typ].name} perfekt`; }
@@ -221,7 +242,7 @@ SPIELE.stapler = {
     if (a.rest) a.rest--;
     if (a.stand >= a.ziel) {
       a.fertig = 1; a.weg = 1.5; this.auftragN++; this.bonus += a.lohn; brumm(35); teilchen(294, 88, { n: 18, form: 'stern', farben: ['#7DBE6E', '#FFC72C', '#FFFFFF'], tempo: 150 }); schwebText(`+${a.lohn}`, 294, 128, F.gruen, 18);
-      if (this.auftragN % 3 === 0) { this.netzRest++; this.spaeter(.7, () => this.zeigeText('3 Aufträge: +1 Auffangnetz', '#3E6FB5')); }
+      if (this.auftragN % 3 === 0 && !this.meister) { this.netzRest++; this.spaeter(.7, () => this.zeigeText('3 Aufträge: +1 Auffangnetz', '#3E6FB5')); }
     } else if (!a.zeit && a.rest <= 0) { a.fertig = -1; a.weg = 1.2; }
   },
 
@@ -235,6 +256,7 @@ SPIELE.stapler = {
       // Daneben: Brot kippt herunter
       const kippt = a.x < tm ? -1 : 1;
       this.bruch(a, al, ar, cy, kippt * 90, kippt * 3.2);
+      if (this.gem) { this.perfekt = 0; this.stoss = kippt * 3; this.stossT = 0; brumm(20); schwebText('Macht nichts', W / 2, sy - 60, F.braun, 20); this.neuesBrot(t.r - t.l); return; }
       this.tot = 0; this.wind = null; this.hinweis = null; this.unruh = Math.min(1, this.unruh + .4); this.stoss = kippt * 6; this.stossT = 0; wackeln(8); blitz(.25, '255,200,180'); brumm(70);
       schwebText('Daneben!', W / 2, sy - 60, F.rot, 24);
       stap_rekordHoeheSetzen(this.anzahl);
@@ -244,19 +266,19 @@ SPIELE.stapler = {
     const dx = a.x - tm, T = STAP_TYP[a.typ] || STAP_TYP.laib, vorher = this.anzahl;
     // Spielraum: Sorte selbst, dazu die Fläche darunter (Stuten eben, Brezel uneben)
     let tol = Math.max(3, T.tol + (t.typ === 'stuten' ? 2 : t.typ === 'brezel' ? -2 : 0)) + 2 * (this.verb.genau || 0) - Math.min(3, Math.max(0, vorher - 25) * .08);
-    if (a.pw === 'guss') tol = Math.max(tol, 20);
+    if (a.pw === 'guss') tol = Math.max(tol, 20); if (this.meister) tol = Math.max(3, tol - 1.5); if (a.rett) tol = 24;
     const perf = Math.abs(dx) < tol; let weg = 0;
     this.druckT = 0; this.stoss = klemm(dx * .25, -4, 4); this.stossT = 0;
     if (perf) {
       // Perfekt: einrasten, nichts bricht ab
       this.perfekt++; if (typeof statMax === 'function') statMax('perfektFolge', this.perfekt);
       const P = this.perfekt, gold = P >= 5;
-      neu.fx = tm; neu.fw = a.w; neu.l = Math.max(tm - a.w / 2, t.l); neu.r = Math.min(tm + a.w / 2, t.r); if (gold) neu.edel = true;
+      neu.fx = tm; neu.fw = a.w; neu.l = a.rett ? tm - a.w / 2 : Math.max(tm - a.w / 2, t.l); neu.r = a.rett ? tm + a.w / 2 : Math.min(tm + a.w / 2, t.r); if (a.rett) this.spaeter(.2, () => this.zeigeText('Gerettet! Wieder breit', F.gruen)); if (gold) neu.edel = true;
       if (neu.r - neu.l < a.w - 1) { // langes Baguette: Enden brechen sauber ab
         this.bruch({ ...a, x: tm }, tm - a.w / 2, neu.l, cy, -60, -3); this.bruch({ ...a, x: tm }, neu.r, tm + a.w / 2, cy, 60, 3); this.kruemel(neu.l + S, sy); this.kruemel(neu.r + S, sy);
       }
       neu.glanz = 1; this.unruh = Math.max(0, this.unruh - .22); this.jubel = 1;
-      const bon = Math.round(Math.min(25, P * 5) * (1 + .5 * (this.verb.bonus || 0))) + (gold ? 3 : 0); this.bonus += bon;
+      const bon = Math.round(Math.min(25, P * 5) * (1 + .5 * (this.verb.bonus || 0))) + (gold ? 3 : 0) + (P >= 12 ? 20 : P >= 8 ? 10 : 0); this.bonus += bon; if (P === 8 || P === 12) this.spaeter(.35, () => schwebText(P === 8 ? 'Brote zählen doppelt' : 'Brote zählen dreifach', W / 2, 168, '#B8860B', 20));
       blitz(gold ? .26 : .16, '255,225,140'); brumm(25); if (P >= 4 && !ohneBewegung) this.lupe = .2;
       for (let i = 0; i < Math.min(3, P); i++) this.wellen.push({ x: tm + S, y: cy, w: neu.r - neu.l, h: a.h, t: -i * .11, f: gold ? '255,214,70' : P >= 3 ? '255,170,80' : '255,246,214' });
       teilchen(tm + S, sy, { n: 16 + Math.min(16, P * 3), form: 'stern', tempo: 170 + Math.min(120, P * 15), groesse: [2.5, 5.5], leben: [.5, .9], schwer: 260 });
@@ -301,13 +323,14 @@ SPIELE.stapler = {
     if (this.rekordH && vorher <= this.rekordH && n > this.rekordH && !this.rekordGezeigt) { this.rekordGezeigt = true; this.spaeter(.4, () => { schwebText('Neue Bestmarke!', W / 2, 150, '#B07A00', 22); teilchen(W / 2, 160, { n: 24, form: 'stern', tempo: 220 }); }); }
     this.auftragBrot(perf, weg, a.typ);
     if (ueber10(10)) this.feiern(Math.floor(n / 10) * 10);
-    if (ueber10(8)) this.frageIn = .55;
-    if (ueber10(5) && !this.gem) this.kartenIn = .5;
+    if (ueber10(8) && !this.tages) this.frageIn = .55;
+    if (ueber10(5) && !this.gem && !this.tages && !this.meister) this.kartenIn = .5;
     if (n >= 12 && ueber10(2) && !this.gem) this.wahlIn = .45;
     this.zielSchaetzen();
+    if (this.gem && this.top().r - this.top().l < 60) this.verbreitern(0, 'Teigi hilft: wieder breiter', 90);
     const o = this.top(); this.neuesBrot(o.r - o.l);
     // Goldlaib: ganz selten, nicht am Anfang
-    if (n >= 4 && this.zeit > this.goldZeit && !this.wahlIn && typeof goldKommt === 'function' && goldKommt()) {
+    if (n >= 4 && !this.tages && this.zeit > this.goldZeit && !this.wahlIn && typeof goldKommt === 'function' && goldKommt()) {
       Object.assign(this.akt, { gold: true, goldT: 5.5, typ: 'laib', art: 'laib', h: STAP_TYP.laib.h, mohn: false, pw: null, bew: 'schiene', teile: 0, stk: null });
       if (this.akt.w > this.top().r - this.top().l) { this.akt.w = this.top().r - this.top().l; this.akt.x = this.pendelX(this.akt); }
       goldErschienen();
@@ -331,7 +354,7 @@ SPIELE.stapler = {
     this.obenW += (this.oben - this.obenW) * Math.min(1, dt * 9);
     this.swPh += dt * 1.7; this.stossT += dt; this.druckT += dt; this.jubel = Math.max(0, this.jubel - dt * 1.3);
     for (const s of this.stapel) { if (s.wackel) s.wackel = Math.max(0, s.wackel - dt * 1.4); if (s.glanz) s.glanz = Math.max(0, s.glanz - dt * 1.1); if (s.auf) s.auf = Math.max(0, s.auf - dt * 2.5); }
-    for (const p of this.stuecke) { p.vy += 1500 * dt; p.px += p.vx * dt; p.py += p.vy * dt; p.rot += p.vr * dt; }
+    for (const p of this.stuecke) { if (p.py > STAP_BRETT + 8 && p.vy > 0 && Math.abs(p.px - 180) < 230 && (p.auf || 0) < 4) { p.auf = (p.auf || 0) + 1; p.vy *= -.38; p.vx *= .6; p.vr *= -.5; p.py = STAP_BRETT + 8; if (p.auf === 1) teilchen(p.px, p.py + this.kamera, { n: 4, form: 'krume', farben: ['#F4D9A6', '#C27F36'], tempo: 70, schwer: 600 }); } /* springt vom Tisch ab */ p.vy += 1500 * dt; p.px += p.vx * dt; p.py += p.vy * dt; p.rot += p.vr * dt; }
     this.stuecke = this.stuecke.filter((p) => p.py + this.kamera < H + 120);
     for (const w of this.wellen) w.t += dt; this.wellen = this.wellen.filter((w) => w.t < .6);
     if (this.plan.length) { const jetzt = []; for (const p of this.plan) { p.t -= dt; if (p.t <= 0) jetzt.push(p); } if (jetzt.length) { this.plan = this.plan.filter((p) => p.t > 0); jetzt.forEach((p) => this.tot < 0 && p.fn()); } }
@@ -349,8 +372,8 @@ SPIELE.stapler = {
       if (n >= 5 && this.tot > .9 && !this.fahrt) this.fahrt = { t: 0, von: this.kamera, d: klemm(.9 + this.kamera / 650, 1.2, 2.8) };
       if (this.fahrt) { const f = this.fahrt; f.t += dt; const q = klemm(f.t / f.d, 0, 1); this.kamera = f.von * (1 - q * q * (3 - 2 * q)); }
       if (!this.fertig && (this.fahrt ? this.fahrt.t > this.fahrt.d + 1.9 : this.tot > 1.1)) {
-        this.fertig = true; const v = stap_vergleich(this.meter()).hier;
-        ende(this.punkte(), n === 0 ? 'Kein Brot gestapelt. Gleich nochmal!' : `${n} ${n === 1 ? 'Brot' : 'Brote'} hoch gestapelt${n >= 5 ? `, ${this.meter()} Meter${v ? ` und höher als ${v[1]}` : ''}` : ''}.`);
+        this.fertig = true; if (this.tages) stap_tagMelden(this.punkte()); const v = stap_vergleich(this.meter()).hier;
+        ende(this.punkte(), n === 0 ? 'Kein Brot gestapelt. Gleich nochmal!' : `${this.tages ? 'Turm des Tages: ' : ''}${n} ${n === 1 ? 'Brot' : 'Brote'} hoch gestapelt${n >= 5 ? `, ${this.meter()} Meter${v ? ` und höher als ${v[1]}` : ''}` : ''}.`);
       }
       this.hud(); return;
     }
@@ -398,7 +421,7 @@ SPIELE.stapler = {
       if (a.bew === 'fall') { a.dy += dt * 14; if (a.dy > 80 && !a.sperre) this.loslassen(); }
     } else if (a.zustand === 'faellt') {
       a.vy += 2600 * dt; a.y += a.vy * dt;
-      const weg = this.oben - a.h / 2 - a.y0; if (a.x0 !== undefined && weg > 1) a.x = a.x0 + this.windPx() * klemm((a.y - a.y0) / weg, 0, 1);
+      const weg = this.oben - a.h / 2 - a.y0; if (a.x0 !== undefined && weg > 1) a.x = a.x0 + this.versatz() * klemm((a.y - a.y0) / weg, 0, 1);
       if (a.y + a.h / 2 >= this.oben) { a.y = this.oben - a.h / 2; this.landen(); }
     }
     this.hud();
@@ -476,7 +499,7 @@ SPIELE.stapler = {
       const mx = (s.l + s.r) / 2, by = s.y + s.h / 2 + 1.5;
       x.save(); x.translate(S * k, sink);
       x.fillStyle = 'rgba(40,16,2,.38)'; x.beginPath(); x.ellipse(mx, by - 1.5, (s.r - s.l) * .47, 3.4, 0, 0, 7); x.fill();
-      x.translate(mx, by); x.rotate((s.wackel ? Math.sin(t * 22) * .05 * s.wackel : 0) + S * k * .0022); x.scale((1 + q * .1) * auf, 1 - q * .2); x.translate(-mx, -by);
+      x.translate(mx, by); x.rotate((i === n && this.schief && this.tot < 0 ? this.schief.st * .075 : 0) + (s.wackel ? Math.sin(t * 22) * .05 * s.wackel : 0) + S * k * .0022); x.scale((1 + q * .1) * auf, 1 - q * .2); x.translate(-mx, -by);
       if (s.fahne) this.fahneMalen(s, t);
       stap_stueck(s, s.y + 1.5, { glanz: s.glanz }); x.restore();
       sink += s.h * q * .2;
@@ -502,7 +525,7 @@ SPIELE.stapler = {
     x.fillStyle = linear(0, rail - 8, 0, rail - 3, [[0, '#FFE28A'], [1, '#D99A1C']]); x.fillRect(0, rail - 8, W, 4); x.fillStyle = linear(0, rail + 3, 0, rail + 8, [[0, '#F2B92E'], [1, '#9A680A']]); x.fillRect(0, rail + 3, W, 4.5);
     if (haengt) {
       // Fallhilfe: gestrichelte Linien zur Landestelle, bei Wind schräg
-      const wx = this.windPx(), lx = a.x + wx, trifft = Math.abs(lx - S - (T.l + T.r) / 2) < 8;
+      const wx = this.versatz(), lx = a.x + wx, trifft = Math.abs(lx - S - (T.l + T.r) / 2) < 8;
       x.strokeStyle = trifft ? 'rgba(255,214,70,.95)' : 'rgba(255,255,255,.6)'; x.setLineDash([3, 6]); x.lineWidth = 1.8; x.beginPath(); for (const s of [-1, 1]) { x.moveTo(a.x + s * (a.w / 2 - 3), hy + a.h / 2 + 2); x.lineTo(lx + s * (a.w / 2 - 3), this.oben); } x.stroke(); x.setLineDash([]);
       x.fillStyle = 'rgba(30,10,0,.32)'; x.beginPath(); x.ellipse(lx, this.oben - 1, a.w * .46, 4.5, 0, 0, 7); x.fill();
       const e = ease.feder(Math.min(1, a.ein)), rot = a.bew === 'pendel' ? -Math.sin(a.ph) * .2 : a.bew === 'schweb' ? Math.sin(a.ph * 2 + 1) * .1 : -Math.cos(a.ph) * .05 * Math.min(1, a.omega / 3);
@@ -517,8 +540,8 @@ SPIELE.stapler = {
       x.save(); x.translate(a.x, hy); x.scale(e, e); x.rotate(rot); x.translate(-a.x, -hy); x.globalAlpha = Math.min(1, a.ein * 2); this.hangBrot(a, hy);
       if (a.bew !== 'fall') for (const sg of [-1, 1]) { x.fillStyle = linear(0, hy - a.h * .45, 0, hy - a.h * .2, [[0, '#FFE7A0'], [1, '#A87404']]); rr(a.x + sg * a.w * .3 - 4.5, hy - a.h / 2 - 3, 9, 9, 2.5); x.fill(); x.strokeStyle = 'rgba(70,40,0,.6)'; x.lineWidth = 1; x.stroke(); }
       x.globalAlpha = 1; x.restore();
-      const schild = a.pw ? STAP_POWER[a.pw].k : a.kuer ? 'Meisterstück: genau mittig!' : a.eil ? 'Eilig: +20' : '';
-      if (schild) { const py = hy + a.h / 2 + 17; x.font = '800 11px "Plus Jakarta Sans", system-ui, sans-serif'; const bw = x.measureText(schild).width + 36, px = klemm(a.x, bw / 2 + 6, W - bw / 2 - 6); rr(px - bw / 2, py - 12, bw, 24, 12); x.fillStyle = 'rgba(43,23,10,.88)'; x.fill(); x.strokeStyle = a.pw ? '#FFC72C' : '#FF9A5A'; x.lineWidth = 1.5; x.stroke(); x.save(); x.translate(px - bw / 2 + 14, py); x.scale(.42, .42); (a.pw ? STAP_POWER[a.pw].sym : a.kuer ? SYM.stern : SYM.blitz)(); x.restore(); text(schild, px + 9, py + .5, { gr: 11, farbe: '#FFE08A', schat: false }); }
+      const schild = a.pw ? STAP_POWER[a.pw].k : a.rett ? 'Rettungs-Baguette' : a.kuer ? 'Meisterstück: genau mittig!' : a.eil ? 'Eilig: +20' : '';
+      if (schild) { const py = hy + a.h / 2 + 17; x.font = '800 11px "Plus Jakarta Sans", system-ui, sans-serif'; const bw = x.measureText(schild).width + 36, px = klemm(a.x, bw / 2 + 6, W - bw / 2 - 6); rr(px - bw / 2, py - 12, bw, 24, 12); x.fillStyle = 'rgba(43,23,10,.88)'; x.fill(); x.strokeStyle = a.pw ? '#FFC72C' : '#FF9A5A'; x.lineWidth = 1.5; x.stroke(); x.save(); x.translate(px - bw / 2 + 14, py); x.scale(.42, .42); (a.pw ? STAP_POWER[a.pw].sym : a.kuer || a.rett ? SYM.stern : SYM.blitz)(); x.restore(); text(schild, px + 9, py + .5, { gr: 11, farbe: '#FFE08A', schat: false }); }
       if (a.gold) { const py = hy + a.h / 2 + 18; x.strokeStyle = 'rgba(43,23,10,.55)'; x.lineWidth = 5; x.beginPath(); x.arc(a.x, py, 10, 0, 7); x.stroke(); x.strokeStyle = '#FFC72C'; x.lineWidth = 3.4; x.beginPath(); x.arc(a.x, py, 10, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * klemm(a.goldT / 5.5, 0, 1)); x.stroke(); }
     } else {
       // Seile schnellen hoch, Brot fällt mit Luftstreifen
@@ -567,6 +590,8 @@ SPIELE.stapler = {
     // Hinweis am Anfang
     if (an && this.anzahl === 0) { x.globalAlpha = .85 + Math.sin(t * 5) * .15; rr(100, 436, 160, 32, 16); x.fillStyle = 'rgba(43,23,10,.88)'; x.fill(); text('Tippen = fallen lassen', 180, 452, { gr: 13, farbe: '#FFE7A0', schat: false }); x.globalAlpha = 1; }
     if (an) this.leiste();
+    if (an && this.gem && this.anzahl >= 1) { rr(278, 452, 74, 32, 16); x.fillStyle = 'rgba(255,251,242,.95)'; x.fill(); x.strokeStyle = '#C79A5A'; x.lineWidth = 1.5; x.stroke(); text('Fertig', 315, 468.5, { gr: 13, farbe: F.braun, schat: false }); }
+    if (an && this.tages) { rr(246, 454, 106, 22, 11); x.fillStyle = 'rgba(199,80,42,.92)'; x.fill(); text('Turm des Tages', 299, 465.5, { gr: 10.5, farbe: '#FFFFFF', schat: false }); }
     if (this.wahl) this.wahlMalen(t);
     if (this.fahrt && (!this.fertig || ueber.hidden)) { const f = this.fahrt, v = this.meter(); stap_bautafel(v * klemm(f.t / f.d, 0, 1), v, this.anzahl, f.t); }
   },

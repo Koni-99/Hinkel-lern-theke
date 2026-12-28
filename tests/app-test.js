@@ -1317,6 +1317,23 @@ async function offlineTests() {
     ok('Backstuben-Chaos: eigene Bäckerei wächst, Bus, große Bestellung, Sonderwunsch, Teigi krank, Meister', Object.values(r).every(Boolean), JSON.stringify(r)); ok('Version 308: keine Fehler', !f.length, f[0]);
     const A = kompiliere(['src/hilfen/abschalten.ts']).hilfen_abschalten, pr = {}; ok('Erfahrung je Spiel wächst nur', A.erfMerken(pr, 'chaos', 50) && !A.erfMerken(pr, 'chaos', 40) && !A.erfMerken(pr, 'quatsch', 9) && pr._abErf.chaos === 50); await c.close();
   }]);
+  // Version 312: Brot-Stapler mit Turm des Tages, schiefem Untergrund, Rettungs-Baguette, Feierabend ohne Verlieren und Meister
+  teile.push(['Version 312: Brot-Stapler', async () => {
+    const c = await browser.newContext({ viewport: { width: 390, height: 700 } }); const p = await c.newPage(); const f = []; p.on('pageerror', (e) => f.push(String(e)));
+    await p.goto(APP + 'abschalten/index.html#stapler'); await p.locator('.ueber .extra').click(); await p.locator('.turmtag').waitFor(); await p.locator('.turmtag .los').click();
+    const r = await p.evaluate(() => {
+      laeuft = false; const s = spiel, aus = {}, mitte = () => (s.top().l + s.top().r) / 2 + s.schwank(), lege = (dx = 0) => { s.akt.x = mitte() + dx; s.landen(); };
+      const folge = () => { const l = []; for (let i = 0; i < 30; i++) { l.push([s.akt.typ, s.akt.bew, s.akt.pw || '', s.wind ? s.wind.st.toFixed(3) : ''].join(':')); lege(); s.wahlIn = 0; s.wahl = null; } return l.join(); };
+      aus.tages = s.tages; const a = folge(); s.start(); const b = folge(); aus.gleich = a === b; aus.ruhig = s.kartenIn === 0 && s.frageIn < 0; stap_tagMelden(320); aus.liste = stap_tagesliste()[0].punkte === 320;
+      zeigeStart(); modusSetzen('normal'); starten(); laeuft = false; aus.normal = !s.tages;
+      s.schief = { st: 1, rest: 9 }; aus.schief = s.versatz() > 8; s.schief = null; s.wind = null;
+      s.start(); s.anzahl = 20; Object.assign(s.top(), { l: 160, r: 190 }); s.neuesBrot(30); aus.rett = s.akt.rett === true; lege(12); aus.breit = s.top().r - s.top().l > 100;
+      modusSetzen('feierabend'); starten(); laeuft = false; lege(); lege(-300); aus.zen = s.tot < 0 && s.anzahl === 1; s.runter({ x: 315, y: 468 }); aus.fertig = s.tot >= 0;
+      modusSetzen('meister'); starten(); laeuft = false; aus.meister = s.akt.w <= 110; return aus;
+    });
+    ok('Brot-Stapler: Turm des Tages für alle gleich, schief, Rettung, Feierabend, Meister', Object.values(r).every(Boolean), JSON.stringify(r)); ok('Version 312: keine Fehler', !f.length, f[0]);
+    const A = kompiliere(['src/hilfen/abschalten.ts']).hilfen_abschalten, pr = { _displayName: 'Anna' }, h = A.heuteKey(); ok('Turm des Tages: nur heute, nur besser, Liste sortiert', A.turmMerken(pr, h, 300) && !A.turmMerken(pr, h, 200) && !A.turmMerken(pr, '2020-01-01', 900) && A.turmListe({ anna: pr, ben: { _abTurm: { t: h, p: 500 } }, carl: { _abTurm: { t: '2020-01-01', p: 900 } } }, 'anna').map((q) => q.punkte).join() === '500,300'); await c.close();
+  }]);
   // Version 311: Lieferwagen-Tour mit Düsseldorfer Strecken, Garage, Hausnummer, Eiern, Schlagloch, Gabelung und Meister
   teile.push(['Version 311: Lieferwagen-Tour', async () => {
     const c = await browser.newContext({ viewport: { width: 390, height: 700 } }); const p = await c.newPage(); const f = []; p.on('pageerror', (e) => f.push(String(e)));

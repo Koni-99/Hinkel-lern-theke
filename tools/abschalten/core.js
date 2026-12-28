@@ -377,7 +377,7 @@ function medaillenHtml(k, rek){
   return '<div class="medaillen">' + [1, 2, 3].map((i) => `<span class="${rek >= m[i - 1] ? '' : 'weg'}">${medailleSvg(i, 26)}${m[i - 1].toLocaleString('de-DE')}</span>`).join('') + '</div>';
 }
 function zeigeStart(){
-  runde++; laeuft = false; pausiert = false; ueber.hidden = false; ueber.className = 'ueber start';
+  runde++; laeuft = false; pausiert = false; spiel.tagWunsch = false; ueber.hidden = false; ueber.className = 'ueber start';
   const r = rekordLesen(spiel.key);
   const ziel = naechstesZiel(r);
   const da = standLesen();

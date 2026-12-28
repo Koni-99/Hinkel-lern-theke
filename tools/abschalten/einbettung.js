@@ -21,6 +21,7 @@ addEventListener('message', (e) => {
   if (d.medaillen && typeof d.medaillen === 'object') MEDAILLEN = d.medaillen;
   if (d.teigiSvg) setTeigiSvg(d.teigiSvg, d.teigiSkala);
   if (typeof d.wer === 'string') WER = d.wer;
+  if (Array.isArray(d.tagesturm)) TAGESTURM = d.tagesturm;
   zieleHolen(d.zieleDa); erfHolen(d.erf);
   let neu = false;
   Object.entries(d.rekord || {}).forEach(([k, v]) => { if (Number(v) > rekordLesen(k)) { rekordSetzen(k, Number(v)); neu = true; } });

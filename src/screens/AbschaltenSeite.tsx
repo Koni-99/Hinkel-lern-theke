@@ -5,14 +5,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { TH, cardStyle, PageHead } from '../ui/basis';
 import { dc } from '../daten/data';
-import { ABSCHALTEN_SPIELE, abschaltenSpiel, bestenliste, leichteFragen, meineRekorde, kollegenZiele, MEDAILLEN, medaille, MEDAILLE_NAMEN, goldSchon, heuteKey, herausforderungText, wochenliste, meineGeschlagenen, geschlagenText, GOLD_SACHEN, aufgabenSerie, zieleDa, zieleAnzahl, type Geschlagen } from '../hilfen/abschalten';
+import { ABSCHALTEN_SPIELE, abschaltenSpiel, bestenliste, leichteFragen, meineRekorde, kollegenZiele, turmListe, MEDAILLEN, medaille, MEDAILLE_NAMEN, goldSchon, heuteKey, herausforderungText, wochenliste, meineGeschlagenen, geschlagenText, GOLD_SACHEN, aufgabenSerie, zieleDa, zieleAnzahl, type Geschlagen } from '../hilfen/abschalten';
 import { HERAUSFORDERN_MAX } from '../hilfen/nachrichten';
 import { TeigiGlas } from '../basis/laden';
 
 const BASIS = (import.meta as any).env?.BASE_URL || '/';
 const MERKER = 'lt_abschalten';
 
-export type AbschaltenAktionen = { onGold: (key: string) => void; onAufgabe: (tag: string, id: string) => void; onZiel: (key: string, nr: number) => void; onErf: (key: string, wert: number) => void; onHerausfordern: (an: Record<string, string>, text: string, key: string, punkte: number) => void };
+export type AbschaltenAktionen = { onGold: (key: string) => void; onAufgabe: (tag: string, id: string) => void; onZiel: (key: string, nr: number) => void; onErf: (key: string, wert: number) => void; onTurm: (tag: string, punkte: number) => void; onHerausfordern: (an: Record<string, string>, text: string, key: string, punkte: number) => void };
 export function AbschaltenSeite({ progress, userKey, fragen, onRekord, onBack, aktionen, wunsch }: { progress: Record<string, any>; userKey: string; fragen: any[]; onRekord: (key: string, punkte: number) => void; onBack: () => void; aktionen?: AbschaltenAktionen; wunsch?: { key: string; n: number } | null }) {
   const teigiRef = useRef<HTMLDivElement | null>(null);
   const meinPr = progress?.[userKey] || {};
@@ -23,7 +23,7 @@ export function AbschaltenSeite({ progress, userKey, fragen, onRekord, onBack, a
   // Version 267: Kollegen-Rekorde als Ziel, Medaillen-Grenzen und Teigi mit Hut und Glas aus dem Laden
   const teigiSvg = () => { const svg = teigiRef.current?.querySelector('svg'); if (!svg) return ''; const k = svg.cloneNode(true) as SVGElement; k.removeAttribute('class'); k.removeAttribute('style'); k.setAttribute('width', '292'); k.setAttribute('height', '292'); k.setAttribute('viewBox', '-13 -22 146 146'); k.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); return k.outerHTML; };
   const daten = useRef<any>({});
-  daten.current = { wer: userKey, zieleDa: zieleDa(meinPr), erf: meinPr._abErf || {}, fragen: frageListe, rekord: meine, ziele: kollegenZiele(progress, userKey), medaillen: MEDAILLEN, goldSchon: goldSchon(meinPr), aufgabeErledigt: meinPr._abAufgaben?.[heuteKey()] ? heuteKey() : '' };
+  daten.current = { wer: userKey, zieleDa: zieleDa(meinPr), erf: meinPr._abErf || {}, tagesturm: turmListe(progress, userKey), fragen: frageListe, rekord: meine, ziele: kollegenZiele(progress, userKey), medaillen: MEDAILLEN, goldSchon: goldSchon(meinPr), aufgabeErledigt: meinPr._abAufgaben?.[heuteKey()] ? heuteKey() : '' };
   const onRekordRef = useRef(onRekord); onRekordRef.current = onRekord;
   const aktionenRef = useRef(aktionen); aktionenRef.current = aktionen;
   // Version 268: Kollegen herausfordern (Auswahl der Kollegen)
@@ -61,6 +61,7 @@ export function AbschaltenSeite({ progress, userKey, fragen, onRekord, onBack, a
       if (d.typ === 'lt-abschalten-aufgabe' && typeof d.tag === 'string' && typeof d.id === 'string') aktionenRef.current?.onAufgabe(d.tag, d.id);
       if (d.typ === 'lt-abschalten-ziel' && abschaltenSpiel(d.key)) aktionenRef.current?.onZiel(d.key, Number(d.nr));
       if (d.typ === 'lt-abschalten-erf' && abschaltenSpiel(d.key)) aktionenRef.current?.onErf(d.key, Number(d.wert));
+      if (d.typ === 'lt-abschalten-tag' && typeof d.tag === 'string') aktionenRef.current?.onTurm(d.tag, Number(d.punkte));
       // Version 282: während der Runde liegt das Spielfeld groß und mittig über allem (im Spiel kann man die Seite nicht schieben)
       if (d.typ === 'lt-abschalten-start') setGross(true);
       if (d.typ === 'lt-abschalten-stopp') { setGross(false); window.setTimeout(() => rahmen.current?.scrollIntoView({ block: 'center' }), 30); }
