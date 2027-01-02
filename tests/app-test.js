@@ -1281,6 +1281,23 @@ async function offlineTests() {
     ok('Hilfe erklärt Klebefalle, Katze, neue Lager und großes Spielfeld', /Weiterspielen/.test(hilfe) && /ganzen Bildschirm/.test(hilfe) && /sechs feste Ziele/.test(hilfe) && /Klebefalle/.test(hilfe) && /zwei Wege/.test(hilfe) && /Mehlwolke/.test(hilfe) && /Stoßzeit/.test(hilfe) && /Goldene Serie/.test(hilfe) && /Rampen/.test(hilfe) && /Bäckerei-Katze/.test(hilfe) && /groß und mittig/.test(hilfe) && /immer schneller/.test(hilfe) && /Dreifach-Teig/.test(hilfe) && /Auffangnetz/.test(hilfe) && /Winterreifen/.test(hilfe) && /Dreifachsprung/.test(hilfe) && /Teigi-Rausch/.test(hilfe) && /Körner-Serie/.test(hilfe) && /Wochenmarkt/.test(hilfe) && /Kornspeicher/.test(hilfe) && /bis 18 Uhr/.test(hilfe) && /die neuesten oben/.test(hilfe) && /Wird aktualisiert/.test(hilfe) && !/Geister-Lauf/.test(hilfe));
     await h.ctx.close();
   }]);
+  // Version 316: 3D-Modelle aus Blender (modelle.bin), ohne die Datei gemalte Fassung
+  teile.push(['Version 316: Blender-Modelle', async () => {
+    const d = await device({ user: 'Anna', viewport: { width: 390, height: 844 } }), fehler = [];
+    const oeffne = async (ohne) => { const s = await d.ctx.newPage(); s.on('pageerror', (e) => fehler.push(e.message)); if (ohne) await s.addInitScript(() => { const f = window.fetch.bind(window); window.fetch = (u, o) => (/modelle\.bin/.test(String(u?.url || u)) ? Promise.reject(new Error('gesperrt')) : f(u, o)); }); await s.addInitScript(() => localStorage.setItem('lt_ab_3d', 'immer')); await s.goto(APP + 'abschalten/index.html#lauf'); return s; };
+    const s = await oeffne(false); let da = false; for (let w = 0; w < 200 && !da; w++) { da = await s.evaluate(() => D3.da).catch(() => false); if (!da) await sleep(100); }
+    ok('Blender-Modelle geladen', da && await s.evaluate(() => Object.keys(D3_TEILE.kopf.teile).length > 150));
+    const r = await s.evaluate(() => {
+      laeuft = false; const schlecht = [], pruefe = (n, f) => { try { let z = 0; f().traverse((o) => { if (o.isMesh) { z++; const p = o.geometry.attributes.position.array; for (let i = 0; i < p.length; i += 7) if (!Number.isFinite(p[i])) { schlecht.push(n + ' NaN'); break; } } }); if (!z) schlecht.push(n + ' leer'); } catch (e) { schlecht.push(n + ': ' + e.message); } };
+      for (const k in L3_HIND) pruefe(k, () => L3_HIND[k](50, 50)); for (const o in L3_ORT) for (const i of [0, 1]) pruefe(o + i, () => L3_ORT[o](i)); for (const k in Z3_FALLE) for (const [a, b] of [[0, 0], [4, 0], [2, 2], [0, 4]]) pruefe(k + a + b, () => Z3_FALLE[k](a, b));
+      for (const t in SZ_TIERE) pruefe(t, () => z3_tier(t)); S3_ORT.forEach((f, i) => pruefe('Schleuder ' + i, f)); for (const k in ST3_DING) pruefe(k, () => ST3_DING[k](1));
+      for (const art of ['normal', 'kind', 'fein', 'stamm', 'abhol', 'geduldig']) for (let stil = 0; stil < 6; stil++) pruefe('Kunde ' + art + stil, () => c3_kunde({ art, stil, haut: 0, haarF: 0, hemd: 0, pos: [{ s: 0 }], slot: 0, seed: .3 })); pruefe('Laden', () => c3_laden({ ofen: 1, deko: 3, glas: 2 })); return schlecht;
+    });
+    ok('Alle Orte, Hindernisse, Fallen, Tiere und Kunden lassen sich bauen', r.length === 0, r.slice(0, 4).join(' | ')); await s.close();
+    const o = await oeffne(true); await o.waitForFunction(() => typeof starten === 'function'); await sleep(1500); await o.evaluate(() => starten()); let z = 0; for (let w = 0; w < 80 && z < .5; w++) { await sleep(100); z = await o.evaluate(() => spielZeit); }
+    const lage = await o.evaluate(() => ({ da: D3.da, an: D3.an, z: spielZeit })); ok('Ohne Modell-Datei läuft die gemalte Fassung', z >= .5 && !(lage.da && lage.an), JSON.stringify(lage)); ok('Blender-Modelle: keine Fehler', fehler.length === 0, fehler[0]); await o.close(); await d.ctx.close();
+  }]);
+
   // Version 300: alle sechs Spiele in 3D, Schalter auf der Startkarte, ohne Grafikchip 2D
   teile.push(['Version 300: Abschalt-Spiele in 3D', async () => {
     const d = await device({ user: 'Anna', viewport: { width: 390, height: 844 } });

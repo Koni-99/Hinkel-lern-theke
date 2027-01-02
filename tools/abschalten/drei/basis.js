@@ -17,7 +17,7 @@ function d3_hinweis(an){ feld.classList.toggle('laedt-3d', an); }
 function d3_laden(){
   if (D3.versuch || d3_wunsch() === 'aus' || d3_wunsch() === 'lahm') return; D3.versuch = true; d3_hinweis(true);
   // Version 301: erst den Hinweis zeigen, dann bauen (das kann auf älteren Handys kurz dauern)
-  const s = document.createElement('script'); s.src = 'drei.js'; s.onerror = () => d3_hinweis(false); s.onload = () => requestAnimationFrame(() => setTimeout(() => { try { d3_start(); } catch (e) { console.warn('3D geht nicht:', e.message); D3.da = D3.an = false; } requestAnimationFrame(() => setTimeout(() => d3_hinweis(false), 0)); }, 0)); document.head.appendChild(s);
+  const teile = d3_teileLaden(); teile.catch(() => {}); const s = document.createElement('script'); s.src = 'drei.js'; s.onerror = () => d3_hinweis(false); s.onload = () => teile.then(() => requestAnimationFrame(() => setTimeout(() => { try { d3_start(); } catch (e) { console.warn('3D geht nicht:', e.message); D3.da = D3.an = false; } requestAnimationFrame(() => setTimeout(() => d3_hinweis(false), 0)); }, 0)), (e) => { console.warn('3D geht nicht:', e.message); d3_hinweis(false); }); document.head.appendChild(s);
 }
 function d3_start(){
   const cv = document.createElement('canvas'); cv.id = 'g3'; cv.setAttribute('aria-hidden', 'true');
@@ -54,30 +54,38 @@ function d3_kamera(w, D, ex, ey, nah = 20, fern = 4000){ const n = nah / D, k = 
 function d3_zeigen(w){ D3.r.render(w.szene, w.kam); }
 
 // ── Material: wenige, geteilte. „matt“, „glanz“, „metall“, „licht“ (Fenster, Lampen) mit Farbe je Punkt ──
-const D3_MAT = {};
+const D3_MAT = {}, D3_FASER = 64; // so viele Einheiten ist ein Struktur-Bild breit
 function d3_biegsam(m){ m.onBeforeCompile = (s) => { s.uniforms.biegen = D3.biegen; s.uniforms.biegD = D3.tiefe; s.vertexShader = 'uniform vec2 biegen; uniform float biegD;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n{ float bz = -mvPosition.z, bq = max(0., bz - biegD); bq = bq * bq / 1e6 * bz / biegD; mvPosition.x += biegen.x * bq; mvPosition.y -= biegen.y * bq; gl_Position = projectionMatrix * mvPosition; }'); }; m.customProgramCacheKey = () => 'biegsam'; return m; }
 function d3_mat(art, biegsam){
   const key = art + (biegsam ? '_b' : ''); if (D3_MAT[key]) return D3_MAT[key];
   if (art === 'glut') { const m = new THREE.MeshBasicMaterial({ vertexColors: true }); m.toneMapped = false; return D3_MAT[key] = biegsam ? d3_biegsam(m) : m; } // Version 304: kräftig leuchtend, nicht blassrosa
-  const o = { matt: { roughness: .78 }, glanz: { roughness: .28 }, metall: { roughness: .3, metalness: .75 }, gold: { roughness: .24, metalness: .42, emissive: '#7A4A00', emissiveIntensity: .35 }, licht: { roughness: .25, emissive: '#FFD27A', emissiveIntensity: 0 }, glas: { roughness: .06, metalness: .1, transparent: true, opacity: .38 } }[art];
+  const o = { matt: { roughness: .78 }, glanz: { roughness: .28 }, metall: { roughness: .3, metalness: .75 }, gold: { roughness: .24, metalness: .42, emissive: '#7A4A00', emissiveIntensity: .35 }, licht: { roughness: .25, emissive: '#FFD27A', emissiveIntensity: 0 }, glas: { roughness: .06, metalness: .1, transparent: true, opacity: .38 }, holz: { roughness: .66 }, kruste: { roughness: .62 }, krusteglanz: { roughness: .36 } }[art];
+  if (art === 'holz' || art.startsWith('kruste')) { const n = art === 'holz' ? 'holz' : 'kruste'; o.map = D3_MAT['bild_' + n] ||= d3_struktur(n); o.bumpMap = o.map; o.bumpScale = n === 'holz' ? 1.2 : 2; }
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, ...o }); return D3_MAT[key] = biegsam ? d3_biegsam(m) : m;
 }
 /** Eigenes Material mit Bild */
 function d3_bildMat(map, o = {}, biegsam){ const m = new (o.hell ? THREE.MeshBasicMaterial : THREE.MeshStandardMaterial)({ map, ...(o.hell ? {} : { roughness: o.rau ?? .7 }), transparent: !!o.durch, alphaTest: o.ab ?? 0, side: o.beide ? THREE.DoubleSide : THREE.FrontSide, depthWrite: o.tief ?? true }); if (o.hell) m.toneMapped = false; return biegsam ? d3_biegsam(m) : m; }
 
 // ── Modell-Baukasten: viele Formen werden zu einem Modell verschmolzen (schnell zu zeichnen) ──
+/** Braune Kästen sind in den Spielen immer aus Holz und bekommen die Maserung */
+const D3_HOLZ = {};
+function d3_istHolz(f){ if (typeof f !== 'string') return false; return D3_HOLZ[f] ??= (() => { const k = new THREE.Color(f).getHSL({}, THREE.SRGBColorSpace); return k.h > .055 && k.h < .115 && k.s > .26 && k.s < .72 && k.l > .12 && k.l < .74; })(); }
 class Bau {
   constructor(biegsam){ this.t = {}; this.b = biegsam; this.extra = []; }
   form(geo, farbe, o = {}){
-    let g = geo.index ? geo.toNonIndexed() : geo.clone(); for (const n of Object.keys(g.attributes)) if (n !== 'position' && n !== 'normal') g.deleteAttribute(n);
+    const art = o.art || 'matt', g = geo.clone(); for (const n of Object.keys(g.attributes)) if (n !== 'position' && n !== 'normal') g.deleteAttribute(n);
+    if (!g.index) g.setIndex(Array.from({ length: g.attributes.position.count }, (_, i) => i));
     const m = new THREE.Matrix4().compose(new THREE.Vector3(o.x || 0, o.y || 0, o.z || 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(o.rx || 0, o.ry || 0, o.rz || 0)), new THREE.Vector3(o.sx ?? 1, o.sy ?? 1, o.sz ?? 1));
-    g.applyMatrix4(m); const n = g.attributes.position.count, f = new Float32Array(n * 3), k = new THREE.Color(), p = g.attributes.position, v = new THREE.Vector3(); const fest = typeof farbe !== 'function'; if (fest) k.set(farbe);
-    const orig = fest ? null : (geo.index ? geo.toNonIndexed() : geo).attributes.position;
-    for (let i = 0; i < n; i++) { if (!fest) k.set(farbe(v.fromBufferAttribute(orig, i), i)); f[i * 3] = k.r; f[i * 3 + 1] = k.g; f[i * 3 + 2] = k.b; }
-    g.setAttribute('color', new THREE.BufferAttribute(f, 3)); (this.t[o.art || 'matt'] ||= []).push(g); return this;
+    const p = g.attributes.position, n = p.count, f = new Float32Array(n * 3), k = new THREE.Color(), v = new THREE.Vector3(), fest = typeof farbe !== 'function'; if (fest) k.set(farbe);
+    for (let i = 0; i < n; i++) { if (!fest) k.set(farbe(v.fromBufferAttribute(p, i), i)); f[i * 3] = k.r; f[i * 3 + 1] = k.g; f[i * 3 + 2] = k.b; }
+    if (art === 'holz') { // Maserung läuft entlang der längsten Seite
+      g.computeBoundingBox(); const q = g.boundingBox.getSize(v).toArray(), l = o.faser ?? q.indexOf(Math.max(...q)), N = g.attributes.normal, u = new Float32Array(n * 2), v0 = ((o.x || 0) * .37 + (o.y || 0) * .61 + (o.z || 0) * .23) % 1, P = p.array, A = N.array;
+      for (let i = 0; i < n; i++) { let d = 0, h = -1; for (let j = 0; j < 3; j++) { const a = Math.abs(A[i * 3 + j]) * (j === l ? .6 : 1); if (a > h) { h = a; d = j; } } const w = d === l ? (l + 1) % 3 : 3 - l - d; u[i * 2] = P[i * 3 + l] / D3_FASER + v0 * 7; u[i * 2 + 1] = P[i * 3 + w] / D3_FASER + v0; } g.setAttribute('uv', new THREE.BufferAttribute(u, 2));
+    }
+    g.applyMatrix4(m); g.setAttribute('color', new THREE.BufferAttribute(f, 3)); (this.t[art] ||= []).push(g); return this;
   }
   /** Kasten mit runden Kanten; x, y, z = Mitte unten, wenn unten gesetzt ist, sonst Mitte */
-  kasten(px, py, pz, w, h, d, farbe, o = {}){ const r = Math.min(o.r ?? 0, w / 2 - .01, h / 2 - .01, d / 2 - .01), g = r > .2 ? new THREE.RoundedBoxGeometry(w, h, d, o.fein || 2, r) : new THREE.BoxGeometry(w, h, d); return this.form(g, farbe, { ...o, x: px, y: py + (o.mitte ? 0 : h / 2), z: pz }); }
+  kasten(px, py, pz, w, h, d, farbe, o = {}){ const r = Math.min(o.r ?? 0, w / 2 - .01, h / 2 - .01, d / 2 - .01), g = r > .2 ? new THREE.RoundedBoxGeometry(w, h, d, o.fein || 2, r) : new THREE.BoxGeometry(w, h, d); return this.form(g, farbe, { ...o, art: o.art || (d3_istHolz(farbe) ? 'holz' : undefined), x: px, y: py + (o.mitte ? 0 : h / 2), z: pz }); }
   zyl(px, py, pz, r1, r2, h, farbe, o = {}){ return this.form(new THREE.CylinderGeometry(r1, r2, h, o.n || 18), farbe, { ...o, x: px, y: py + (o.mitte ? 0 : h / 2), z: pz }); }
   kugel(px, py, pz, r, farbe, o = {}){ return this.form(new THREE.SphereGeometry(r, o.n || 18, o.m || 12), farbe, { ...o, x: px, y: py, z: pz }); }
   ring(px, py, pz, r, d, farbe, o = {}){ return this.form(new THREE.TorusGeometry(r, d, o.m || 8, o.n || 24, o.bogen || Math.PI * 2), farbe, { ...o, x: px, y: py, z: pz }); }
@@ -87,7 +95,7 @@ class Bau {
   platte(punkte, dicke, farbe, o = {}){ const s = new THREE.Shape(punkte.map((p) => new THREE.Vector2(...p))); return this.form(new THREE.ExtrudeGeometry(s, { depth: dicke, bevelEnabled: !!o.kante, bevelSize: o.kante || 0, bevelThickness: o.kante || 0, bevelSegments: 2, curveSegments: 10 }), farbe, o); }
   dazu(obj){ this.extra.push(obj); return this; }
   fertig({ schatten = true } = {}){
-    const gr = new THREE.Group(); for (const [art, l] of Object.entries(this.t)) { const m = new THREE.Mesh(THREE.mergeGeometries(l, false), d3_mat(art, this.b)); m.castShadow = schatten && art !== 'glas'; m.receiveShadow = art !== 'glas'; gr.add(m); l.forEach((g) => g.dispose()); }
+    const gr = new THREE.Group(); for (const [art, l] of Object.entries(this.t)) { if (l.some((g) => g.attributes.uv)) for (const g of l) if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); const m = new THREE.Mesh(THREE.mergeGeometries(l, false), d3_mat(art, this.b)); m.castShadow = schatten && art !== 'glas'; m.receiveShadow = art !== 'glas'; gr.add(m); l.forEach((g) => g.dispose()); }
     for (const e of this.extra) gr.add(e); return gr;
   }
 }
