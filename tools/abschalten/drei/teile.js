@@ -38,3 +38,11 @@ function d3_struktur(name){ const q = D3_TEILE.kopf.bilder[name], t = d3_textur(
 /** Bauteil auf genau w × h bringen. Nullpunkt: linke untere Ecke, mitte: true = unten in der Mitte; d = Tiefe */
 function d3_teilMass(name){ const K = D3_TEILE.mass ||= {}; return K[name] ||= (() => { const b = new THREE.Box3(); for (const t of d3_teilRoh(name)) b.union(new THREE.Box3().setFromBufferAttribute(t.geo.attributes.position)); return b; })(); }
 function d3_ding(name, w, h, o = {}){ const b = d3_teilMass(name), sx = w / (b.max.x - b.min.x), sy = h / (b.max.y - b.min.y), sz = o.d ? o.d / (b.max.z - b.min.z) : (sx + sy) / 2, g = new THREE.Group(); g.add(d3_teil(name, { ...o, sx, sy, sz, x: (o.mitte ? 0 : w / 2) - (b.min.x + b.max.x) / 2 * sx, y: -b.min.y * sy })); return g; }
+/** Bauteil auf w × h × d strecken, ohne dass sich die Kanten verziehen: nur die Mitte wird länger, rand bleibt (wie bei einem Bilderrahmen).
+    Liegt wie B.kasten: x und z in der Mitte, y unten (mitte: true = auch y mittig). w, h oder d = null: dort bleibt das Teil, wie es ist. Gedreht wird um (x, y, z). */
+Bau.prototype.strecke = function (name, x, y, z, w, h, d, o = {}){
+  const b = d3_teilMass(name), ziel = [w, h, d], von = [b.min.x, b.min.y, b.min.z], bis = [b.max.x, b.max.y, b.max.z], rand = o.rand ?? 6, K = [0, 1, 2].map((i) => { const L = bis[i] - von[i], M = ziel[i]; if (M == null || L < 1e-6) return null; const r = Math.min(rand, L * .49), q = Math.min(r, M * .49); return { L, M, r, q, k: (M - 2 * q) / (L - 2 * r), a: i === 1 && !o.mitte ? 0 : -M / 2 }; });
+  const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(o.rx || 0, o.ry || 0, o.rz || 0)), new THREE.Vector3(1, 1, 1));
+  for (const t of d3_teilRoh(name)) { const g = d3_teilGeo(t, o.farben); if (!g) continue; const p = g.attributes.position.array; for (let i = 0; i < p.length; i += 3) for (let j = 0; j < 3; j++) { const e = K[j]; if (!e) continue; const u = p[i + j] - von[j]; p[i + j] = e.a + (u < e.r ? u * e.q / e.r : u > e.L - e.r ? e.M - (e.L - u) * e.q / e.r : e.q + (u - e.r) * e.k); } g.applyMatrix4(m); (this.t[o.art || (o.arten && o.arten[t.s]) || t.a] ||= []).push(g); } return this;
+};
+const d3_f = (f, o) => ({ farben: { f }, ...o });

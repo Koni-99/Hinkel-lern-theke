@@ -4,7 +4,7 @@
 import importlib, os, sys, time
 hier = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, hier); sys.dont_write_bytecode = True
 import werk
-for m in ['gemeinsam', 'tour', 'raum', 'schutz']:
+for m in ['gemeinsam', 'tour', 'raum', 'schutz', 'grund']:
     if os.path.exists(f'{hier}/{m}.py'): t = time.time(); v = len(werk.TEILE); importlib.import_module(m).alles(); print(m, len(werk.TEILE) - v, 'Teile', round(time.time() - t, 1), 's', flush=True)
 if '-v' in sys.argv:
     for n in werk.TEILE: print('  ', n, *werk.fein_punkte(n))

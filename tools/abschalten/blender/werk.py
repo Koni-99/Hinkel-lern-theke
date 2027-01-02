@@ -125,7 +125,7 @@ class Teil:
         if mod: o.data.shade_smooth(); mod = mod + [('WEIGHTED_NORMAL', dict(keep_sharp=False))]
         return s.dazu(o, farbe, mod=mod, form=form, **k)
     def kugel(s, x, y, z, r, farbe, n=20, m=12, form=None, **k): P, F = kugelnetz(n, m); return s.dazu(netz(P * r, F), farbe, x=x, y=y, z=z, glatt=k.pop('glatt', 180), form=form, **k)
-    def dreh(s, profil, farbe, x=0, y=0, z=0, n=28, glatt=35, **k):
+    def dreh(s, profil, farbe, x=0, y=0, z=0, n=28, glatt=35, zu=True, **k):
         """Gedrehtes Teil; profil = (Radius, Höhe) von unten nach oben"""
         P, F, R = [], [], []
         for r, h in profil:
@@ -136,7 +136,7 @@ class Teil:
                 j = (i + 1) % n; f = [a[i], a[j], b[j], b[i]]; f = [q for t, q in enumerate(f) if q not in f[:t]]
                 if len(f) > 2: F.append(f)
         for q, um in ((R[0], True), (R[-1], False)):
-            if q[0] != q[1]: F.append(q[::-1] if um else q)
+            if zu and q[0] != q[1]: F.append(q[::-1] if um else q)
         return s.dazu(netz(P, F), farbe, x=x, y=y, z=z, glatt=glatt, **k)
     def zyl(s, x, y, z, ro, ru, h, farbe, r=0, n=20, mitte=False, **k):
         """Zylinder (oben ro, unten ru), r = runde Kante"""
