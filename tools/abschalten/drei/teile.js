@@ -19,7 +19,7 @@ function d3_teilRoh(name){
     for (let j = 0; j < 3; j++) for (let i = 0; i < t.v; i++) nn[i * 3 + j] = (B[o + j * t.v + i] << 24 >> 24) / 127; o += t.v * 3; for (let j = 0; j < 3; j++) for (let i = 0; i < t.v; i++) c[i * 3 + j] = D3_LICHT[B[o + j * t.v + i]]; o += t.v * 3;
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nn, 3)); g.setAttribute('color', new THREE.BufferAttribute(c, 3));
     if (t.u) { const U = reihe(t.v, 2), u = new Float32Array(t.v * 2); for (let i = 0; i < t.v * 2; i++) u[i] = (U[i] * t.u[2] / 8191 + t.u[i & 1]) / D3_FASER; g.setAttribute('uv', new THREE.BufferAttribute(u, 2)); }
-    g.setIndex(new THREE.BufferAttribute(reihe(t.d * 3, 1), 1)); return { a: t.a, s: t.s || '', geo: g };
+    g.setIndex(new THREE.BufferAttribute(reihe(t.d * 3, 1), 1)); if (t.a === 'matt' && D3_STEIN.test(name)) { d3_steinUv(g); return { a: 'stein', s: t.s || '', geo: g }; } return { a: t.a, s: t.s || '', geo: g };
   });
 }
 /** Kopie mit eingesetzten Farben. farben[name] = Farbe; fehlt sie (null), fällt das Teil weg */

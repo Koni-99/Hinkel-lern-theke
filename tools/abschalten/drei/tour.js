@@ -72,7 +72,7 @@ function t3_buch(i){ const g = t3_teil('buch').fertig(); for (const s of [0, Mat
 DREI.tour = {
   bauen(){
     const w = this.w = d3_welt({ sonne: [-260, 520, 330], kraft: 3, hemi: 1.25, himmel: '#EAF4FF', boden: '#A08A6C', schatten: 430, karte: 1536, umgebung: .45, nebel: ['#DDEBF0', 1500, 2900] }); w.sonne.target.position.set(0, -330, -260);
-    this.g = new THREE.Group(); w.szene.add(this.g); this.v = new Vorrat(this.g);
+    this.g = new THREE.Group(); w.szene.add(this.g); this.v = new VorratSchwarm(this.g);
     this.wagen = t3_wagen(); this.sitz = new THREE.Group(); this.sitz.add(this.wagen); this.teigi = m3_teigi(52); this.g.add(this.sitz, this.teigi);
     this.koerner = new Schwarm(this.g, m3_korn(true, 1.35), 220);
     this.flammen = [-1, 1].map(() => { const s = d3_schein('#FF9A2E'); this.g.add(s); return s; }); this.schild = new THREE.Mesh(new THREE.SphereGeometry(74, 28, 20), new THREE.MeshPhysicalMaterial({ color: '#58B4FF', transparent: true, opacity: .26, roughness: .05, emissive: '#2A7FE0', emissiveIntensity: .5, depthWrite: false })); this.g.add(this.schild);
@@ -92,7 +92,7 @@ DREI.tour = {
   },
   bild(s, t, dt){
     if (!s.orte) return false; const b = s.bilder(), hm = s.himmel || { morgen: 0, dunkel: 0, regen: 0, schnee: 0 }, C = TOUR_CAM, weg = s.weg || 0, v = this.v, g = this.g; if (laeuft) s.tippPruefen();
-    D3.biegen.value.set(C.bogen, C.huegel); D3.tiefe.value = C.D; d3_kamera(this.w, C.D, 180, C.hor, 16, 3400); g.position.set(180 - C.x, -(C.gy + C.lift), 0); this.himmel(hm);
+    const ortJ = s.ortBei(weg); d3_stimmung(this.w, d3_stMisch({ rheinufer: 'rhein', bruecke: 'rhein', hafen: 'rhein', park: 'wiese', altstadt: 'altstadt' }[ortJ] || 'strasse', ['morgen', hm.morgen], ['grau', Math.max(hm.regen, hm.schnee) * .8], ['abend', klemm(hm.dunkel * 2, 0, 1)], ['nacht', klemm(hm.dunkel * 2 - 1, 0, 1) * .7])); D3.biegen.value.set(C.bogen, C.huegel); D3.tiefe.value = C.D; d3_kamera(this.w, C.D, 180, C.hor, 16, 3400); g.position.set(180 - C.x, -(C.gy + C.lift), 0); this.himmel(hm);
     for (const o of this.wolken) { const px = ((o.i * 370 + t * 9 - C.bogen * 14) % 3000 + 3000) % 3000 - 1500; o.position.set(px, 330 + (o.i * 137) % 420, -2300); o.scale.setScalar(1.3 + (o.i % 3) * .5); }
     v.anfang(); const setz = (key, bauen, px, py, z, ry = 0) => { const o = v.nimm(key, bauen); o.position.set(px, py, -z); o.rotation.set(0, ry, 0); return o; };
     const k0 = Math.floor((weg - 260) / 250), k1 = Math.floor((weg + C.weit) / 250);
@@ -101,7 +101,7 @@ DREI.tour = {
       for (const q of [-1, 1]) {
         const h = zf(k * 13 + (q > 0 ? 5 : 1)), ry = q > 0 ? Math.PI : 0, zz = z - 125 + 40 + h * 60;
         const sei = tour_seite(ort, q), hs = sei.slice(2); if ((ort === 'rheinufer' && k % 14 === 3 || ort === 'hafen' && k % 18 === 5) && q > 0) setz('t3turm', t3_turm, 640, 0, zz);
-        if (!(q > 0 && nah)) { if (sei[1] === ':') { const i = Math.floor(zf(k * 7 + (q > 0 ? 3 : 0)) * 5) % 5; const fe = z > 620; setz(`t3h_${hs}${i}${fe}`, () => t3_haus(b, hs, i, fe), q * 218, 0, z, ry); } else if (sei === 'hecke') setz('t3hecke', t3_hecke, q * 222, 0, z, ry); else setz('t3gel', t3_gelaender, q * 216, 0, z, ry); }
+        if (!(q > 0 && nah)) { if (sei[1] === ':') { const i = Math.floor(zf(k * 7 + (q > 0 ? 3 : 0)) * 5) % 5; const fe = z > 500; setz(`t3h_${hs}${i}${fe}`, () => t3_haus(b, hs, i, fe), q * 218, 0, z, ry); } else if (sei === 'hecke') setz('t3hecke', t3_hecke, q * 222, 0, z, ry); else setz('t3gel', t3_gelaender, q * 216, 0, z, ry); }
         if (ort === 'park') { const fe = z > 560; setz('t3ba' + fe, () => m3_baum(210, 0, true, fe), q * (280 + h * 60), -2, zz + 60, h * 6); setz('t3bb' + fe, () => m3_baum(260, 1, true, fe), q * (400 + h * 90), -2, zz + 120, h * 9); if (h > .4) setz('t3bc' + fe, () => m3_baum(230, 2, true, true), q * (560 + h * 90), -2, zz + 20, h * 4); }
         if (ort === 'bruecke' && k % 2 === 0 && q > 0) setz('t3bog', t3_bogen, 0, 0, z - 115);
         if ((k + (q > 0 ? 1 : 0)) % 2 === 0) setz('t3lam', t3_lampe, q * 176, 0, zz, ry); else if (ort !== 'bruecke' && h > .45) { const i = Math.floor(h * 97) % 3, m = setz('t3m' + i, () => m3_mensch([{ hemd: '#D0453A', haar: '#5A3418', stil: 1 }, { hemd: '#3E76B0', haar: '#2B1A10' }, { hemd: '#3F8F4E', haar: '#C98A3E', stil: 2 }][i], true), q * 188, Math.abs(Math.sin(t * 5 + k)) * 5, zz + 30, q > 0 ? -1.1 : 1.1); m.rotation.z = Math.sin(t * 5 + k) * .06; } else if (ort !== 'park' && ort !== 'bruecke') setz('t3bk' + (z > 560), () => m3_baum(112, 0, true, z > 560), q * 184, 0, zz + 20, h * 6);

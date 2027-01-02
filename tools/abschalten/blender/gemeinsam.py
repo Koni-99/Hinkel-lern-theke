@@ -151,6 +151,7 @@ def bilder():
     def welle(fx, fy, k): return sum(np.sin(r.integers(-fx, fx + 1) * x + r.integers(1, fy + 1) * y + r.random() * 6.28) for _ in range(k)) / math.sqrt(k / 2)
     wurf = welle(2, 3, 6) * .55; h = .5 * np.sin(y * 9 + wurf * 2.4) + .32 * np.sin(y * 22 + wurf * 4 + welle(1, 4, 5)) + .18 * welle(3, 60, 24); korn_ = r.random((n, n)); korn_ = sum(np.roll(korn_, i, 1) for i in range(14)) / 14; h = h * .42 + (korn_ - .5) * 2.2; BILDER['holz'] = np.clip(214 + h * 30, 120, 255)
     g = r.random((n, n)); f = np.fft.fft2(g); ky, kx = np.meshgrid(np.fft.fftfreq(n) * n, np.fft.fftfreq(n) * n, indexing='ij'); k = np.hypot(kx, ky); a = np.real(np.fft.ifft2(f * np.exp(-((k - 12) / 8) ** 2))); b = np.real(np.fft.ifft2(f * np.exp(-((k - 44) / 22) ** 2))); a /= a.std(); b /= b.std(); blase = np.clip(a - 1.1, 0, 2); BILDER['kruste'] = np.clip(222 + a * 7 + b * 9 - blase * 26, 110, 255)
+    fein = r.random((n, n)) - .5; rund = np.real(np.fft.ifft2(np.fft.fft2(r.random((n, n))) * np.exp(-((k - 20) / 9) ** 2))); rund /= rund.std(); flach = np.real(np.fft.ifft2(np.fft.fft2(r.random((n, n))) * np.exp(-((k - 3) / 2) ** 2))); flach = (flach - flach.mean()) / flach.std(); BILDER['stein'] = np.round(np.clip(226 + flach * 5 + b * 4 + fein * 8 - np.clip(rund - 1.5, 0, 1.5) * 48, 110, 254) / 2) * 2
 
 
 def alles():

@@ -6,7 +6,7 @@ function st3_stueck(s){
 }
 const ST3_GANZ = {};
 function st3_ganz(key, s, art){ const alle = Object.keys(ST3_GANZ); if (alle.length > 70 && !ST3_GANZ[key]) { for (const k of alle.slice(0, 30)) delete ST3_GANZ[k]; }
-  return ST3_GANZ[key] ||= (() => { const h = s.h * (art === 'brezel' ? 1.05 : 1.12), g = m3_brot(art === 'brezel' ? 'brezel' : art, { w: s.fw, h, d: art === 'baguette' ? s.h * 1.5 : 66, belag: s.mohn ? 1 : art === 'kasten' ? 2 : 0 }); if (art === 'brezel') { const m = new THREE.Matrix4().makeScale(1, 1, 2.2); g.children.forEach((q) => { q.geometry.applyMatrix4(m); q.geometry.computeVertexNormals(); }); } if (s.gold) g.children.forEach((m) => { const f = m.geometry.attributes.color; for (let i = 0; i < f.count; i++) { const u = (f.getX(i) + f.getY(i)) * .5; f.setXYZ(i, .75 + u * .3, .42 + u * .35, .04 + u * .1); } m.material = d3_mat('gold'); }); return g; })();
+  return ST3_GANZ[key] ||= (() => { const h = s.h * (art === 'brezel' ? 1.05 : 1.12), g = m3_brot(art === 'brezel' ? 'brezel' : art, { w: s.fw, h, d: art === 'brezel' ? 9 : art === 'baguette' ? s.h * 1.5 : 66, belag: s.mohn ? 1 : art === 'kasten' ? 2 : 0 }); if (art === 'brezel') { const m = new THREE.Matrix4().makeScale(1, 1, 2.2); g.children.forEach((q) => { q.geometry.applyMatrix4(m); q.geometry.computeVertexNormals(); }); } if (s.gold) g.children.forEach((m) => { const f = m.geometry.attributes.color; for (let i = 0; i < f.count; i++) { const u = (f.getX(i) + f.getY(i)) * .5; f.setXYZ(i, .75 + u * .3, .42 + u * .35, .04 + u * .1); } m.material = d3_mat('gold'); }); return g; })();
 }
 /** Merkt sich das fertige Modell am Spiel-Stück und baut nur bei Änderung neu */
 function st3_fuer(s, eltern, t){
@@ -23,7 +23,7 @@ function st3_raum(){
   // Regal rechts mit Broten
   B.teil('regal_schmal', { x: 332, y: Y, z: -140 });
   // Fenster in der Mitte
-  l3_fenster(B, 170, Y + 226, 116, 142, -180); for (const u of [-34, 4, 38]) B.teil('blumentopf', { x: 170 + u, y: Y + 226, z: -160, ry: u });
+  l3_fenster(B, 170, Y + 226, 116, 142, -180, Y + 77); for (const u of [-34, 4, 38]) B.teil('blumentopf', { x: 170 + u, y: Y + 226, z: -160, ry: u });
   // Tisch
   B.teil('y_tisch', { x: 180, y: Y, z: 10 });
   // Decke und Balken, Dach
@@ -68,7 +68,7 @@ DREI.stapler = {
     const w = this.w, kam = s.kamera || 0, wk = stap_weltHoehe(kam), st = s.stapel || [], n = st.length - 1, S = s.schwank ? s.schwank() : 0, g = this.g, v = this.v; v.anfang();
     const wackel = s.unruh > .5 ? Math.sin(t * 1.3) * 5 * s.unruh : 0; d3_kamera(w, 640, 180 + wackel, 190, 30, 3600); g.position.y = -kam; this.raum.position.y = -kam; this.raum.visible = kam < 760; this.stadt.position.y = -560 - wk * .62; this.stadt.visible = wk < 1500;
     const [o, u] = stap_himmelFarben(wk), nacht = stap_stufe(wk, 1080, 1420), abend = stap_stufe(wk, 720, 960) * (1 - stap_stufe(wk, 1200, 1420)); if (this.hk !== o + u) { this.hk = o + u; const q = this.himmelT.image.getContext('2d'), l = q.createLinearGradient(0, 0, 0, 128); l.addColorStop(0, o); l.addColorStop(1, u); q.fillStyle = l; q.fillRect(0, 0, 4, 128); this.himmelT.needsUpdate = true; }
-    w.sonne.intensity = 2.7 - nacht * 1.3; w.sonne.color.set('#FFF0D2').lerp(new THREE.Color('#FF9A5A'), abend * .6).lerp(new THREE.Color('#B9C8FF'), nacht * .8); w.hemi.intensity = 1.15 - nacht * .55 - abend * .2; w.szene.environmentIntensity = .5 - nacht * .25; d3_mat('licht').emissiveIntensity = Math.max(abend, nacht) * 2.2; this.glueh.intensity = nacht * 2600; this.glueh.position.set(180, -330 + 90, 130);
+    d3_strahlen(); d3_stimmung(w, d3_stMisch('backstube', ['strasse', stap_stufe(wk, 300, 620)], ['abend', abend], ['nacht', nacht])); w.sonne.intensity = 2.7 - nacht * 1.3; w.sonne.color.set('#FFF0D2').lerp(new THREE.Color('#FF9A5A'), abend * .6).lerp(new THREE.Color('#B9C8FF'), nacht * .8); w.hemi.intensity = 1.15 - nacht * .55 - abend * .2; w.szene.environmentIntensity = .5 - nacht * .25; d3_mat('licht').emissiveIntensity = Math.max(abend, nacht) * 2.2; this.glueh.intensity = nacht * 2600; this.glueh.position.set(180, -330 + 90, 130);
     this.wolkM.color.set('#FFFFFF').lerp(new THREE.Color('#FFB890'), abend * .7).lerp(new THREE.Color('#6A72B8'), nacht); this.wolkM.emissiveIntensity = .45 - nacht * .36;
     this.sternM.opacity = nacht; this.sterne.visible = nacht > .01; this.sterne.position.y = -1500 - (wk - 1080) * .12; this.mond.visible = nacht > .01; const mk = Math.max(0, wk - 1300), mg = (1 + stap_stufe(wk, 1500, 2100) * .9) * 210; this.mond.position.set(330, -150 - Math.min(300, mk * .3) + (1 - nacht) * 500, -900); this.mond.scale.setScalar(mg); this.mond.rotation.y = t * .03; this.mondschein.visible = nacht > .01; this.mondschein.position.copy(this.mond.position).setZ(-1150); this.mondschein.scale.setScalar(mg * 5.4); this.mondschein.material.opacity = nacht * .55;
     this.sonne.visible = nacht < .9; this.sonne.position.set(abend > .1 ? -260 : 700, abend > .1 ? -420 - (wk - 900) * .5 : 260, -1700); this.sonne.scale.setScalar(abend > .1 ? 1500 : 900); this.sonne.material.color.set(abend > .1 ? '#FFC070' : '#FFF6D0'); this.sonne.material.opacity = 1 - nacht;

@@ -3,10 +3,10 @@
 // auf die normale Leinwand darüber. Die Kamera ist so gerechnet, dass die Ebene z = 0 genau auf dem Spielfeld liegt (x wie im Spiel, y nach oben = -y).
 // Ohne WebGL, ohne Grafikchip oder wenn es ruckelt, läuft die gemalte 2D-Fassung weiter.
 const DREI = {};
-const D3 = { da: false, an: false, r: null, cv: null, fein: 1, schatten: true, env: null, versuch: false, biegen: { value: null }, tiefe: { value: 250 } };
+const D3 = { da: false, an: false, r: null, cv: null, fein: 1, schatten: true, env: null, versuch: false, oberflaeche: true, bild: {}, biegen: { value: null }, tiefe: { value: 250 } };
 /** „lahm“ gilt nur für den Tag, danach bekommt das Handy eine neue Chance (Version 301) */
 const d3_wunsch = () => { try { const v = localStorage.getItem('lt_ab_3d') || ''; return v.startsWith('lahm') ? (v === 'lahm ' + tagKey() ? 'lahm' : '') : v; } catch { return ''; } };
-function d3_setzen(v){ try { localStorage.setItem('lt_ab_3d', v === 'lahm' ? 'lahm ' + tagKey() : v); } catch {} D3.an = D3.da && v !== 'aus' && v !== 'lahm'; if (D3.cv) D3.cv.style.display = D3.an ? '' : 'none'; D3.fein = 1; D3.schatten = true; for (const k of Object.keys(DREI)) if (DREI[k].w) DREI[k].w.sonne.castShadow = true; groesse(); if (!D3.da && v !== 'aus' && v !== 'lahm') d3_laden(); }
+function d3_setzen(v){ try { localStorage.setItem('lt_ab_3d', v === 'lahm' ? 'lahm ' + tagKey() : v); } catch {} D3.an = D3.da && v !== 'aus' && v !== 'lahm'; if (D3.cv) D3.cv.style.display = D3.an ? '' : 'none'; D3.fein = 1; D3.schatten = D3.oberflaeche = true; if (D3.da) d3_feineOberflaeche(true); for (const k of Object.keys(DREI)) if (DREI[k].w) DREI[k].w.sonne.castShadow = true; groesse(); if (!D3.da && v !== 'aus' && v !== 'lahm') d3_laden(); }
 /** Schalter „3D-Grafik“ auf der Startkarte: nur, wenn das Gerät 3D kann (oder es hier ausgeschaltet wurde) */
 function d3_schalter(){
   document.querySelector('.schalter-3d')?.remove(); const vor = ueber.querySelector('.modus') || ueber.querySelector('.los'); if (!vor || !ueber.classList.contains('start') || !(D3.da || ['aus', 'lahm'].includes(d3_wunsch()))) return;
@@ -34,9 +34,9 @@ function d3_start(){
   D3.da = true; D3.an = true; groesse(); d3_schalter();
 }
 function d3_groesse(){ if (!D3.r) return; D3.r.setPixelRatio(1); const k = D3.fein * Math.min(1, 2 / Math.max(1, c.width / Math.max(1, feld.clientWidth))); D3.r.setSize(Math.max(2, Math.round(c.width * k)), Math.max(2, Math.round(c.height * k)), false); }
-/** Zu langsam: erst gröber, dann ohne Schatten, zuletzt zurück zu 2D */
+/** Zu langsam: erst gröber und ohne feine Oberflächen, dann ohne Schatten, zuletzt zurück zu 2D */
 function d3_langsamer(){
-  if (D3.fein > .9) D3.fein = .72; else if (D3.schatten) { D3.schatten = false; for (const k of Object.keys(DREI)) if (DREI[k].w) DREI[k].w.sonne.castShadow = false; } else if (D3.fein > .6) D3.fein = .5; else { d3_setzen('lahm'); return; }
+  if (D3.fein > .9) { D3.fein = .72; D3.oberflaeche = false; d3_feineOberflaeche(false); } else if (D3.schatten) { D3.schatten = false; for (const k of Object.keys(DREI)) if (DREI[k].w) DREI[k].w.sonne.castShadow = false; } else if (D3.fein > .6) D3.fein = .5; else { d3_setzen('lahm'); return; }
   d3_groesse();
 }
 function d3_textur(w, h, malen, wiederholen){ const cv = document.createElement('canvas'); cv.width = w; cv.height = h; malen(cv.getContext('2d'), w, h); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; if (wiederholen) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
@@ -59,9 +59,9 @@ function d3_biegsam(m){ m.onBeforeCompile = (s) => { s.uniforms.biegen = D3.bieg
 function d3_mat(art, biegsam){
   const key = art + (biegsam ? '_b' : ''); if (D3_MAT[key]) return D3_MAT[key];
   if (art === 'glut') { const m = new THREE.MeshBasicMaterial({ vertexColors: true }); m.toneMapped = false; return D3_MAT[key] = biegsam ? d3_biegsam(m) : m; } // Version 304: kräftig leuchtend, nicht blassrosa
-  const o = { matt: { roughness: .78 }, glanz: { roughness: .28 }, metall: { roughness: .3, metalness: .75 }, gold: { roughness: .24, metalness: .42, emissive: '#7A4A00', emissiveIntensity: .35 }, licht: { roughness: .25, emissive: '#FFD27A', emissiveIntensity: 0 }, glas: { roughness: .06, metalness: .1, transparent: true, opacity: .38 }, holz: { roughness: .66 }, kruste: { roughness: .62 }, krusteglanz: { roughness: .36 } }[art];
-  if (art === 'holz' || art.startsWith('kruste')) { const n = art === 'holz' ? 'holz' : 'kruste'; o.map = D3_MAT['bild_' + n] ||= d3_struktur(n); o.bumpMap = o.map; o.bumpScale = n === 'holz' ? 1.2 : 2; }
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, ...o }); return D3_MAT[key] = biegsam ? d3_biegsam(m) : m;
+  const o = { matt: { roughness: .78 }, glanz: { roughness: .28 }, metall: { roughness: .3, metalness: .75 }, gold: { roughness: .24, metalness: .42, emissive: '#7A4A00', emissiveIntensity: .35 }, licht: { roughness: .25, emissive: '#FFD27A', emissiveIntensity: 0 }, glas: { roughness: .06, metalness: .1, transparent: true, opacity: .38 }, holz: { roughness: .86 }, kruste: { roughness: .9 }, krusteglanz: { roughness: .52 }, stein: { roughness: .92, color: new THREE.Color(1.34, 1.34, 1.34) } }[art]; // Stein: das Struktur-Bild macht dunkler, die Farbe gleicht es aus
+  const n = art === 'krusteglanz' ? 'kruste' : D3_TIEFE[art] ? art : ''; let fein = null; if (n) { o.map = D3.bild['map_' + n] ||= d3_struktur(n); fein = { ...(D3.bild['fein_' + n] ||= d3_oberflaeche(n)), glatt: o.roughness, name: n }; if (D3.oberflaeche) { o.normalMap = fein.normalMap; o.roughnessMap = fein.roughnessMap; } else o.roughness *= D3_TIEFE[n][1]; }
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, ...o }); if (fein) m.fein = fein; return D3_MAT[key] = biegsam ? d3_biegsam(m) : m;
 }
 /** Eigenes Material mit Bild */
 function d3_bildMat(map, o = {}, biegsam){ const m = new (o.hell ? THREE.MeshBasicMaterial : THREE.MeshStandardMaterial)({ map, ...(o.hell ? {} : { roughness: o.rau ?? .7 }), transparent: !!o.durch, alphaTest: o.ab ?? 0, side: o.beide ? THREE.DoubleSide : THREE.FrontSide, depthWrite: o.tief ?? true }); if (o.hell) m.toneMapped = false; return biegsam ? d3_biegsam(m) : m; }

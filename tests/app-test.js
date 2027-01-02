@@ -1304,6 +1304,23 @@ async function offlineTests() {
     const lage = await o.evaluate(() => ({ da: D3.da, an: D3.an, z: spielZeit })); ok('Ohne Modell-Datei läuft die gemalte Fassung', z >= .5 && !(lage.da && lage.an), JSON.stringify(lage)); ok('Blender-Modelle: keine Fehler', fehler.length === 0, fehler[0]); await o.close(); await d.ctx.close();
   }]);
 
+  // Version 317: Farbstimmung, Lichtstrahlen, feine Oberflächen, gleiche Dinge in einem Zug; Brezel im Stapler nicht verzogen
+  teile.push(['Version 317: Licht, Oberflächen, Instancing', async () => {
+    const d = await device({ user: 'Anna', viewport: { width: 390, height: 844 } }), s = await d.ctx.newPage(), fehler = []; s.on('pageerror', (e) => fehler.push(e.message)); s.on('console', (m) => { if (/3D aus|3D geht nicht|THREE\.WebGLProgram/.test(m.text())) fehler.push(m.text()); });
+    await s.addInitScript(() => localStorage.setItem('lt_ab_3d', 'immer')); await s.goto(APP + 'abschalten/index.html#tour'); let da = false; for (let w = 0; w < 200 && !da; w++) { da = await s.evaluate(() => D3.da).catch(() => false); if (!da) await sleep(100); } ok('317: 3D lädt', da);
+    const r = await s.evaluate(() => {
+      laeuft = false; const aus = { brote: [], stimmung: [] }, kiste = new THREE.Box3(), g = new THREE.Vector3();
+      for (const art of ['laib', 'stuten', 'kasten', 'baguette', 'brezel', 'broetchen', 'krusti']) for (const mohn of [0, 1]) for (const gold of [0, 1]) { const q = { art, typ: art, h: 30, fw: 130, fx: 180, l: 115, r: 245, mohn, gold }; kiste.setFromObject(st3_stueck(q), true).getSize(g); if (g.z > 90 || g.x > 150 || g.y > 48 || g.y < 18) aus.brote.push(`${art}${mohn}${gold}: ${g.toArray().map(Math.round)}`); }
+      for (const k of Object.keys(SPIELE)) { D3.an = true; waehle(k); starten(); if (k === 'schutz') spiel.kartenWahl(0); for (let i = 0; i < 30; i++) spiel.tick(1 / 60); laeuft = false; if (!d3_malen(1, .016) || !D3.an || !DREI[k].w.stimmung) aus.stimmung.push(k); if (k === 'tour') aus.rufe = D3.r.info.render.calls; }
+      const V = new VorratSchwarm(new THREE.Group()), bau = () => m3_brotNormal('laib'); V.anfang(); for (let i = 0; i < 9; i++) V.nimm('a', bau).position.set(i, 0, i < 4 ? -2000 : 0); V.ende(); const m = V.p.a.m[0].i, M = new THREE.Matrix4(); m.getMatrixAt(8, M); aus.schwarm = [m.count, V.p.a.s, M.elements[14]]; V.anfang(); V.ende(); aus.leer = m.visible;
+      const B = new Bau(); l3_fenster(B, 0, 100, 110, 130); kiste.setFromObject(B.extra.at(-1), true); aus.strahl = [Math.round(kiste.min.y), Math.round(kiste.max.y)];
+      const h = d3_mat('holz'); aus.fein = [!!h.normalMap]; D3.fein = 1; d3_langsamer(); aus.fein.push(!!h.normalMap); d3_malen(1, .016); d3_setzen('immer'); aus.fein.push(!!h.normalMap); aus.an = D3.an; return aus;
+    });
+    ok('Brot-Stapler: kein Brot ist verzogen', r.brote.length === 0, r.brote.join(' | ')); ok('Jedes Spiel hat eine Farbstimmung', r.stimmung.length === 0, r.stimmung.join()); ok('Tour: gleiche Dinge werden in einem Zug gezeichnet', r.rufe > 20 && r.rufe < 230, String(r.rufe));
+    ok('Instancing: alle da, nahe zuerst, nur nahe mit Schatten', JSON.stringify(r.schwarm) === '[9,5,-2000]' && r.leer === false, JSON.stringify([r.schwarm, r.leer])); ok('Lichtstrahl fällt vom Fenster bis zum Boden', r.strahl[0] === 0 && r.strahl[1] > 200, JSON.stringify(r.strahl));
+    ok('Bei Ruckeln ohne feine Oberflächen, danach wieder mit', JSON.stringify(r.fein) === '[true,false,true]' && r.an, JSON.stringify(r.fein)); ok('317: keine Fehler', !fehler.length, fehler[0]); await d.ctx.close();
+  }]);
+
   // Version 300: alle sechs Spiele in 3D, Schalter auf der Startkarte, ohne Grafikchip 2D
   teile.push(['Version 300: Abschalt-Spiele in 3D', async () => {
     const d = await device({ user: 'Anna', viewport: { width: 390, height: 844 } });

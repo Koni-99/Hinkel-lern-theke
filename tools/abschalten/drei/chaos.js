@@ -69,7 +69,7 @@ DREI.chaos = {
     if (!s.einr || s.phase === 'laden' || s.phase === 'zwischen') return false; const w = this.w, v = this.v, E = s.einr, Z = C3.z; D3.biegen.value.set(0, 0); d3_kamera(w, C3.D, 180, C3.ey, 60, 1700);
     const schl = [ch_plaetze, ch_ablN, ch_sortZahl, E.ofen, E.deko, E.glas].join('-'); if (schl !== this.schl) { if (this.fest) { this.fest.traverse((o) => { if (o.isMesh) o.geometry.dispose(); }); w.szene.remove(this.fest); } this.fest = c3_laden(E); w.szene.add(this.fest); this.schl = schl; }
     // Tageslicht: Morgenrot, Tag, Abend
-    const u = klemm(1 - s.tagZeit / s.tagDauer, 0, 1), ab = klemm((u - .5) * 2, 0, 1), mo = klemm(1 - u / .25, 0, 1); w.szene.background = this.f1.set('#A9DAF0').lerp(this.f2.set('#F7B48A'), mo * .6).lerp(this.f2.set('#5E5296'), ab * .85); w.sonne.color.set('#FFF3DC').lerp(this.f2.set('#FFAE6A'), Math.max(mo * .4, ab * .55)); w.sonne.intensity = 2.5 - ab * .8; w.hemi.intensity = 1.3 - ab * .25;
+    const u = klemm(1 - s.tagZeit / s.tagDauer, 0, 1), ab = klemm((u - .5) * 2, 0, 1), mo = klemm(1 - u / .25, 0, 1); w.szene.background = this.f1.set('#A9DAF0').lerp(this.f2.set('#F7B48A'), mo * .6).lerp(this.f2.set('#5E5296'), ab * .85); w.sonne.color.set('#FFF3DC').lerp(this.f2.set('#FFAE6A'), Math.max(mo * .4, ab * .55)); d3_stimmung(w, d3_stMisch('laden', ['morgen', mo * .7], ['abend', ab * .7])); w.sonne.intensity = 2.5 - ab * .8; w.hemi.intensity = 1.3 - ab * .25;
     v.anfang();
     for (const q of s.passanten) { const o = v.nimm('c3pass' + q.f, () => m3_mensch({ hemd: ['#7A5C8E', '#4A7A8C', '#A85A4A'][q.f], stil: q.f, h: 82 })); o.position.set(180 + (q.x - 180) * c3_q(-215), -178 + Math.abs(Math.sin(t * 5 + q.f)) * 2, -215); o.rotation.y = Math.sign(q.v ?? q.vx ?? 1) * 1.2; }
     // Kunden
