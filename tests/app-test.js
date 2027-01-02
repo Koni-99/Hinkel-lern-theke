@@ -1389,8 +1389,10 @@ async function offlineTests() {
     ok('Handy-Test: keine Fehler', d.errors.length === 0, d.errors[0]); await d.ctx.close();
     const s = await device({ user: 'Anna', viewport: { width: 300, height: 400 } });
     for (const k of ['schutz', 'stapler', 'chaos']) {
-      await s.page.goto(`${APP}abschalten/index.html#${k}`); await s.page.reload(); await s.page.waitForSelector('.ueber .los'); await sleep(700);
-      const los = await s.page.locator('.ueber .los').evaluate((e) => { const b = e.getBoundingClientRect(), m = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return b.top >= 0 && b.bottom <= innerHeight && (m === e || e.contains(m)); });
+      await s.page.goto(`${APP}abschalten/index.html#${k}`); await s.page.reload(); await s.page.waitForSelector('.ueber .los');
+      // Die Karte federt beim Öffnen kurz ein: warten, bis der Knopf ruhig und ganz im Bild sitzt
+      const sitzt = () => s.page.locator('.ueber .los').evaluate((e) => { const b = e.getBoundingClientRect(), m = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return b.top >= 0 && b.bottom <= innerHeight && (m === e || e.contains(m)); });
+      let los = false, zuletzt = false; for (let w = 0; w < 50 && !(los && zuletzt); w++) { zuletzt = los; await sleep(100); los = await sitzt(); } los = los && zuletzt;
       ok(`Startkarte ${k}: „Los geht's“ ist ganz zu sehen`, los);
     }
     await s.ctx.close();
